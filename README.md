@@ -24,7 +24,7 @@ npm run deploy           # ขึ้นเว็บจริง
 ## โครงสร้าง
 
 - `index.html` หน้าจอ
-- `css/style.css` หน้าตา
+- `css/` หน้าตา: `tokens.css` (สี ฟอนต์ กรอบ), `components.css`, `screens.css`, `responsive.css` และ `fonts/`
 - `js/sim.js` กติกาการรบ ค่าสถานะทหาร AI และแผนที่
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
 - `cloudflare.config.ts`, `.assetsignore` การตั้งค่า deploy

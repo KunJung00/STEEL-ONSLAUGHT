@@ -1,0 +1,18 @@
+/* design token: สี ฟอนต์ และกรอบโลหะ ทุกไฟล์ CSS อื่นอ้างค่าจากที่นี่ */
+@font-face{font-family:'Chakra Petch';font-weight:500;font-display:swap;src:url(fonts/chakra-500-thai.woff2) format('woff2');unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:'Chakra Petch';font-weight:500;font-display:swap;src:url(fonts/chakra-500-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+2000-200B,U+2010-206F,U+2122,U+2191,U+2193,U+2212}
+@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/chakra-700-thai.woff2) format('woff2');unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/chakra-700-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+2000-200B,U+2010-206F,U+2122,U+2191,U+2193,U+2212}
+@font-face{font-family:'Saira Extra Condensed';font-weight:700;font-display:swap;src:url(fonts/saira-700-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+2000-200B,U+2010-206F,U+2122,U+2191,U+2193,U+2212}
+:root{
+ --charcoal:#17191c;--dark:#25282b;--steel:#555b60;--gold:#d8a441;--cream:#e9d6af;--text:#f3ecdd;--dim:#a9a79f;
+ --ally:#39bdeb;--foe:#d84c4c;--hp:#e2493f;--ok:#8fbf3f;--warn:#e88b2e;--ink:#1d1608;
+ --display:'Saira Extra Condensed','Chakra Petch','Noto Sans Thai',sans-serif;
+ --body:'Chakra Petch','Noto Sans Thai',system-ui,sans-serif;
+ --gap:.75rem;--fast:.14s;--slow:.28s;
+ --frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%2308090b' d='M2 0H8V1H9V2H10V8H9V9H8V10H2V9H1V8H0V2H1V1H2Z'/%3E%3Cpath fill='%235f666c' d='M2 1H8V2H9V8H8V9H2V8H1V2H2Z'/%3E%3Cpath fill='%23939ba1' d='M2 1H8V2H2Z'/%3E%3Cpath fill='%230e1012' d='M2 2H8V8H2Z'/%3E%3Cpath fill='%231b1e21' d='M3 3H7V7H3Z'/%3E%3Cpath fill='%238a7a52' d='M2 2h1v1h-1zM7 2h1v1h-1zM2 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
+ --frame-btn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%2308090b' d='M2 0H8V1H9V2H10V8H9V9H8V10H2V9H1V8H0V2H1V1H2Z'/%3E%3Cpath fill='%234d5358' d='M2 1H8V2H9V8H8V9H2V8H1V2H2Z'/%3E%3Cpath fill='%237f878d' d='M2 1H8V2H2Z'/%3E%3Cpath fill='%23121417' d='M2 2H8V8H2Z'/%3E%3Cpath fill='%2324282c' d='M3 3H7V7H3Z'/%3E%3Cpath fill='%2324282c' d='M2 2h1v1h-1zM7 2h1v1h-1zM2 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
+ --frame-gold:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%2308090b' d='M2 0H8V1H9V2H10V8H9V9H8V10H2V9H1V8H0V2H1V1H2Z'/%3E%3Cpath fill='%23f3c66a' d='M2 1H8V2H9V8H8V9H2V8H1V2H2Z'/%3E%3Cpath fill='%23ffe7a6' d='M2 1H8V2H2Z'/%3E%3Cpath fill='%237d5515' d='M2 2H8V8H2Z'/%3E%3Cpath fill='%23d39a35' d='M3 3H7V7H3Z'/%3E%3Cpath fill='%237d5515' d='M2 2h1v1h-1zM7 2h1v1h-1zM2 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
+ --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' fill-opacity='.028' d='M4 6h2v2h-2zM18 2h4v2h-4zM34 10h2v2h-2zM10 20h2v2h-2zM26 24h6v2h-6zM42 30h2v2h-2zM6 36h4v2h-4zM20 40h2v2h-2zM36 44h4v2h-4z'/%3E%3Cpath fill='%23000' fill-opacity='.2' d='M12 10h2v2h-2zM28 4h2v2h-2zM40 18h4v2h-4zM2 26h2v2h-2zM16 30h4v2h-4zM30 36h2v2h-2zM12 44h2v2h-2z'/%3E%3C/svg%3E");
+ --plate:var(--grain),linear-gradient(180deg,#22262af0,#15171af5);
+}

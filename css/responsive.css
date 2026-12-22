@@ -1,0 +1,116 @@
+/* จัดวางใหม่ตามขนาดจอ ไม่ใช่แค่ย่อหน้าเดสก์ท็อป */
+
+/* แท็บเล็ตและโน้ตบุ๊กจอเล็ก */
+@media (max-width:1180px){
+ #title{display:none}
+ #versus{width:min(30rem,calc(100vw - 31rem));min-width:21rem}
+ #roster{top:.75rem;width:14.5rem}
+ #side{width:11rem}
+ body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 15rem);top:5.5rem}
+ #deploy{width:19rem}
+ #cmd .btn{width:3.5rem;min-height:3.5rem}#cmd .btn span{display:none}
+ #unit{width:15rem}#reserve{width:13rem}
+ #info{left:calc(max(.75rem,env(safe-area-inset-left)) + 15rem)}
+}
+@media (max-width:1180px) and (min-width:901px){
+ .team small{display:none}
+}
+
+/* มือถือแนวนอน */
+@media (max-height:520px) and (min-width:560px){
+ .hint.opt-h,#intelbox .hint{display:none}
+ #versus{top:.35rem;width:min(26rem,calc(100vw - 22rem));min-width:17rem}
+ .team{height:2.2rem;padding-left:1.7rem;gap:.3rem;font-size:.875rem}.team.foe{padding-right:1.7rem}
+ .team .emblem{width:48px;height:48px;left:-1.4rem;top:-.4rem}.team.foe .emblem{right:-1.4rem}
+ .team b{font-size:1.35rem}
+ #clock{font-size:1.5rem;width:4.6rem}
+ #goal{font-size:.8rem}
+ #roster{top:.35rem;bottom:.35rem;width:11.5rem}
+ #roster .phead{display:none}
+ .card canvas{width:40px;height:40px}.card .nm{font-size:.85rem}.card .inf{display:none}
+ #side{top:.35rem;width:8.5rem}
+ #cam .btn:nth-child(-n+4){display:none}
+ #deploy{left:calc(var(--pad) + 12rem);bottom:.35rem;width:13.5rem;font-size:.85rem}
+ #deploy .line b{font-size:1.15rem}#rchips{display:none}#deploy .line{gap:.3rem;font-size:.8rem!important}#deploy #resmoney{font-size:.95rem!important}#rroles .rn{display:none}
+ #actions{bottom:.35rem;gap:.25rem}
+ #actions .btn{min-height:2.75rem;font-size:.9rem;padding:0 .3rem}#go{min-width:7rem}#actions .btn small,#actions #auto span,#actions #clear span{display:none}
+ #actions #auto,#actions #clear{width:2.75rem}
+ #pausebtn{top:.35rem}
+ body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 12rem);top:4.6rem}
+ body[data-phase=prep] #versus{left:calc(50% + 2.2rem)}
+ #warn,#intelbox .phead{display:none}
+ #info{width:36rem}#info .stats{grid-template-columns:1fr 1fr;gap:0 .8rem}#info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}
+ #cmd{bottom:.35rem;gap:.15rem}#cmd .btn{width:2.75rem;min-height:2.75rem}#cmd .ic{width:16px;height:16px}
+ #unit{bottom:.35rem;width:12rem}#unit canvas{width:40px;height:40px}
+ #reserve{bottom:.35rem;width:11rem}#reserve .phead,#reserve .hint{display:none}#release{margin-top:.25rem;min-height:2.75rem;font-size:.875rem}
+ #toast{top:5rem}
+ #info{left:50%!important;transform:translate(-50%,-50%)!important}
+ #menu .box{display:grid;grid-template-columns:auto 19rem;gap:1.5rem;align-items:center;width:auto;margin-left:1rem}
+ #menu .brand{flex-direction:column;margin:0;align-items:flex-start}
+ #menu .emblem{width:64px;height:64px}.logo{font-size:3.4rem}
+ .list .btn{min-height:2.75rem;font-size:1rem}
+ #report .emblem{display:none}#big{font-size:3.2rem}#sub{font-size:1rem}
+ #report .in{width:min(44rem,100%);gap:.3rem}
+ .goals{display:flex;flex-wrap:wrap;gap:0 1.2rem;font-size:.875rem}
+ .gain{font-size:1.25rem}
+ .screen>.panel .phead{margin-bottom:.2rem}
+}
+
+/* มือถือแนวตั้ง: รายชื่อทหารเป็นแถบเลื่อนด้านล่าง */
+@media (max-width:900px) and (orientation:portrait){
+ #versus{top:.4rem;width:calc(100vw - 4.2rem);min-width:0}
+ .team{height:2.6rem;padding-left:1.5rem;gap:.3rem;font-size:.875rem}.team.foe{padding-right:1.5rem}
+ .team .emblem{width:48px;height:48px;left:-1.4rem;top:-.2rem}.team.foe .emblem{right:-1.4rem}
+ .team div{font-size:.8rem}.team small{font-size:.75rem}.team b{font-size:1.5rem}
+ #clock{width:4.6rem;font-size:1.65rem}
+ #side{top:6.4rem;right:.5rem;width:9rem}
+ #cam{flex-direction:column;align-items:flex-end}
+ #cam .btn{flex:none;width:2.75rem;min-height:2.75rem}
+ #pausebtn,body[data-phase=prep] #pausebtn{top:6.4rem;left:.5rem}
+ #intelbox{position:fixed;left:3.6rem;right:9.9rem;top:6.4rem;font-size:.8rem}
+ #intelbox .phead{display:none}#intelbox .btn{font-size:.8rem;margin-top:.2rem}
+ #roster{top:auto;left:0;right:0;width:auto;bottom:4.1rem;height:auto;border-width:8px 0;border-image-width:8px 0}
+ #roster .phead{display:none}
+ .bars{display:flex;gap:.4rem;padding:0 .4rem}.bars>*{flex:1}
+ #filters button,#dest button{min-height:2.75rem}
+ #filters button span{display:none}
+ #cards{flex:none;height:6.7rem;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:0 .4rem 4px;touch-action:pan-x}
+ .card{flex:0 0 6.4rem;flex-direction:column;gap:0;text-align:center;border-left-width:1px;border-top:3px solid #0000;padding:.2rem;touch-action:pan-x;position:relative}
+ .card.sel{border-top-color:var(--ally)}
+ .card .nm{font-size:.8rem;display:flex;flex-direction:column;justify-content:space-between;flex:1}.card .nm small{justify-content:center;font-size:.75rem}
+ .card .qty{position:absolute;right:.3rem;top:.2rem;font-size:1.15rem}
+ .card .inf{position:absolute;left:0;top:0;width:2rem;height:2.75rem}
+ #deploy{left:0;right:0;width:auto;bottom:calc(13.9rem + 16px);border-width:8px 0 0;border-image-width:8px 0 0;filter:none;padding:0 .6rem .2rem}
+ #rchips{flex-wrap:nowrap;overflow-x:auto;min-height:0}
+ #deploy .hint{display:none}
+ #actions{left:.4rem;right:.4rem;bottom:.4rem}
+ #actions .btn{min-height:3.25rem;font-size:1rem}#actions #auto,#actions #clear{flex:1;padding:0}#go{flex:2;min-width:0}
+ #actions #auto small,#actions #clear small{display:none}
+ #cmd{bottom:.4rem;left:.4rem;right:.4rem;transform:none}
+ #cmd .btn{flex:1;width:auto;min-height:3.25rem}
+ #reserve{left:.4rem;right:.4rem;width:auto;bottom:4.1rem;display:grid;grid-template-columns:1fr 11rem;gap:0 .5rem;align-items:center}
+ #reserve .phead,#reserve .hint,#rroles .rn{display:none}#release{margin:0;font-size:.95rem;padding:0}#rroles{flex-wrap:nowrap}
+ #unit{left:.4rem;right:.4rem;width:auto;bottom:4.1rem}
+ body.has-reserve #unit{bottom:8.7rem}
+ #toast{top:9.8rem;font-size:.9rem;white-space:normal;width:max-content;max-width:80vw;text-align:center}
+ #info{left:50%!important;transform:translate(-50%,-50%)!important}
+ #info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}
+ #menu{align-items:flex-end;background:linear-gradient(0deg,#0b0c0ef0 0,#0b0c0ea0 55%,#0000 90%)}
+ #menu .box{width:100%;margin:0}#menu .brand{margin-bottom:1rem}#menu .emblem{width:64px;height:64px}.logo{font-size:3.6rem}
+ .pick{grid-template-columns:repeat(2,1fr)}.pick.three button{font-size:.875rem}
+ .pick:not(.three) button{flex-direction:row;padding:.4rem .6rem}
+ .setgrid{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.4rem}
+ .setgrid nav{grid-template-columns:repeat(4,1fr);border:0;padding:0}.setgrid nav .btn{justify-content:center;padding:0;font-size:.875rem}.setgrid nav .ic{display:none}
+ .opt{flex-wrap:wrap;padding:.3rem 0}.opt>span:first-child{width:100%}
+ #settings>.panel{height:min(36rem,100%)}
+ #big{font-size:5rem}.cells{grid-template-columns:repeat(2,1fr)}
+ #report .row{width:100%}#report .row .btn{flex:1;min-width:0}
+ .wide{display:none}
+}
+@media (max-width:900px) and (max-height:740px) and (orientation:portrait){#cam .btn:nth-child(3),#cam .btn:nth-child(4){display:none}}
+@media (max-width:360px){.team div{font-size:.75rem}.team small{display:none}}
+
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ .motes{display:none}
+}
