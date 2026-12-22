@@ -1,0 +1,25 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#e9c878;color:#2b2417;font-family:system-ui,'Noto Sans Thai',sans-serif;font-size:14px}
+button{font:inherit;border:1px solid #6b5630;background:#f6ecd2;color:#2b2417;border-radius:6px;padding:6px 10px;cursor:pointer}
+button.on,button.go{background:#2f4a2f;color:#fff}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding:6px 8px;background:#2b2417e8;color:#fff;text-align:center;pointer-events:none}
+#clock{font-size:24px;font-weight:700}#clock.red{color:#ff6b5e}
+#obj{font-size:13px}#bar{height:6px;background:#ffffff33;border-radius:3px;margin:4px auto 0;max-width:360px}#bar i{display:block;height:100%;width:0;background:#ffd34d}
+#cam{position:fixed;right:8px;top:86px;display:flex;flex-direction:column;gap:6px}
+#cam button{width:40px;height:40px;padding:0}
+.paper{background:#f3e6c4;border:2px solid #6b5630;border-radius:10px;box-shadow:0 6px 24px #0006}
+#menu,#report{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#3a2c18cc;padding:12px}
+#menu .paper,#report .paper{max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:16px;box-sizing:border-box}
+h1{font-size:20px;margin:0 0 4px}.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#big{font-size:56px;font-weight:800;text-align:center;margin:12px 0}
+#report td{padding:3px 8px 3px 0}
+#prep{position:fixed;left:0;right:0;bottom:0;background:#f3e6c4f2;border-top:2px solid #6b5630;padding:6px}
+#info{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;font-size:13px}
+#warn{color:#8a5a00;background:#ffe27a;border-radius:4px;padding:0 6px}
+#tools{display:flex;gap:4px;margin:4px 0;flex-wrap:wrap}#tools button{font-size:12px;padding:4px 8px}
+#cards{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.card{flex:0 0 92px;border:1px solid #6b5630;border-radius:6px;background:#fffaf0;text-align:center;font-size:11px;padding:3px;touch-action:pan-x;user-select:none;cursor:grab}
+.card.sel{outline:3px solid #2f4a2f}.card canvas{width:40px;height:40px;image-rendering:pixelated}
+#release{position:fixed;right:12px;bottom:16px;width:130px;height:64px;font-weight:700;overflow:hidden;background:#ffd34d;touch-action:none;user-select:none}
+#release i{position:absolute;left:0;bottom:0;height:8px;width:0;background:#b3261e}
