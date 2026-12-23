@@ -41,7 +41,7 @@ test('โบนัสทีมคิดตามสัดส่วน และ�
 test('ระเบิดของ Grenadier โดนไม่เกิน 3 เป้าในรัศมี',()=>{
  const id=n=>sim.UNITS.find(u=>u.name===n).id;let most=0;
  for(let seed=1;seed<=30;seed++){
-  const G=sim.newBattle('cap',{zones:[[id('Volt')],[],[]],reserve:[]},{zones:[Array(6).fill(id('Pax')),[],[]],reserve:[]},false,seed);
+  const G=sim.newBattle('cap',{field:[id('Volt')],reserve:[]},{field:Array(6).fill(id('Pax')),reserve:[]},false,seed);
   G.units[0].x=60;G.units[0].y=60;G.units.slice(1).forEach((u,i)=>{u.x=57+i%3*2;u.y=80+(i/3|0)*2;u.ammo=0;u.reloading=99;});
   for(let k=0;k<200&&!G.over;k++){const hp=G.units.map(u=>u.hp),at=G.units.map(u=>[u.x,u.y]);sim.tick(G,.05);
    const hit=G.units.map((u,i)=>i).filter(i=>i&&G.units[i].hp<hp[i]);most=Math.max(most,hit.length);assert.ok(hit.length<=3);

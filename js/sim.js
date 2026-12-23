@@ -1,5 +1,5 @@
 'use strict';
-const BUDGET=3000,RES_MAX=750,ZONE_CAP=15;
+const BUDGET=3000,RES_MAX=750;
 /* โอกาสโดนต่อนัดที่สุดระยะยิงก่อนคิดความแม่น และหน่วยแผนที่ต่อวินาทีของคะแนนความเร็ว 1 */
 const HIT=.22,PACE=.3;
 /* ค่าสถานะอยู่ที่ประเภท คนประเภทเดียวกันมีค่าและราคาเท่ากัน
@@ -46,22 +46,107 @@ const PASSIVE={
  med:{n:'กู้ชีพ',d:t=>`รักษาเพื่อน ${t.heal} HP ต่อวินาที และชุบคนล้มได้คนละหนึ่งครั้ง`}
 };
 const passiveOf=t=>PASSIVE[t.kind]||PASSIVE[t.role];
-const ZONES={
- att:[{n:'แนวหน้า',r:[40,80,28,44]},{n:'ปีก',r:[4,32,16,44]},{n:'ที่สูง',r:[88,116,16,44]}],
- def:[{n:'แนวหน้า',r:[40,80,86,102]},{n:'ปีก',r:[4,32,84,104]},{n:'ที่สูง',r:[86,116,96,130]}]};
-const HIGH=[86,116,96,130],HIGH_A=[88,116,16,44];
-const POINTS=[{n:'A',x:60,y:80},{n:'B',x:60,y:140}];
-const WALLS=[[0,8,111,113],[18,52,111,113],[68,86,111,113]];
-const COVER=[[46,50,76,79],[70,74,82,85],[50,55,68,71],[46,50,136,139],[70,75,145,148],[64,68,130,133],[28,33,62,66],[90,95,62,66]];
-const BLOCK=WALLS.concat(COVER);
+/* ================= แผนที่ =================
+   ข้อมูลวางตามแนวยาว: u = จากฐานฝ่ายบุกไปฐานฝ่ายป้องกัน, v = แนวขวาง หน่วยเป็นเมตร
+   ชิ้น = [ชนิด, u, v, ยาว, กว้าง, หน้าตาฝั่งฝ่ายบุก, หน้าตาฝั่งฝ่ายป้องกัน]
+   ชนิด W บังทางเดินและสายตา, C ที่กำบังบังแค่ทางเดิน, T น้ำ เดินไม่ได้แต่ยิงข้ามได้
+   both วางสองฝั่งให้สมมาตร, mid อยู่กลางสนาม, solo มีฝั่งเดียว
+   evo สนามที่เปลี่ยนระหว่างรบ: one สภาพชั่วคราว, two เปลี่ยนถาวร (cut ชิ้นที่เปลี่ยน to C ที่กำบัง X หายไป), hit เกิดจากสิ่งที่ทหารทำ */
+const MAPS=[
+{id:'desert',name:'Desert Outpost',th:'ฐานทะเลทราย',tip:'กลางสนามโล่ง มีทางอ้อมหลังหินใหญ่สองข้าง',L:128,S:96,sym:'mirror',
+ base:[14,48],pts:[['กลาง','ซากสถานีเรดาร์',64,48],['รอง 1','บ่อน้ำเหนือ',64,14],['รอง 2','ลานซากรถใต้',64,82]],
+ spawn:[10,36,14,24],high:[16,5,14,12],
+ both:[['W',2,40,7,16,'hq','hq'],['W',25,29,3,12,'wall','wall'],['W',25,55,3,12,'wall','wall'],['W',11,21,10,7,'bldg','tent'],['W',11,68,10,7,'tent','bldg'],
+  ['W',50,41,5,14,'rock','ruin'],['W',40,31,4,5,'rock','ruin'],['W',40,60,4,5,'ruin','rock'],['W',46,21,9,9,'rock','bldg'],['W',46,66,9,9,'ruin','rock'],['W',36,2,10,14,'rock','rock'],['W',36,80,10,14,'rock','rock'],
+  ['C',35,33,5,3,'bags','crate'],['C',35,60,5,3,'crate','bags'],['C',57,31,4,3,'bags','bags'],['C',57,62,4,3,'crate','crate'],['C',56,11,3,5,'bags','boulder'],['C',56,80,3,5,'boulder','bags']],
+ solo:[['C',30,72,4,3,'boulder'],['C',92,23,4,3,'crate']],
+ evo:{one:{n:'พายุทราย',d:'ระยะยิงลดลง 25%',look:'sand',rng:.75},two:{n:'กำแพงข้างจุดกลางถล่ม',d:'เปิดแนวยิงเข้าจุด A',cut:[50,41,5,14],to:'C'},hit:{n:'ซากรถลุกไหม้',d:'ควันบังสายตาที่ลานซากรถใต้',by:'fight',at:[64,82],smoke:true}}},
+{id:'city',name:'City Ruins',th:'ซากเมือง',tip:'อาคารหนาแน่น ต้องเลี้ยวตามซอย มีทางอ้อมริมคลอง',L:128,S:96,sym:'mirror',
+ base:[14,42],pts:[['กลาง','จัตุรัสน้ำพุ',64,44],['รอง 1','ตลาดเก่า',64,19],['รอง 2','ท่าริมคลอง',64,71]],
+ spawn:[9,29,11,26],high:[4,5,14,14],
+ water:[['T',0,78,25,6],['T',33,78,31,6]],
+ both:[['W',1,36,6,12,'hq','hq'],['W',22,4,10,14,'ruin','bldg'],['W',22,24,10,11,'bldg','ruin'],['W',22,49,10,11,'ruin','ruin'],['W',22,65,10,9,'bldg','bldg'],
+  ['W',40,3,10,8,'bldg','ruin'],['W',40,17,10,12,'ruin','ruin'],['C',40,35,10,9,'debris','debris'],['W',40,44,10,8,'bldg','ruin'],['W',40,59,10,13,'ruin','bldg'],
+  ['C',56,31,4,3,'rubble','rubble'],['C',56,54,4,3,'rubble','crate'],['C',56,17,3,4,'crate','rubble'],['C',55,69,3,4,'crate','bags'],['C',35,36,3,4,'car','rubble'],['W',46,84,8,7,'ruin','bldg'],['C',36,90,5,3,'car','rubble'],['C',35,13,3,3,'rubble','car']],
+ mid:[['W',57,2,14,8,'ruin'],['W',61,34,6,8,'ruin'],['C',62,49,4,4,'fountain'],['W',58,89,12,7,'bldg']],
+ solo:[['C',33,60,3,3,'car'],['C',92,30,3,3,'rubble']],
+ evo:{one:{n:'ฝนตกหนัก',d:'ทุกคนเดินช้าลง 20%',look:'rain',slow:.8,plan:'main'},two:{n:'ตึกหน้าจัตุรัสถล่ม',d:'เปิดแนวยิงเข้าจุด A',cut:[40,44,10,8],to:'C'},hit:{n:'ไฟไหม้ตลาดเก่า',d:'ควันบังสายตาที่ตลาดเก่า',by:'fight',at:[64,19],smoke:true}}},
+{id:'forest',name:'Forest Strike',th:'ป่าลึก',tip:'แม่น้ำผ่ากลาง ข้ามได้ที่สะพานและท่าข้ามสองแห่ง',L:160,S:112,sym:'rotate',
+ base:[16,56],pts:[['กลาง','สะพานใหญ่',80,56],['รอง 1','ท่าข้ามเหนือ',93,25],['รอง 2','ท่าข้ามใต้',67,87]],
+ spawn:[12,45,15,22],high:[11,8,15,14],
+ river:[[104,-30],[101,-4],[99,8],[93,25],[84,40],[80,56],[76,72],[67,87],[61,104],[59,116],[56,142]],rw:8,
+ bridges:[[72,49,16,14],[86,20,14,10],[60,82,14,10]],
+ both:[['W',3,48,7,16,'hq','hq'],['W',30,7,14,13,'trees','trees'],['W',29,32,11,10,'trees','rock'],['W',29,70,12,11,'trees','trees'],['W',30,93,14,12,'rock','trees'],
+  ['W',50,18,12,12,'trees','trees'],['W',47,48,7,16,'trees','rock'],['W',50,73,9,9,'rock','trees'],['W',70,6,14,11,'trees','trees'],['W',64,33,9,9,'rock','trees'],['W',46,98,8,9,'trees','trees'],
+  ['C',40,54,3,4,'log','boulder'],['C',63,49,4,3,'log','bags'],['C',63,61,4,3,'boulder','log'],['C',79,24,3,4,'boulder','log'],['C',50,38,5,3,'log','boulder'],['C',42,85,4,3,'boulder','log']],
+ solo:[['C',22,28,4,3,'log'],['C',128,88,4,3,'boulder']],
+ evo:{one:{n:'น้ำหลาก',d:'ท่าข้ามสองแห่งเดินช้าลงครึ่งหนึ่ง',look:'flood',slow:.5,ford:true,plan:'main'},two:{n:'หินและดงไม้ริมสะพานพัง',d:'เห็นสะพานจากมุมเฉียงได้',cut:[64,33,9,9],to:'C'},hit:{n:'ฝูงนกแตกตื่น',d:'อีกฝ่ายรู้ทางของกลุ่มอ้อมแล้ว',by:'pass',at:[56,24]}}},
+{id:'port',name:'Port Facility',th:'ท่าเรือ',tip:'สนามใหญ่ที่สุด แถวตู้สินค้าแบ่งเป็นหลายเลน',L:192,S:128,sym:'mirror',
+ base:[18,58],pts:[['กลาง','ลานเครน',96,58],['รอง 1','สถานีราง',96,16],['รอง 2','หน้าท่าเรือ',96,88]],
+ spawn:[12,46,15,24],high:[8,9,16,15],
+ water:[['T',0,112,76,16],['T',76,98,20,30]],
+ both:[['W',3,50,8,16,'hq','hq'],['W',28,8,13,14,'store','silo'],['W',28,90,13,13,'bldg','store'],['W',28,30,14,9,'bldg','cont'],['W',28,76,14,8,'cont','bldg'],
+  ['W',48,28,16,6,'cont','cont'],['W',48,40,16,6,'cont','cont'],['W',48,70,16,6,'cont','cont'],['W',48,82,16,6,'cont','cont'],['W',50,51,7,14,'store','bldg'],
+  ['W',52,8,14,11,'store','bldg'],['W',72,22,12,12,'bldg','silo'],['C',74,50,6,5,'crate','bags'],['C',74,55,6,6,'bags','crate'],['C',74,61,6,5,'car','car'],['W',70,76,11,9,'silo','bldg'],['W',52,96,12,8,'store','cont'],
+  ['C',41,41,4,3,'crate','crate'],['C',41,72,4,3,'crate','bags'],['C',86,44,5,3,'crate','crate'],['C',86,69,5,3,'crate','crate'],['C',86,14,3,5,'crate','bags'],['C',86,87,3,4,'crate','crate'],['C',68,40,3,5,'car','crate'],['C',70,92,4,3,'crate','car']],
+ mid:[['W',88,34,16,5,'cont']],
+ solo:[['C',44,107,4,3,'crate'],['C',146,24,4,3,'car']],
+ evo:{one:{n:'หมอกทะเล',d:'ยิงไกลกว่า 45 ม. ไม่ได้',look:'fog',cap:45},two:{n:'เครนยกแถวตู้ออก',d:'เปิดทางเหนือเข้าจุด A',cut:[88,34,16,5],to:'X'},hit:{n:'ถังสารเคมีรั่ว',d:'ควันบังสายตาที่หน้าท่าเรือ',by:'fight',at:[96,88],smoke:true}}}
+];
+/* ค่าของแผนที่ที่ใช้อยู่ setMap() เติมให้ พิกัดในสนาม x = แนวขวาง, y = แนวยาว กลางสนามอยู่ที่ (60, 90) ทุกแผนที่ */
+let MAP=null,FIELD=null,GW=0,GH=0,solid=null,STAGE=0; /* STAGE 1 = สนามเปลี่ยนถาวรแล้ว */
+const SPAWN={},POINTS=[{n:'A'},{n:'B'}],SIDES=[],HIGHS=[],WALLS=[],COVER=[],WATER=[],BLOCK=[],PIECES=[],ROAD=[];
 const TYPES={cap:'ยึดจุด',base:'บุกฐาน',destroy:'ทำลายเป้าหมาย',escort:'คุ้มกันรถ'};
 const inR=(x,y,r,p=0)=>x>=r[0]-p&&x<=r[1]+p&&y>=r[2]-p&&y<=r[3]+p;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 /* grid pathfinding: one distance field per goal cell */
-const C=2,GW=60,GH=90,solid=new Uint8Array(GW*GH),fields=new Map();
-for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const x=i*C+1,y=j*C+1;if(BLOCK.some(r=>inR(x,y,r,.4)))solid[j*GW+i]=1;}
-const cell=(x,y)=>Math.max(0,Math.min(GH-1,y/C|0))*GW+Math.max(0,Math.min(GW-1,x/C|0));
+const C=2,fields=new Map(),opens=new Map();
+const cell=(x,y)=>Math.max(0,Math.min(GH-1,(y-FIELD.y0)/C|0))*GW+Math.max(0,Math.min(GW-1,(x-FIELD.x0)/C|0));
+const mid=c=>({x:FIELD.x0+c%GW*C+1,y:FIELD.y0+(c/GW|0)*C+1});
+/* ระยะจากจุดถึงเส้น ใช้กับแม่น้ำ */
+const lineD=(x,y,L)=>{let d=1e9;for(let i=1;i<L.length;i++){const[a,b]=L[i-1],p=L[i][0]-a,q=L[i][1]-b,t=Math.max(0,Math.min(1,((x-a)*p+(y-b)*q)/(p*p+q*q)));d=Math.min(d,Math.hypot(x-a-t*p,y-b-t*q));}return d;};
+/* ความลึกเข้าไปในน้ำ: มากกว่า 0 คืออยู่ในน้ำ */
+function waterAt(x,y){let d=-1e9;for(const r of WATER)d=Math.max(d,Math.min(x-r[0],r[1]-x,y-r[2],r[3]-y));if(MAP.stream&&!MAP.spans.some(r=>inR(x,y,r)))d=Math.max(d,MAP.rw/2-lineD(x,y,MAP.stream));return d;}
+function blockedGrid(p){const g=new Uint8Array(GW*GH);for(let c=0;c<g.length;c++){const{x,y}=mid(c);if(BLOCK.some(r=>inR(x,y,r,p))||waterAt(x,y)>.4-p)g[c]=1;}return g;}
+/* ช่องว่างที่ใกล้จุดนี้ที่สุดและเดินถึงได้ */
+function openNear(x,y){
+ const c=cell(x,y);if(!solid[c])return{x,y};let k=opens.get(c);
+ if(k===undefined){let bd=1e9;const f=field(cell(POINTS[0].x,POINTS[0].y)),a=mid(c);k=c;for(let i=0;i<solid.length;i++)if(!solid[i]&&f[i]<1e9){const d=dist(a,mid(i));if(d<bd){bd=d;k=i;}}opens.set(c,k);}
+ return mid(k);
+}
+/* แยกชิ้นในสนามเป็นกำแพง ที่กำบัง และน้ำ ตามสภาพสนามตอนนี้ */
+function sortPieces(){const L={W:WALLS,C:COVER,T:WATER,X:[]};for(const k in L)L[k].length=0;for(const p of PIECES)L[STAGE&&p.evo||p.k].push(p.r);BLOCK.length=0;BLOCK.push(...WALLS,...COVER);}
+function setStage(n){if(STAGE===n)return;STAGE=n;sortPieces();if(PIECES.some(p=>p.evo==='X')){solid=blockedGrid(.4);fields.clear();opens.clear();}}
+function setMap(id){
+ const m=MAPS.find(a=>a.id===id)||MAPS[0];if(MAP&&MAP.id===m.id)return MAP;
+ const ox=60-m.S/2,oy=90-m.L/2,turn=m.sym==='rotate',R=(u,v,w,h)=>[ox+v,ox+v+h,oy+u,oy+u+w],far=([u,v,w,h])=>[m.L-u-w,turn?m.S-v-h:v,w,h],P=(u,v)=>({x:ox+v,y:oy+u});
+ const fill=(a,list)=>{a.length=0;a.push(...list);};
+ FIELD={x0:ox,x1:ox+m.S,y0:oy,y1:oy+m.L};GW=m.S/C;GH=m.L/C;fields.clear();opens.clear();
+ const list=[...m.both.flatMap(p=>[p,[p[0],...far(p.slice(1,5)),p[6]]]),...(m.water||[]).flatMap(p=>[p,[p[0],...far(p.slice(1,5))]]),...(m.mid||[]),...(m.solo||[])];
+ fill(PIECES,list.map(p=>({k:p[0],r:R(...p.slice(1,5)),skin:p[5]})));
+ STAGE=0;{const c=m.evo.two;for(const q of[R(...c.cut),R(...far(c.cut))])for(const p of PIECES)if(p.k==='W'&&p.r.every((v,i)=>Math.abs(v-q[i])<.01))p.evo=c.to;}sortPieces();
+ fill(HIGHS,[R(...m.high),R(...far(m.high))]);SPAWN.att=R(...m.spawn);SPAWN.def=R(...far(m.spawn));
+ const[bu,bv]=m.base;Object.assign(POINTS[0],P(m.pts[0][2],m.pts[0][3]),{place:m.pts[0][1]});Object.assign(POINTS[1],P(m.L-bu,turn?m.S-bv:bv),{place:'ฐานฝ่ายป้องกัน'});
+ fill(SIDES,m.pts.slice(1).map(p=>({...P(p[2],p[3]),place:p[1]})));
+ MAP={id:m.id,name:m.name,th:m.th,rw:m.rw,stream:m.river&&m.river.map(([u,v])=>[ox+v,oy+u]),spans:(m.bridges||[]).map(b=>R(...b)),evo:m.evo};
+ MAP.sites=[P(...m.evo.hit.at)];if(turn)MAP.sites.push(P(m.L-m.evo.hit.at[0],m.S-m.evo.hit.at[1]));
+ solid=blockedGrid(.4);
+ /* ถนนของรถคุ้มกัน: จากหน้าฐานฝ่ายบุก ผ่านจุด A ไปจุด B เผื่อความกว้างรถ */
+ const walk=solid;solid=blockedGrid(1.9);fields.clear();ROAD.length=0;
+ let at={x:ox+bv,y:SPAWN.att[3]+3};
+ for(const p of POINTS){const to={x:p.x,y:p.y},L=[at],f=field(cell(to.x,to.y));let c=cell(at.x,at.y);
+  while(f[c]>0){let best=f[c],bn=-1;const i=c%GW,j=c/GW|0;for(const[a,b]of NB){const x=i+a,y=j+b;if(x<0||y<0||x>=GW||y>=GH)continue;const n=y*GW+x;if(!solid[n]&&f[n]<best&&!(a&&b&&(solid[j*GW+x]||solid[y*GW+i]))){best=f[n];bn=n;}}if(bn<0)break;c=bn;L.push(mid(c));}
+  L.push(to);
+  /* ตัดมุมที่ไม่จำเป็นออก รถจึงไม่ส่ายตามช่องตาราง */
+  const free=(a,b)=>{const d=dist(a,b),n=Math.ceil(d/.7);for(let i=0;i<=n;i++)if(solid[cell(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n)])return false;return true;};
+  const S=[at];for(let i=0;i<L.length-1;){let j=L.length-1;while(j>i+1&&!free(L[i],L[j]))j--;S.push(L[j]);i=j;}
+  let len=0;for(let i=1;i<S.length;i++)len+=dist(S[i-1],S[i]);ROAD.push({S,len});at=to;}
+ solid=walk;fields.clear();return MAP;
+}
+/* ตำแหน่งรถที่เวลา s: แต่ละช่วงใช้เวลาคุม LEG วินาทีเท่ากันทุกแผนที่ */
+const LEG=60;
+function carAt(s){const k=s<LEG?0:1,{S,len}=ROAD[k];let d=Math.min(1,s/LEG-k)*len;for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],l=dist(a,b);if(d<=l||i===S.length-1){const t=l?Math.min(1,d/l):0;return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,dir:Math.atan2(b.x-a.x,b.y-a.y),s};}d-=l;}}
 const NB=[[1,0,10],[-1,0,10],[0,1,10],[0,-1,10],[1,1,14],[1,-1,14],[-1,1,14],[-1,-1,14]];
 function field(goal){
  let f=fields.get(goal);if(f)return f;
@@ -72,20 +157,28 @@ function field(goal){
    if(solid[n]||(a&&b&&(solid[j*GW+x]||solid[y*GW+i])))continue;
    if(d+w<f[n]){f[n]=d+w;(q[d+w]||(q[d+w]=[])).push(n);}}
  }
- if(fields.size>400)fields.clear();fields.set(goal,f);return f;
+ if(fields.size>1500)fields.clear();fields.set(goal,f);return f;
 }
+/* เรียกหลายหมื่นครั้งต่อวินาที จึงตัดกล่องที่อยู่ไกลออกก่อน และไม่สร้าง array ใหม่ */
 function crosses(a,b,list,p=0){
- for(const r0 of list){const r=p?[r0[0]-p,r0[1]+p,r0[2]-p,r0[3]+p]:r0;let t0=0,t1=1,ok=true;
-  for(const[p,d,lo,hi]of[[a.x,b.x-a.x,r[0],r[1]],[a.y,b.y-a.y,r[2],r[3]]]){
-   if(Math.abs(d)<1e-9){if(p<lo||p>hi){ok=false;break;}continue;}
-   let u=(lo-p)/d,v=(hi-p)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1){ok=false;break;}}
-  if(ok)return r0;}
+ const ax=a.x,ay=a.y,dx=b.x-ax,dy=b.y-ay,lx=Math.min(ax,b.x)-p,hx=Math.max(ax,b.x)+p,ly=Math.min(ay,b.y)-p,hy=Math.max(ay,b.y)+p;
+ for(let i=0;i<list.length;i++){const r=list[i];if(r[0]>hx||r[1]<lx||r[2]>hy||r[3]<ly)continue;let t0=0,t1=1;
+  if(Math.abs(dx)>=1e-9){const u=(r[0]-p-ax)/dx,v=(r[1]+p-ax)/dx;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v));if(t0>t1)continue;}
+  if(Math.abs(dy)>=1e-9){const u=(r[2]-p-ay)/dy,v=(r[3]+p-ay)/dy;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v));if(t0>t1)continue;}
+  return r;}
  return null;
 }
-const los=(a,b)=>!crosses(a,b,WALLS);
+/* สภาพสนามและควันของการรบที่กำลังคำนวณ battle() ตั้งให้ทุกก้าว */
+let WEATHER=null,SMOKE=null;
+/* มองผ่านควันไม่ได้ ยกเว้นอยู่ใกล้กันไม่เกิน 6 */
+function smoky(a,b){const dx=b.x-a.x,dy=b.y-a.y,q=dx*dx+dy*dy;if(q<36)return false;const t=Math.max(0,Math.min(1,((SMOKE.x-a.x)*dx+(SMOKE.y-a.y)*dy)/q));return(a.x+dx*t-SMOKE.x)**2+(a.y+dy*t-SMOKE.y)**2<SMOKE.r*SMOKE.r;}
+const los=(a,b)=>!crosses(a,b,WALLS)&&!(SMOKE&&smoky(a,b));
+const reach=r=>WEATHER?Math.min(r*(WEATHER.rng||1),WEATHER.cap||1e9):r;
+const mud=u=>WEATHER&&WEATHER.slow&&(!WEATHER.ford||MAP.spans.some((r,i)=>i&&inR(u.x,u.y,r)))?WEATHER.slow:1;
 /* cover protects only when it stands between shooter and a target close behind it */
 let CAR=null; /* the escort vehicle is moving cover */
-const covered=(from,to)=>(CAR?COVER.concat([CAR]):COVER).some(r=>inR(to.x,to.y,r,3)&&crosses(from,to,[r],.3));
+const one=[null],shields=(r,from,to)=>inR(to.x,to.y,r,3)&&(one[0]=r,crosses(from,to,one,.3)!==null);
+const covered=(from,to)=>{for(let i=0;i<COVER.length;i++)if(shields(COVER[i],from,to))return true;return!!CAR&&shields(CAR,from,to);};
 /* per-round hit chance: ~22% at max range, ~66% up close, before modifiers */
 function hitChance(u,f,rng,high){
  const near=Math.max(0,1-dist(u,f)/rng);
@@ -95,41 +188,44 @@ function hitChance(u,f,rng,high){
  return Math.min(.85,p);
 }
 function step(u,tx,ty,dt){
+ if(solid[cell(tx,ty)])({x:tx,y:ty}=openNear(tx,ty));
  let gx=tx,gy=ty;
  const goal=cell(tx,ty);
- if(!solid[goal]&&cell(u.x,u.y)!==goal){
+ if(cell(u.x,u.y)!==goal){
   const f=field(goal),c=cell(u.x,u.y),i=c%GW,j=c/GW|0;let best=f[c],bn=-1;
   for(const[a,b]of NB){const x=i+a,y=j+b;if(x<0||y<0||x>=GW||y>=GH)continue;const n=y*GW+x;
    if(a&&b&&(solid[j*GW+x]||solid[y*GW+i]))continue;if(f[n]<best){best=f[n];bn=n;}}
-  if(bn>=0&&bn!==goal){gx=(bn%GW)*C+1;gy=(bn/GW|0)*C+1;}
+  if(bn>=0&&bn!==goal)({x:gx,y:gy}=mid(bn));
  }
  const dx=gx-u.x,dy=gy-u.y,l=Math.hypot(dx,dy);if(l<.3)return;
- const s=Math.min(l,u.spd*(u.supp>.6?.4:1)*dt);u.moving=true;u.x+=dx/l*s;u.y+=dy/l*s;u.dir=Math.atan2(dx,dy);u.walk+=s;
+ const s=Math.min(l,u.spd*(u.supp>.6?.4:1)*mud(u)*dt);u.moving=true;u.x+=dx/l*s;u.y+=dy/l*s;u.dir=Math.atan2(dx,dy);u.walk+=s;
 }
 
 function makeUnit(army,uid,side,x,y,rand=Math.random){
  const t=UNITS[uid],share=army.filter(a=>UNITS[a].team===t.team).length/army.length,b=1+.1*share;
  const u={t,side,x,y,hp:t.hp,spd:t.spd,dps:t.dps,def:t.def,dir:side==='att'?0:Math.PI,walk:0,tgt:null,think:rand()*.3,shot:0,dead:0,dmg:t.dmg,supp:0,ammo:t.mag,cool:0,moving:false,team:0,ox:(rand()-.5)*12,oy:(rand()-.5)*10,seen:[],scan:0};
- if(t.team==='Bear')u.hp*=b;if(t.team==='Falcon')u.spd*=b;if(t.team==='Cobra'){u.dps*=b;u.dmg*=b;}if(t.team==='Rhino')u.def+=.1*share; /* Wolf ไม่มีโบนัส */
+ if(t.team==='Bear')u.hp*=b;if(t.team==='Falcon')u.spd*=b;if(t.team==='Cobra'){u.dps*=b;u.dmg*=b;}if(t.team==='Rhino')u.def+=.1*share; /* บวกตรงๆ เพราะ T1 มีการลดดาเมจ 0%  Wolf ไม่มีโบนัส */
  u.max=u.hp;return u;
 }
-/* armies: {zones:[[ids],[ids],[ids]], reserve:[ids]}  seed เดิมและกองทัพเดิมได้ผลเดิม */
+/* จุดเกิดเรียงแถวหน้ากระดาน แถวแรกอยู่ด้านที่หันเข้าหากลางสนาม */
+const slotAt=(side,k)=>{const r=SPAWN[side],n=7,row=k/n|0;return{x:r[0]+2+k%n*(r[1]-r[0]-4)/(n-1),y:side==='att'?r[3]-1.5-row*2.6:r[2]+1.5+row*2.6};};
+/* armies: {field:[ids], reserve:[ids]}  แผนที่ seed และกองทัพเดิมได้ผลเดิม */
 function newBattle(type,att,def,wager,seed=Math.random()*2**32>>>0){
  const G={seed,rand:seeded(seed),type,t:180,idx:0,prog:0,back:0,bonus:false,wager,over:false,overtime:false,winner:null,why:'',units:[],
   reserve:{att:att.reserve.slice(),def:def.reserve.slice()},released:{},army:{},lost:{att:0,def:0},
-  obj:{hp:1000},car:{x:60,y:20}};
+  obj:{hp:1000},car:carAt(0),map:MAP.id,plan:{},evo:{i:0,cond:null,stage:0,hit:null,smoke:null,log:[]}};
+ setStage(0);WEATHER=SMOKE=null;
  for(const[side,a]of[['att',att],['def',def]]){
-  const all=a.zones.flat().concat(a.reserve);G.army[side]=all;
-  a.zones.forEach((z,zi)=>z.forEach((id,k)=>{const r=ZONES[side][zi].r;
-   const u=makeUnit(all,id,side,r[0]+3+(k%5)*(r[1]-r[0]-6)/4,side==='att'?r[3]-3-(k/5|0)*4:r[2]+3+(k/5|0)*4,G.rand);
-   u.zone=zi;u.persona=SoldierPersonality.make(side,id,zi,k);G.units.push(u);}));
+  const all=a.field.concat(a.reserve);G.army[side]=all;
+  a.field.forEach((id,k)=>{const p=slotAt(side,k),u=makeUnit(all,id,side,p.x,p.y,G.rand);u.zone=0;u.persona=SoldierPersonality.make(side,id,0,k);G.units.push(u);});
  }
+ for(const side of['att','def'])G.plan[side]=new Commander(G,side);
  return G;
 }
 function release(G,side){
  if(G.over||G.released[side]||!G.reserve[side].length)return false;
  const M=mindOf(G);G.released[side]=true;
- G.reserve[side].forEach((id,k)=>{const u=makeUnit(G.army[side],id,side,48+(k%8)*3.4,side==='att'?6+(k/8|0)*3:170-(k/8|0)*3,G.rand);u.persona=SoldierPersonality.make(side,id,3,k);G.units.push(u);});
+ G.reserve[side].forEach((id,k)=>{const p=slotAt(side,k),u=makeUnit(G.army[side],id,side,p.x,p.y,G.rand);u.persona=SoldierPersonality.make(side,id,3,k);G.units.push(u);});
  G.reserve[side]=[];M.reinforce(side);return true;
 }
 const point=(G)=>G.type==='escort'?G.car:POINTS[Math.min(G.idx,1)];
@@ -155,13 +251,118 @@ function coverSpot(u,f,rng,P,R){
  }
  return best;
 }
+/* ================= AI สั่งการ =================
+   ผู้เล่นเลือกแค่ว่าใครลง ส่วนนี้แบ่งกลุ่ม เลือกเส้นทาง และเปลี่ยนแผนระหว่างรบ ทั้งสองฝ่ายใช้กติกาเดียวกัน
+   zone: 0 กลุ่มหลัก, 1 กลุ่มอ้อม, 2 ยิงสนับสนุน, 3 กลุ่มอ้อมที่สอง, undefined หน่วยสำรอง (เดินกับกลุ่มหลัก)
+   การสุ่มใช้ G.rand ผลจึงซ้ำเมื่อ seed เดิม */
+const PLAN={att:{main:'บุกกลาง',side:'อ้อมทาง',both:'บีบสองข้าง'},def:{main:'ตั้งรับกลาง',side:'ดักทาง',both:'ดักสองข้าง'}};
+const GAP=6,BACK=16; /* ระยะที่ยอมให้นำหน้ากลุ่ม และระยะตั้งแนวหลังจุดเมื่อสกัดรถ */
+class Commander{
+ constructor(G,side){Object.assign(this,{G,side,idx:0,wait:0,pinned:0,size:{},nests:new Map(),changes:0,name:PLAN[side].main});this.pick(G.units.filter(u=>u.side===side));}
+ /* ข้างซ้ายขวานับจากมุมของฝ่ายนั้นเอง */
+ label(kind,i){this.name=PLAN[this.side][kind]+(kind==='side'?(SIDES[i].x>SIDES[1-i].x)===(this.side==='att')?'ขวา':'ซ้าย':'');}
+ /* จุดผ่านของกลุ่มอ้อม: จุดรองข้างสนาม ถ้าเป้าหมายคือจุด B จะเลื่อนเข้าหาฐานฝ่ายป้องกัน */
+ via(i){const p=SIDES[i],k=this.G.idx?.45*(POINTS[1].y-POINTS[0].y):0;return openNear(p.x,p.y+k);}
+ pick(units,force){
+  const G=this.G,att=this.side==='att',L=units.filter(u=>!u.dead),run=L.filter(u=>u.t.role!=='snp'&&!u.t.heal).sort((a,b)=>b.spd-a.spd);
+  for(const u of L){u.via=null;if(u.zone!==undefined)u.zone=u.t.role==='snp'?2:0;}
+  const x=G.rand(),i=G.rand()<.5?0:1;let kind=force||(x<.34?'main':x<.76||run.length<10?'side':'both');
+  if(run.length<5||(!att&&(G.idx===1||G.type==='escort')))kind='main'; /* สกัดรถต้องอยู่รวมกันบนเส้นทางรถ */
+  this.label(kind,i);
+  if(kind!=='main'){const n=Math.floor(run.length*(kind==='both'?.5:.35)),a=this.via(i),b=this.via(1-i);run.slice(0,n).forEach((u,k)=>{const two=kind==='both'&&k%2;u.via=two?b:a;if(u.zone!==undefined)u.zone=two?3:1;});}
+  this.size={};for(const u of L)if(u.via||u.t.role!=='snp'){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}
+ }
+ group(u){return u.via?(u.via.x<60?'L':'R'):'main';}
+ join(L){for(const u of L)u.via=null;this.changes++;this.label('main');}
+ /* วางแผนใหม่เมื่อสนามเปลี่ยน คนที่เลยจุดอ้อมไปแล้วไม่ต้องย้อนกลับ ฝ่ายป้องกันหาแค่จุดซุ่มยิงใหม่ */
+ react(kind){
+  this.nests.clear();if(this.side==='def')return;
+  const G=this.G,P=point(G),L=G.units.filter(u=>!u.dead&&u.side===this.side);if(!L.length)return;this.changes++;this.pick(L,kind);this.size={};
+  for(const u of L){if(u.via&&dist(u,P)<dist(u.via,P)+6){u.via=null;if(u.zone!==undefined)u.zone=0;}if(u.via||u.t.role!=='snp'){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}}
+ }
+ /* รู้ทางของกลุ่มอ้อมศัตรู: ส่งคนที่เร็วไปดักที่ข้างนั้น 20 วินาที */
+ alert(i){
+  const G=this.G,run=G.units.filter(u=>!u.dead&&u.side===this.side&&u.t.role!=='snp'&&!u.t.heal).sort((a,b)=>b.spd-a.spd);
+  if(run.length<5||(this.side==='def'&&(G.idx===1||G.type==='escort')))return;
+  const v=this.via(i);run.slice(0,Math.floor(run.length*.35)).forEach(u=>{u.via=v;if(u.zone!==undefined)u.zone=1;});
+  this.alarm=G.clock+20;this.changes++;this.label('side',i);this.size={};for(const u of run){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}
+ }
+ step(dt,L){
+  const G=this.G;
+  if(G.idx!==this.idx&&G.idx<2){this.changes++;this.pinned=0;const back=G.idx<this.idx;this.idx=G.idx;this.pick(L,back?'main':undefined);}
+  if((this.wait-=dt)>0)return;this.wait=1;
+  const out=L.filter(u=>u.via),main=L.filter(u=>!u.via&&u.t.role!=='snp'),P=POINTS[Math.min(G.idx,1)];
+  this.pace=main.reduce((a,u)=>a+dist(u,P),0)/Math.max(1,main.length);
+  if(out.length){
+   /* กลุ่มใดเหลือไม่ถึงครึ่ง ให้รวมกลับ ฝ่ายป้องกันถอนกลุ่มดักเมื่อจุดหลักถูกบุก */
+   const n={};for(const u of out){const z=this.group(u);n[z]=(n[z]||0)+1;}
+   const weak=Object.keys(n).some(z=>n[z]<this.size[z]*.5)||main.length<(this.size.main||0)*.5;
+   const called=this.side==='def'&&!(this.alarm>G.clock)&&(G.clock>45||G.units.some(f=>!f.dead&&f.side==='att'&&dist(f,P)<22));
+   if(weak||called)this.join(out);
+  }else if(this.side==='att'){
+   /* กลุ่มหลักถูกยิงกดนาน: แยกคนที่เร็วไปอ้อม */
+   this.pinned=main.length>7&&main.filter(u=>u.pin).length>=main.length*.4?this.pinned+1:0;
+   if(this.pinned>=4){this.pinned=0;this.changes++;this.pick(L,'side');}
+  }
+ }
+ /* จุดซุ่มยิง: เห็นเป้าหมายในระยะของปืน ชอบที่สูงและหลังที่กำบัง ไม่ล้ำไปฝั่งศัตรู */
+ nest(u,P){
+  const key=this.G.idx+':'+u.t.rng;let L=this.nests.get(key);
+  if(!L){const d=this.side==='att'?1:-1,A=[],near=(p)=>COVER.some(r=>inR(p.x,p.y,r,2.5));
+   for(let x=FIELD.x0+3;x<FIELD.x1;x+=4)for(let y=FIELD.y0+3;y<FIELD.y1;y+=4){const p={x,y},l=dist(p,P);if(solid[cell(x,y)]||l>reach(u.t.rng)*.9||l<16||(this.side==='def'&&this.G.idx?0:(P.y-y)*d<8)||crosses(p,P,WALLS))continue;
+    p.v=(HIGHS.some(r=>inR(x,y,r))?14:0)+(near(p)?8:0)-Math.abs(l-reach(u.t.rng)*.6)*.3;A.push(p);}
+   L=A.sort((a,b)=>b.v-a.v).slice(0,8);this.nests.set(key,L);}
+  return L.length?L[u.nestN??=(this.count=(this.count||0)+1)%L.length]??L[0]:null;
+ }
+ /* ที่หมายของทหารคนนี้ในก้าวนี้ */
+ goal(u,P,R){
+  const G=this.G,att=this.side==='att',esc=G.type==='escort',Q=esc&&!att?POINTS[Math.min(G.idx,1)]:P,role=u.t.role;
+  /* ต่อเวลา: ถ้ามีกำแพงคั่นจนไม่เห็นกัน ให้เดินไปหาศัตรูที่อยู่ในจุด การรบจึงจบเสมอ */
+  if(G.overtime&&!u.tgt){let n=null,l=1e9;for(const f of G.units)if(!f.dead&&f.side!==u.side&&dist(f,P)<=R&&dist(u,f)<l){l=dist(u,f);n=f;}if(n)return[n.x,n.y];}
+  if(u.retake&&G.idx===1)return[POINTS[0].x+u.ox*.6,POINTS[0].y+u.oy*.6];
+  if(u.via){if(att&&dist(u,u.via)<7)u.via=null;else return[u.via.x+u.ox*.4,u.via.y+u.oy*.4];}
+  /* กลุ่มหลักของฝ่ายบุกเดินเกาะกัน คนที่เร็วหยุดรอ จึงไม่ทยอยไปถึงทีละคน */
+  if(att&&!esc&&role!=='snp'&&G.t>40&&this.pace){const d=dist(u,P);if(d>R+8&&d<this.pace-GAP)return[u.x,u.y];}
+  /* ซุ่มยิงเข้าจุดเองเมื่อไม่เหลือคนอื่น หรือฝ่ายบุกใกล้หมดเวลา */
+  if(role==='snp'&&!(att&&G.t<40)&&G.units.some(m=>!m.dead&&m.side===u.side&&m.t.role!=='snp')){const p=this.nest(u,POINTS[Math.min(G.idx,1)]);if(p)return[p.x,p.y];}
+  if(esc&&att)return[Q.x+u.ox*.5,Q.y+u.oy*.4];
+  const k=esc?1:R/10*(role==='med'?1.2:.8),p=G.idx?1:att?-1:1;
+  return[Q.x+u.ox*k,Q.y+u.oy*k*(esc?.6:1)+(att?0:esc&&!G.idx?BACK:role==='med'?(G.idx?2:6):G.idx?0:2)*p];
+ }
+}
+/* ================= สนามที่เปลี่ยนระหว่างรบ =================
+   ลำดับเวลาเท่ากันทุกแผนที่ [วินาที, เหตุการณ์, สถานะ] เหตุการณ์ 3 เกิดเมื่อทหารทำให้เกิด รอบละไม่เกินหนึ่งครั้ง
+   ไม่ทำดาเมจ และมีผลกับสองฝ่ายเท่ากัน  G.evo.log ให้ส่วนแสดงผลอ่าน */
+const EVO=[[32,1,'warn'],[40,1,'on'],[65,1,'off'],[72,2,'warn'],[80,2,'on']],SMOKE_T=15,SITE_R={fight:16,pass:12};
+function evolve(G,live){
+ const E=MAP.evo,e=G.evo,t=G.clock;setStage(e.stage);
+ for(;e.i<EVO.length&&t>=EVO[e.i][0];e.i++){
+  const[,k,state]=EVO[e.i];e.log.push({k,state,t});
+  if(k===1){e.cond=state==='on'?E.one:null;WEATHER=e.cond;for(const s in G.plan)state==='warn'?G.plan[s].react(E.one.plan):G.plan[s].nests.clear();}
+  else if(state==='on'){e.stage=1;setStage(1);for(const s in G.plan)G.plan[s].react();}
+ }
+ if(!e.hit){
+  const h=E.hit,near=(u,p)=>dist(u,p)<=SITE_R[h.by];let at=null,side='';
+  for(const p of MAP.sites){
+   /* ยิงกันแถวนั้น: คนยิงหรือคนที่ถูกเล็งรวม 2 คนขึ้นไป / กลุ่มอ้อมฝ่ายเดียวกันผ่าน 3 คนขึ้นไป */
+   if(h.by==='fight'){const A=new Set();for(const u of live)if(u.tgt){if(near(u,p))A.add(u);if(near(u.tgt,p))A.add(u.tgt);}if(A.size>=2)at=p;}
+   else for(const s of['att','def'])if(!at&&live.filter(u=>u.side===s&&u.via&&near(u,p)).length>=3){at=p;side=s;}
+  }
+  if(at){e.hit={x:at.x,y:at.y,t,side};if(h.smoke)e.smoke={x:at.x,y:at.y,r:8,until:t+SMOKE_T};e.log.push({k:3,state:'on',t});
+   if(side)G.plan[side==='att'?'def':'att'].alert(dist(at,SIDES[0])<dist(at,SIDES[1])?0:1);}
+ }
+ if(e.smoke&&t>=e.smoke.until)e.smoke=null;
+ WEATHER=e.cond;SMOKE=e.smoke;
+}
 function battle(G,dt){
  const rand=G.rand,live=G.units.filter(u=>!u.dead),P=point(G),R=radius(G);
  const sides={att:live.filter(u=>u.side==='att'),def:live.filter(u=>u.side==='def')};
  for(const u of G.units)if(u.dead){u.dead+=dt;if(u.claim&&(u.claim.dead||u.claim.body!==u))u.claim=null;}
  const aim=new Map();for(const u of live)if(u.tgt)aim.set(u.tgt,(aim.get(u.tgt)||0)+1);
  G.clock=(G.clock||0)+dt;
- CAR=G.type==='escort'?[G.car.x-2,G.car.x+2,G.car.y-3.5,G.car.y+3.5]:null;
+ {const c=G.car,w=Math.abs(Math.sin(c.dir))>.7;CAR=G.type==='escort'?[c.x-(w?3.5:2),c.x+(w?3.5:2),c.y-(w?2:3.5),c.y+(w?2:3.5)]:null;}
+ evolve(G,live);
+ for(const s in G.plan)G.plan[s].step(dt,sides[s]);
  /* movement of the previous step decides this step's accuracy */
  for(const u of live){u.wasMoving=u.moving;u.moving=false;u.supp=Math.max(0,u.supp-.35*dt);const pin=u.supp>.6;if(pin&&!u.pin)stats.pinned++;u.pin=pin;}
  for(const u of live){u.moving=u.wasMoving;}
@@ -169,8 +370,8 @@ function battle(G,dt){
  for(const u of live){
   if(u.hp<=0)continue;
   const foes=sides[u.side==='att'?'def':'att'],mates=sides[u.side];
-  const high=(u.side==='def'&&inR(u.x,u.y,HIGH))||(u.side==='att'&&inR(u.x,u.y,HIGH_A));
-  const rng=u.t.rng*(high?1.1:1);
+  const high=HIGHS.some(r=>inR(u.x,u.y,r));
+  const rng=reach(u.t.rng*(high?1.1:1));
   u.think-=dt;u.shot=Math.max(0,u.shot-dt);
   if(u.think<=0||(u.tgt&&(u.tgt.dead||u.tgt.hp<=0))){
    u.think=.3+rand()*.1;const old=u.tgt;u.tgt=null;u.seen.length=0;u.scan++;let best=1e9;
@@ -197,7 +398,7 @@ function battle(G,dt){
     else if(safe&&dist(m,safe)>1&&u.work===0){
      if(!m.dragged){m.dragged=true;stats.drag++;}
      const x=u.x,y=u.y;u.supp=Math.min(u.supp,.6);step(u,safe.x,safe.y,dt*.5);m.x+=u.x-x;m.y+=u.y-y;}
-    else if((u.work+=dt)>=REVIVE){m.dead=0;m.hp=m.max*.3;m.revived=true;m.claim=null;m.tgt=m.pat=null;m.fled=false;m.supp=0;u.body=null;u.work=0;G.lost[m.side]--;stats.revive++;}
+    else if((u.work+=dt)>=REVIVE){m.dead=0;if(solid[cell(m.x,m.y)])Object.assign(m,openNear(m.x,m.y)); /* ถูกลากไปชิดกำแพง ให้ลุกในช่องว่างข้างๆ */m.hp=m.max*.3;m.revived=true;m.claim=null;m.tgt=m.pat=null;m.fled=false;m.supp=0;u.body=null;u.work=0;G.lost[m.side]--;stats.revive++;}
     continue;
    }
   }
@@ -211,7 +412,7 @@ function battle(G,dt){
    else{
     let doc=null,md=30;for(const m of mates)if(m.t.heal&&m.hp>0&&dist(u,m)<md){md=dist(u,m);doc=m;}
     if(doc){if(md>4)step(u,doc.x,doc.y,dt);}
-    else step(u,Math.max(2,Math.min(118,u.x*2-near.x)),Math.max(2,Math.min(178,u.y*2-near.y)),dt);
+    else step(u,Math.max(FIELD.x0+2,Math.min(FIELD.x1-2,u.x*2-near.x)),Math.max(FIELD.y0+2,Math.min(FIELD.y1-2,u.y*2-near.y)),dt);
     continue;
    }
   }
@@ -233,7 +434,7 @@ function battle(G,dt){
     if(--u.ammo<=0)u.reloading=u.t.reload;
    }
   }
-  const shootGoal=G.type==='destroy'&&u.side==='att'&&!firing&&!u.t.heal&&dist(u,P)<=R+2&&!sides.def.some(d=>dist(d,P)<=R);
+  const shootGoal=G.type==='destroy'&&u.side==='att'&&(!firing||dist(u,P)<=R)&&!u.t.heal&&dist(u,P)<=R+2;
   if(shootGoal){G.obj.hp-=u.dps*dt;u.dir=Math.atan2(P.x-u.x,P.y-u.y);if(u.shot<=0){u.shot=.4;u.flash=P;}continue;}
   if(u.pat)continue;
   if(u.t.role==='snp'&&u.tgt&&dist(u,u.tgt)<12){step(u,u.x*2-u.tgt.x,u.y*2-u.tgt.y,dt);continue;}
@@ -249,17 +450,7 @@ function battle(G,dt){
    }else u.hiding=false;
    if(u.pin||(firing&&!(u.side==='att'&&!inZone&&ASSAULT[u.t.role]&&dist(u,u.tgt)>rng*.5)))continue;
   }
-  const k=R/10*(u.t.role==='snp'?1.8:u.t.role==='med'?1.2:.8);
-  let gx=P.x+u.ox*(G.type==='escort'?.6:k),gy=P.y+u.oy*(G.type==='escort'?.6:k);
-  if(u.side==='def'&&u.retake&&G.idx===1){gx=POINTS[0].x+u.ox*.6;gy=POINTS[0].y+u.oy*.6;}
-  else if(u.side==='def'){
-   if(G.type==='escort'){gx=POINTS[Math.min(G.idx,1)].x+u.ox;gy=POINTS[Math.min(G.idx,1)].y+u.oy*.6;}
-   if(u.t.role==='snp'&&u.zone===2&&G.idx===0)continue;
-   gy+=u.t.role==='snp'?12:u.t.role==='med'?6:2;
-  }else{
-   if(u.zone===1&&G.idx===1&&G.type!=='escort'&&u.y<125){gx=13;gy=u.y<105?108:130;if(u.y>=105&&u.x>25)gx=P.x;}
-   if(G.type==='escort'&&u.t.role!=='snp'){gx=P.x+u.ox*.5;gy=P.y-5+u.oy*.3;}
-  }
+  const[gx,gy]=G.plan[u.side].goal(u,P,R);
   if(Math.hypot(gx-u.x,gy-u.y)>1.2)step(u,gx,gy,dt);
  }
  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
@@ -273,8 +464,7 @@ function battle(G,dt){
  if(!alive.def)return end(G,'att','กำลังพลฝ่ายป้องกันในสนามหมด');
  const clear=on.att>0&&on.def===0;
  if(G.type==='escort'){
-  if(clear){G.car.y+=1*dt;
-   if(G.idx===0&&G.car.y>=80){G.car.y=80;advance(G);}else if(G.idx===1&&G.car.y>=140)advance(G);}
+  if(clear){const end_=LEG*(G.idx+1),s=Math.min(end_,G.car.s+dt);Object.assign(G.car,carAt(s));if(s>=end_)advance(G);}
  }else if(G.type==='destroy'){
   if(G.obj.hp<=0)advance(G);
  }else{
@@ -546,7 +736,7 @@ class TeamCoordinator{
    s.alive=live.length;s.total=units.length;s.strength=live.reduce((a,u)=>a+u.hp/u.max,0)/Math.max(1,units.length);const med=live.filter(u=>u.t.heal).length;
    if(med!==s.medics){const had=s.medics;s.medics=med;if(med>had)for(const r of this.requests.values())if(r.status==='BLOCKED'){r.status='OPEN';r.tries=0;}this.mind.emit('RESOURCE_CHANGED',{side:this.side,data:{medics:med},reach:'team'});}
    /* ฝ่ายบุกไม่คืบนาน หรือกำลังเหลือน้อย ขณะยังมีสำรอง: แจ้งผู้บัญชาการ ไม่ปล่อยเอง */
-   const mark=G.idx*1e4+(G.type==='escort'?G.car.y:G.type==='destroy'?1e3-G.obj.hp:G.prog);
+   const mark=G.idx*1e4+(G.type==='escort'?G.car.s:G.type==='destroy'?1e3-G.obj.hp:G.prog);
    if(mark!==this.mark){this.mark=mark;this.stall=0;}else this.stall++;
    const c=this.commands.current(),stuck=this.side==='att'&&this.stall>=STALL&&t>60;
    if(c)this.commands.set(c,stuck?'BLOCKED':'ACTIVE',stuck?'NO_PROGRESS':'',t);
@@ -755,12 +945,13 @@ const mindOf=G=>G.mind||(G.mind=new BattleMind(G));
 function tick(G,dt){if(G.over)return;const M=mindOf(G);battle(G,dt);M.step(dt);}
 
 function botArmy(rand=Math.random){
- const zones=[[],[],[]],reserve=[];let money=BUDGET,res=0;
+ const field=[],reserve=[];let money=BUDGET,res=0;
  /* สุ่มประเภทก่อนแล้วค่อยสุ่มคน สัดส่วนประเภทจึงไม่ขึ้นกับจำนวนรายชื่อ */
  const any=a=>a[rand()*a.length|0],pick=max=>{const c=Object.keys(CLASSES).filter(k=>CLASSES[k][2]<=max);return c.length?any(ofKind(any(c))):null;};
  while(res<400){const u=pick(Math.min(250,RES_MAX-res,money));if(!u)break;reserve.push(u.id);res+=u.cost;money-=u.cost;}
  for(let k=0;;k++){const u=rand()<.5?any(ofKind(any(['Rifleman','Rifleman','Marksman','Gunner','Aidman']))):pick(money);
   if(!u||u.cost>money){if(money<100)break;continue;}
-  const z=u.role==='snp'?2:[0,0,0,1,2][rand()*5|0];if(zones[z].length>=ZONE_CAP)continue;zones[z].push(u.id);money-=u.cost;}
- return {zones,reserve};
+  field.push(u.id);money-=u.cost;}
+ return {field,reserve};
 }
+setMap('desert');

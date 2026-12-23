@@ -22,7 +22,7 @@
 <div id="vig"></div>
 
 <div id="hud">
- <div id="title" data-in="prep"><div class="panel"><canvas class="px emblem" data-em="gold"></canvas><div><h1>เตรียมการรบ</h1><div class="hint">วางกำลังพลให้พร้อมก่อนหมดเวลา</div></div></div></div>
+ <div id="title" data-in="prep"><div class="panel"><canvas class="px emblem" data-em="gold"></canvas><div><h1>เตรียมการรบ</h1><div class="hint">เลือกทหารลงสนามก่อนหมดเวลา</div></div></div></div>
 
  <div id="versus" data-in="prep battle">
   <div class="bar">
@@ -31,6 +31,7 @@
    <div class="team foe"><canvas class="px emblem" data-em="foe"></canvas><div>ศัตรู<small id="fside"></small></div><b id="fcount" data-in="battle"></b></div>
   </div>
   <div id="goal"><span id="obj"></span><div class="seg gold" data-in="battle"><i id="barfill"></i></div></div>
+  <div id="evo" role="status" hidden><i class="ic"></i><div><b id="evon"></b><small id="evod"></small></div><b id="evot" class="num" aria-hidden="true"></b></div>
  </div>
 
  <div id="side" data-in="prep battle">
@@ -52,7 +53,7 @@
   <div id="cards" class="scroll"></div>
  </aside>
  <section id="deploy" class="panel" data-in="prep">
-  <div class="line"><span>งบวางกำลัง</span><b id="money"></b></div>
+  <div class="line"><span>งบกองทัพ</span><b id="money"></b></div>
   <div class="seg"><i id="moneybar"></i></div>
   <div class="line" style="font-size:.9rem"><span id="fielded"></span><b id="resmoney" style="font-size:1.15rem"></b></div>
   <div id="rchips" class="chips scroll"></div>
@@ -119,10 +120,12 @@
 <div id="mission" class="screen" hidden><div class="panel">
  <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกภารกิจ</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
  <div class="scroll">
+  <b>แผนที่</b><div class="pick" id="maps"></div>
+  <p class="hint" id="maphelp"></p>
   <b>ประเภทภารกิจ</b><div class="pick" id="types"></div>
   <b>ฝ่ายของคุณ</b><div class="pick three" id="sides"></div>
   <p class="hint" id="mhelp"></p>
-  <p class="hint">มีเวลาวางกำลัง 60 วินาที หมดเวลาแล้วเริ่มรบตามที่วางไว้</p>
+  <p class="hint">มีเวลาเลือกทหาร 60 วินาที แล้ว AI จะวางแผนเดินเกมให้เอง</p>
  </div>
  <div class="row end"><button class="btn gold" id="start"><i class="ic" data-ic="deploy"></i><span>เตรียมการรบ</span></button></div>
 </div></div>

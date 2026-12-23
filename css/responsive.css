@@ -75,6 +75,8 @@
 /* มือถือแนวตั้ง: รายชื่อทหารเป็นแถบเลื่อนด้านล่าง */
 @media (max-width:900px) and (orientation:portrait){
  #versus{top:.4rem;width:calc(100vw - 4.2rem);min-width:0}
+ /* ใต้แผนที่ย่อ และเว้นแถวปุ่มกล้องด้านขวา */
+ #evo{margin:7.4rem 3.2rem 0 -1.4rem;max-width:calc(100vw - 4.6rem)}
  .team{height:2.6rem;padding-left:1.5rem;gap:.3rem;font-size:.875rem}.team.foe{padding-right:1.5rem}
  .team .emblem{width:48px;height:48px;left:-1.4rem;top:-.2rem}.team.foe .emblem{right:-1.4rem}
  .team div{font-size:.8rem}.team small{font-size:.75rem}.team b{font-size:1.5rem}

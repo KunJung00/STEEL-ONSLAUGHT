@@ -10,14 +10,14 @@ vm.runInContext(code+';this.X={newBattle,tick,release,botArmy,seeded,mindOf,UNIT
 const X=ctx.X,KINDS=Object.keys(X.TYPES);
 
 function battle(type,seed,each,army){
- const r=X.seeded(seed),a=army||X.botArmy(r),d=army||X.botArmy(r),G=X.newBattle(type,a,d,seed%3===0,seed),n={att:a.zones.flat().length,def:d.zones.flat().length};
+ const r=X.seeded(seed),a=army||X.botArmy(r),d=army||X.botArmy(r),G=X.newBattle(type,a,d,seed%3===0,seed),n={att:a.field.length,def:d.field.length};
  while(!G.over){X.tick(G,.05);if(each)each(G);
   for(const s of['att','def'])if(!G.released[s]&&G.reserve[s].length&&(G.units.filter(u=>!u.dead&&u.side===s).length<n[s]*.45||(s==='def'&&G.idx===1)))X.release(G,s);}
  return G;
 }
 const ids=(...names)=>names.map(n=>X.UNITS.find(u=>u.name===n).id);
 /* ครบทุกประเภทและทุกทีม */
-const ALL={zones:[ids('Ridge','Delta','Sable','Clay','Nero','Ember','Volt','Thorn','Knox','Atlas','Forge','Echo','Jade'),[],[]],reserve:ids('Ridge','Ember')};
+const ALL={field:ids('Ridge','Delta','Sable','Clay','Nero','Ember','Volt','Thorn','Knox','Atlas','Forge','Echo','Jade'),reserve:ids('Ridge','Ember')};
 
 test('seed เดิมให้ผลรบและการตัดสินใจเดิม',()=>{
  const sig=()=>{const log=[];const G=battle('cap',42,g=>{if((g.mind.t*20|0)%40===0)log.push(g.units.map(u=>u.mind.out&&u.mind.out.intent+u.mind.out.reason+u.mind.out.autonomyMode).join());});return JSON.stringify([G.winner,G.clock,G.units.map(u=>[u.x,u.y,u.hp]),log]);};
@@ -62,7 +62,7 @@ test('งานหนึ่งมีเจ้าของคนเดียว �
   /* แพทย์ที่เพิ่งถูกชุบยังถือชื่อคนไข้เก่าได้หนึ่งก้าว ก่อนปล่อยเอง */
   const twice=new Set(bodies).size<bodies.length;assert.ok(!(twice&&T.twice));T.twice=twice;
   for(const k of T.tasks.values()){assert.ok(k.owner&&!k.helpers.includes(k.owner));if(k.kind==='HEAL'){heals++;if(k.helpers.length)shared++;}}
- }},{zones:[ids('Ridge','Ridge','Ridge','Ember','Ember','Ember','Ember','Delta','Ridge','Delta','Echo'),[],[]],reserve:[]});
+ }},{field:ids('Ridge','Ridge','Ridge','Ember','Ember','Ember','Ember','Delta','Ridge','Delta','Echo'),reserve:[]});
  assert.ok(heals>0);assert.ok(shared<heals*.5,`ช่วยซ้ำ ${shared}/${heals}`);
 });
 
@@ -110,7 +110,7 @@ test('ข้อความทุกชิ้นตรงกับสถาน�
 });
 
 test('คำขอกำลังเสริมค้างจนปล่อยสำรอง แล้วหน่วยสำรองรายงานตัว',()=>{
- const G=X.newBattle('cap',{zones:[[0,0,0],[],[]],reserve:[0,0]},{zones:[[0],[],[]],reserve:[]},false,4),T=X.mindOf(G).teams.att;
+ const G=X.newBattle('cap',{field:[0,0,0],reserve:[0,0]},{field:[0],reserve:[]},false,4),T=X.mindOf(G).teams.att;
  for(let i=0;i<10;i++)X.tick(G,.05);
  const u=T.units[0];T.needReserve=true;const a=T.comm.post('ASK_SUPPORT',u,{topic:'support'});assert.ok(a);assert.equal(T.comm.post('ASK_SUPPORT',T.units[1],{topic:'support'}),null);
  X.release(G,'att');for(let i=0;i<3;i++)X.tick(G,.05);
