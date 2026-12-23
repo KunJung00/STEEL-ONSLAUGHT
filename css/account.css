@@ -24,3 +24,11 @@
 @media (max-width:640px){#mbar{left:.75rem;right:.75rem}#maccount{flex:1}#maccount .mcash{margin-left:auto}#mranks span{display:none}}
 /* แนวนอนเตี้ย: ใต้โลโก้ เพราะมุมขวาบนชนรายการเมนู */
 @media (max-height:500px){#mbar{top:auto;right:auto;left:1rem;bottom:max(.5rem,env(safe-area-inset-bottom));max-width:17rem}#mranks span{display:none}#maccount .big{display:none}#maccount,#mranks{min-height:2.6rem}#account>.panel{max-width:34rem}}
+
+/* เล่นกับคน */
+body:not(.net) .online,body.net .solo{display:none}
+#online>.panel{max-width:30rem}#obody{display:grid;gap:.7rem;align-content:start}#obody .pick{margin:0}
+.owait{display:grid;justify-items:center;gap:.4rem;text-align:center;padding:.6rem 0}.owait b{font-size:1.2rem;color:var(--cream)}.owait .num{font-size:2rem}
+.ocode{font-size:2.6rem;letter-spacing:.18em;padding-left:calc(.18em + .2rem)}
+.ojoin{display:grid;grid-template-columns:1fr auto;gap:.4rem;align-items:end}.ojoin .ferr{grid-column:1/-1}.ojoin .txt{text-transform:uppercase;letter-spacing:.15em}
+#netnote{margin:.3rem auto 0;padding:.25rem .7rem;width:max-content;max-width:100%;font-weight:700;font-size:.9rem;color:#ffb13d}#netnote[hidden]{display:none}

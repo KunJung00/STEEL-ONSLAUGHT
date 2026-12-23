@@ -123,13 +123,20 @@ port:{highs:[[76,72,12,8,1.5708],[40,108,12,8,1.5708]],
 let MAP=null,FIELD=null,GW=0,GH=0,solid=null,STAGE=0; /* STAGE 1 = สนามเปลี่ยนถาวรแล้ว */
 const SPAWN={},POINTS=[{n:'A'},{n:'B'}],SIDES=[],HIGHS=[],WALLS=[],COVER=[],WATER=[],BLOCK=[],PIECES=[],ROAD=[],SIGHT=[],AXIS={x:0,y:1},HOLD={x:0,y:0};
 const TYPES={cap:'ยึดจุด',base:'บุกฐาน',destroy:'ทำลายเป้าหมาย',escort:'คุ้มกันรถ'};
+/* แต่ละเบราว์เซอร์ปัดเศษ Math.hypot, sin, cos และ ** ไม่เท่ากัน เล่นกับคนต้องได้ผลตรงกันทุกบิต
+   ค่าที่มีผลต่อการรบจึงใช้สามตัวนี้ ซึ่งมีแค่บวก ลบ คูณ หาร และ sqrt  (atan2 กับ exp ใช้ได้เฉพาะทิศหันและความจำของทหาร) */
+const hyp=(x,y)=>Math.sqrt(x*x+y*y);
+const wave=(x,n)=>{const k=Math.round(x/1.5707963267948966),y=x-k*1.5707963267341256-k*6.077100506506192e-11,z=y*y,q=(k+n)&3,
+ v=q&1?1-z/2+z*z*(4.16666666666666019037e-2+z*(-1.38888888888741095749e-3+z*(2.48015872894767294178e-5+z*(-2.75573143513906633035e-7+z*(2.0875723212981748279e-9-z*1.13596475577881948265e-11)))))
+  :y+y*z*(-1.66666666666666324348e-1+z*(8.33333333332248946124e-3+z*(-1.98412698298579493134e-4+z*(2.75573137070700676789e-6+z*(-2.50507602534068634195e-8+z*1.58969099521155010221e-10)))));return q>1?-v:v;};
+const sin=x=>wave(x,0),cos=x=>wave(x,1);
 const inR=(x,y,r,p=0)=>{if(r.length<5)return x>=r[0]-p&&x<=r[1]+p&&y>=r[2]-p&&y<=r[3]+p;const a=x-r[4],b=y-r[5];return Math.abs(a*r[8]+b*r[9])<=r[6]+p&&Math.abs(b*r[8]-a*r[9])<=r[7]+p;};
 /* กล่องหมุน: ถ้ามุมตรงกับแกนใช้กรอบธรรมดา ซึ่งคำนวณเร็วกว่า */
 function rect(x,y,w,d,a){
- const c=Math.cos(a),s=Math.sin(a),q=Math.abs(s)>.999999;if(q||Math.abs(s)<.001)return q?[x-d/2,x+d/2,y-w/2,y+w/2]:[x-w/2,x+w/2,y-d/2,y+d/2];
+ const c=cos(a),s=sin(a),q=Math.abs(s)>.999999;if(q||Math.abs(s)<.001)return q?[x-d/2,x+d/2,y-w/2,y+w/2]:[x-w/2,x+w/2,y-d/2,y+d/2];
  const ex=(Math.abs(c)*w+Math.abs(s)*d)/2,ey=(Math.abs(s)*w+Math.abs(c)*d)/2;return[x-ex,x+ex,y-ey,y+ey,x,y,w/2,d/2,c,s];
 }
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const dist=(a,b)=>hyp(a.x-b.x,a.y-b.y);
 
 /* grid pathfinding: one distance field per goal cell */
 const C=2,fields=new Map(),opens=new Map();
@@ -157,7 +164,7 @@ function setMap(id,type){
  STAGE=0;sortPieces();
  fill(HIGHS,D.highs.map(h=>rect(...h)));
  ['att','def'].forEach((s,i)=>{const[x,y]=q.spawn[i];SPAWN[s]=[x-SP,x+SP,y-SP,y+SP];});
- {const[a,b]=q.spawn,l=Math.hypot(b[0]-a[0],b[1]-a[1]);AXIS.x=(b[0]-a[0])/l;AXIS.y=(b[1]-a[1])/l;}
+ {const[a,b]=q.spawn,l=hyp(b[0]-a[0],b[1]-a[1]);AXIS.x=(b[0]-a[0])/l;AXIS.y=(b[1]-a[1])/l;}
  Object.assign(POINTS[0],at(q.A),{place:PLACE_A[m.id+'_'+k]||PLACE_A[k]||m.a});Object.assign(POINTS[1],at(q.B),{place:PLACE_B[k]});
  /* ชื่อซ้ายขวานับจากฝ่ายบุก ตรงกับปุ่มสั่งการ */
  fill(SIDES,q.flanks.map(p=>({...at(p),place:(p[0]>q.flanks[0][0]||p[0]>q.flanks[1][0])?'ทางอ้อมขวา':'ทางอ้อมซ้าย'})));
@@ -202,7 +209,7 @@ function crosses(a,b,list,p=0){
 /* สภาพสนามและควันของการรบที่กำลังคำนวณ battle() ตั้งให้ทุกก้าว */
 let WEATHER=null,SMOKE=null,RUSH=1; /* RUSH = ตัวคูณความเร็วก่อนปะทะ */
 /* มองผ่านควันไม่ได้ ยกเว้นอยู่ใกล้กันไม่เกิน 6 */
-function smoky(a,b){const dx=b.x-a.x,dy=b.y-a.y,q=dx*dx+dy*dy;if(q<36)return false;const t=Math.max(0,Math.min(1,((SMOKE.x-a.x)*dx+(SMOKE.y-a.y)*dy)/q));return(a.x+dx*t-SMOKE.x)**2+(a.y+dy*t-SMOKE.y)**2<SMOKE.r*SMOKE.r;}
+function smoky(a,b){const dx=b.x-a.x,dy=b.y-a.y,q=dx*dx+dy*dy;if(q<36)return false;const t=Math.max(0,Math.min(1,((SMOKE.x-a.x)*dx+(SMOKE.y-a.y)*dy)/q));const x=a.x+dx*t-SMOKE.x,y=a.y+dy*t-SMOKE.y;return x*x+y*y<SMOKE.r*SMOKE.r;}
 /* เนินที่สูงบังแนวยิง ยกเว้นฝั่งใดฝั่งหนึ่งขึ้นไปยืนบนเนินนั้นแล้ว นับเฉพาะส่วนที่ลึกจากขอบ CREST เพราะขั้นล่างเตี้ยเกินจะบัง */
 const CREST=1.5,hill=[null],ridged=(a,b)=>{for(let i=0;i<HIGHS.length;i++){const r=HIGHS[i];if(!inR(a.x,a.y,r,-CREST)&&!inR(b.x,b.y,r,-CREST)&&(hill[0]=r,crosses(a,b,hill,-CREST)))return true;}return false;};
 const los=(a,b)=>!crosses(a,b,WALLS)&&!ridged(a,b)&&!(SMOKE&&smoky(a,b));
@@ -230,10 +237,10 @@ function step(u,tx,ty,dt){
    if(a&&b&&(solid[j*GW+x]||solid[y*GW+i]))continue;if(f[n]<best){best=f[n];bn=n;}}
   if(bn>=0&&bn!==goal)({x:gx,y:gy}=mid(bn));
  }
- const dx=gx-u.x,dy=gy-u.y,l=Math.hypot(dx,dy);if(l<.3)return;
+ const dx=gx-u.x,dy=gy-u.y,l=hyp(dx,dy);if(l<.3)return;
  const s=Math.min(l,u.spd*(u.supp>.6?.4:1)*mud(u)*RUSH*dt);let nx=u.x+dx/l*s,ny=u.y+dy/l*s;
  /* ตัดมุมช่องเฉียงอาจแตะช่องทึบ ให้ไถลตามแกนเดียว หรือกลับเข้ากลางช่องก่อน */
- if(solid[cell(nx,ny)]&&!solid[cell(u.x,u.y)]){if(!solid[cell(nx,u.y)])ny=u.y;else if(!solid[cell(u.x,ny)])nx=u.x;else{const m=mid(cell(u.x,u.y)),d=Math.hypot(m.x-u.x,m.y-u.y)||1,k=Math.min(d,s)/d;nx=u.x+(m.x-u.x)*k;ny=u.y+(m.y-u.y)*k;}}
+ if(solid[cell(nx,ny)]&&!solid[cell(u.x,u.y)]){if(!solid[cell(nx,u.y)])ny=u.y;else if(!solid[cell(u.x,ny)])nx=u.x;else{const m=mid(cell(u.x,u.y)),d=hyp(m.x-u.x,m.y-u.y)||1,k=Math.min(d,s)/d;nx=u.x+(m.x-u.x)*k;ny=u.y+(m.y-u.y)*k;}}
  u.moving=true;u.x=nx;u.y=ny;u.dir=Math.atan2(dx,dy);u.walk+=s;
 }
 
@@ -283,7 +290,7 @@ const stats={revive:0,drag:0,retreat:0,cover:0,squad:0,retake:0,shots:0,hits:0,p
 function coverSpot(u,f,rng,P,R){
  let best=null,bd=8;
  for(const r of COVER){
-  const cx=(r[0]+r[1])/2,cy=(r[2]+r[3])/2,dx=cx-f.x,dy=cy-f.y,l=Math.hypot(dx,dy)||1,h=(r.length>4?Math.max(r[6],r[7]):Math.max(r[1]-r[0],r[3]-r[2])/2)+1.4;
+  const cx=(r[0]+r[1])/2,cy=(r[2]+r[3])/2,dx=cx-f.x,dy=cy-f.y,l=hyp(dx,dy)||1,h=(r.length>4?Math.max(r[6],r[7]):Math.max(r[1]-r[0],r[3]-r[2])/2)+1.4;
   const q={x:cx+dx/l*h,y:cy+dy/l*h},d=dist(u,q);
   if(d>=bd||solid[cell(q.x,q.y)]||dist(q,f)>rng||!los(q,f)||!covered(f,q))continue;
   if(dist(u,P)<=R&&dist(q,P)>R)continue;
@@ -429,7 +436,7 @@ function callSupport(G,side,key,x,y){
  if(SUPPORT[key].aim&&!(x>=FIELD.x0&&x<=FIELD.x1&&y>=FIELD.y0&&y<=FIELD.y1))return false;
  delete G.cards[side][key];const t=G.clock;
  if(key==='air')for(let k=-2;k<=2;k++)G.strikes.push({at:t+3+(k+2)*.15,x:x+AXIS.x*k*5.5,y:y+AXIS.y*k*5.5,r:5,dmg:120,side});
- else if(key==='arty')for(let k=0;k<10;k++){const a=G.rand()*6.283,d=Math.sqrt(G.rand())*12;G.strikes.push({at:t+3+k*.4,x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,r:4.5,dmg:80,side});}
+ else if(key==='arty')for(let k=0;k<10;k++){const a=G.rand()*6.283,d=Math.sqrt(G.rand())*12;G.strikes.push({at:t+3+k*.4,x:x+cos(a)*d,y:y+sin(a)*d,r:4.5,dmg:80,side});}
  else{const p=slotAt(side,3),u=makeUnit([0],-1,side,p.x,p.y,G.rand);if(solid[cell(u.x,u.y)])Object.assign(u,openNear(u.x,u.y));u.persona=SoldierPersonality.make(side,-1,0,0);u.revived=true;G.units.push(u);mindOf(G).enlist();}
  G.strikes.called=(G.strikes.called||[]).concat({side,key,x,y,t});
  return true;
@@ -530,7 +537,7 @@ function battle(G,dt){
  for(const u of G.units)if(u.dead){u.dead+=dt;if(u.claim&&(u.claim.dead||u.claim.body!==u))u.claim=null;}
  const aim=new Map();for(const u of live)if(u.tgt)aim.set(u.tgt,(aim.get(u.tgt)||0)+1);
  G.clock=(G.clock||0)+dt;
- {const c=G.car,w=Math.abs(Math.sin(c.dir))>.7;CAR=G.type==='escort'?[c.x-(w?3.5:2),c.x+(w?3.5:2),c.y-(w?2:3.5),c.y+(w?2:3.5)]:null;}
+ {const c=G.car,w=Math.abs(sin(c.dir))>.7;CAR=G.type==='escort'?[c.x-(w?3.5:2),c.x+(w?3.5:2),c.y-(w?2:3.5),c.y+(w?2:3.5)]:null;}
  evolve(G,live);
  for(const s in G.bot)if(G.bot[s]){botOrder(G,s);botSupport(G,s);}
  strikes(G);RUSH=G.contact?1:RUSH_MUL;
@@ -630,7 +637,7 @@ function battle(G,dt){
    if(u.pin||(firing&&!(u.side==='att'&&!inZone&&ASSAULT[u.t.role]&&dist(u,u.tgt)>rng*.5)))continue;
   }
   const[gx,gy]=G.plan[u.side].goal(u,P,R);
-  if(Math.hypot(gx-u.x,gy-u.y)>1.2)step(u,gx,gy,dt);
+  if(hyp(gx-u.x,gy-u.y)>1.2)step(u,gx,gy,dt);
  }
  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
   const a=live[i],b=live[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
@@ -1014,7 +1021,7 @@ class SoldierCognition{
  /* เทียบสถานะทุกก้าวแบบถูกๆ คิดใหม่เฉพาะเมื่อเปลี่ยนจริง */
  sense(dt){
   const u=this.u,M=this.mind,t=M.t,p=this.persona;
-  const d=Math.hypot(u.x-this.x,u.y-this.y)/dt;this.x=u.x;this.y=u.y;
+  const d=hyp(u.x-this.x,u.y-this.y)/dt;this.x=u.x;this.y=u.y;
   this.still=d>.5?0:this.still+dt;this.moving=!u.dead&&this.still<.25;
   const loss=(this.hp-u.hp)/u.max;this.hp=u.hp;
   if(loss>0)this.stress+=loss*1.4*(.4+p.stress);if(u.pin)this.stress+=.12*p.stress*dt;
@@ -1139,6 +1146,40 @@ function botArmy(rand=Math.random,team){
   field.push(u.id);money-=u.cost;}
  return {field,reserve,cards,team};
 }
+/* ================= เล่นกับคน =================
+   สองเครื่องกับเซิร์ฟเวอร์จำลองการรบเดียวกันจาก seed กองทัพ และรายการคำสั่งที่มีเลขก้าวกำกับ (worker/room.js, js/online.js)
+   rules: แก้อะไรที่ทำให้ผลรบเปลี่ยน ต้องเพิ่มเลขนี้ npm test ตรวจให้ เครื่องที่ใช้เกมคนละรุ่นจะเข้าห้องไม่ได้ */
+const VERSUS={rules:1,step:.05,turn:4,prep:60};
+const Versus=(()=>{
+ const list=a=>Array.isArray(a)&&a.length<=200,sum=a=>a.reduce((s,i)=>s+UNITS[i].cost,0),has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
+ /* กองทัพจากเครื่องผู้เล่น: คืนสำเนาที่ถูกกติกา หรือ null */
+ function army(a){
+  if(!a||!list(a.field)||!list(a.reserve)||!list(a.cards)||!a.field.length)return null;const{field,reserve,cards}=a;
+  if([...field,...reserve].some(i=>!Number.isInteger(i)||!UNITS[i])||cards.some(k=>!has(SUPPORT,k))||new Set(cards).size<cards.length)return null;
+  if(sum(reserve)>RES_MAX||sum(field)+sum(reserve)+cards.reduce((s,k)=>s+SUPPORT[k].cost,0)>BUDGET)return null;
+  return{field:field.slice(),reserve:reserve.slice(),cards:cards.slice()};
+ }
+ /* คำสั่ง: ['plan',แผน] ['squad',หมู่,x,y] ['squad',หมู่] = คืนให้ AI  ['card',การ์ด,x,y] ['reserve']  คืนสำเนาที่ถูกรูปแบบ หรือ null */
+ function order(c){
+  if(!Array.isArray(c))return null;const[t,k,x,y]=c,at=Number.isFinite(x)&&Number.isFinite(y);
+  if(t==='plan')return has(ORDER.need,k)?[t,k]:null;if(t==='reserve')return[t];
+  if(t==='squad')return!has(SQUADS,k)?null:at?[t,k,x,y]:x==null?[t,k]:null;
+  if(t==='card')return!has(SUPPORT,k)?null:at?[t,k,x,y]:SUPPORT[k].aim?null:[t,k];
+  return null;
+ }
+ function apply(G,side,[t,k,x,y]){return t==='plan'?G.plan[side].order(k):t==='reserve'?release(G,side):t==='card'?callSupport(G,side,k,x,y):orderSquad(G,side,k,x===undefined?null:{x,y});}
+ function start({map,type,seed,att,def,wager}){setMap(map,type);const G=newBattle(type,att,def,wager,seed);G.n=0;G.at=0;return G;}
+ /* เดินหนึ่งก้าว log = [[ก้าว, ฝ่าย, คำสั่ง], ...] เรียงตามก้าว */
+ function step(G,log){while(G.at<log.length&&log[G.at][0]<=G.n){const[,side,c]=log[G.at++];apply(G,side,c);}tick(G,VERSUS.step);G.n++;}
+ /* ลายเซ็นของสถานะ ใช้ตรวจว่าสองเครื่องยังเห็นการรบเดียวกัน */
+ function hash(G){const v=[G.n,G.t,G.idx,G.prog,G.obj.hp,G.car.s];for(const u of G.units)v.push(u.x,u.y,u.hp,u.ammo);let h=2166136261;for(const w of new Uint32Array(new Float64Array(v).buffer))h=Math.imul(h^w,16777619);return h>>>0;}
+ const result=G=>({n:G.n,winner:G.winner,why:G.why,late:!!G.wentOT||G.why==='หมดเวลา',hash:hash(G)});
+ /* จำลองทั้งรอบรวดเดียว ห้ามมี await คั่น เพราะค่าของแผนที่เป็นตัวแปรร่วม */
+ function replay(setup,log,until){const G=start(setup);while(!G.over&&G.n<until)step(G,log);return G.over?result(G):null;}
+ return{army,order,apply,start,step,hash,result,replay};
+})();
 setMap('desert','cap');
 /* gacha-core.js บนเซิร์ฟเวอร์อ่านรายชื่อทหารจากที่นี่ */
 globalThis.UNITS=UNITS;
+/* worker/room.js ใช้กติกาเล่นกับคนชุดเดียวกัน */
+Object.assign(globalThis,{VERSUS,Versus,MAPS,TYPES});

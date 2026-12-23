@@ -14,6 +14,7 @@ export async function serve({port=0,persist,assets=true,limits=true}={}){
  const mf=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',port,compatibilityDate:w.compatibilityDate,modulesRoot:root,...(persist?{resourcePersistencePath:persist}:{}),
   modules:[...modules(path.resolve(root,w.entrypoint))].map(f=>({type:'ESModule',path:path.join(root,f)})),
   d1Databases:Object.fromEntries(of('d1').map(([k,b])=>[k,b.name])),
+  durableObjects:Object.fromEntries(Object.entries(w.exports).filter(([,e])=>e.type==='durable-object').map(([k])=>[k,{className:k,useSQLite:true}])),
   ratelimits:Object.fromEntries(of('rate-limit').map(([k,b])=>[k,{namespace_id:b.namespace,simple:limits?b.simple:{...b.simple,limit:1e6}}])),
   ...(assets?{assets:{directory:root,run_worker_first:w.assets.runWorkerFirst,routerConfig:{has_user_worker:true}}}:{})}));
  const url=await mf.ready,db=await mf.getD1Database('DB'),dir=path.join(root,'migrations');

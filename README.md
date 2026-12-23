@@ -1,12 +1,12 @@
 # STEEL ONSLAUGHT
 
-ฐานทัพทะเลทราย: ต้นแบบเกมวางแผนการรบ 1v1 เล่นกับบอต
+ฐานทัพทะเลทราย: ต้นแบบเกมวางแผนการรบ 1v1 เล่นกับบอตหรือกับคน
 
 ## เปิดเล่นในเครื่อง
 
 ดับเบิลคลิก `index.html` ไม่ต้องติดตั้งอะไร และไม่ต้องต่ออินเทอร์เน็ต (เล่นแบบแขก)
 
-ถ้าจะลองระบบบัญชี ให้รัน `npm install` แล้ว `npm run dev` และเปิด http://localhost:8788 ฐานข้อมูลเป็นของจำลองในเครื่อง
+ถ้าจะลองระบบบัญชีหรือเล่นกับคน ให้รัน `npm install` แล้ว `npm run dev` และเปิด http://localhost:8788 เล่นกับคนให้เปิดอีกหน้าต่างแบบไม่ระบุตัวตนแล้วใช้คนละบัญชี ฐานข้อมูลเป็นของจำลองในเครื่อง
 
 ## Deploy ขึ้น Cloudflare
 
@@ -37,7 +37,8 @@ npx cf d1 migrations apply <id>
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
 - `js/gacha-core.js`, `js/gacha-scene.js`, `js/gacha.js`, `css/gacha.css` ระบบสุ่มทหาร: กติกา ฉาก 3D หน้าจอ และหน้าตา
 - `js/account.js`, `js/account-ui.js`, `css/account.css` บัญชี เงิน แต้ม สัญญา และตารางอันดับ
-- `worker/index.js`, `migrations/` API และฐานข้อมูลของบัญชี
+- `js/online.js`, `worker/room.js` เล่นกับคน: ฝั่งเกม และห้องกับการจับคู่บนเซิร์ฟเวอร์
+- `worker/index.js`, `worker/store.js`, `migrations/` API และฐานข้อมูลของบัญชี
 - `js/three.min.js` Three.js r128
 - `sw.js` เก็บไฟล์ไว้เล่นออฟไลน์
 - `steel_onslaught_maps/` ต้นฉบับผัง 16 แบบ `node tools/import-maps.mjs` นำเข้า `js/sim.js` (ไม่ขึ้นเว็บ)

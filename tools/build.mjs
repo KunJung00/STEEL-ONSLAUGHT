@@ -12,10 +12,10 @@ export function allowed(text){
  const L=text.split('\n').map(l=>l.trim()).filter(l=>l&&l[0]!=='#').map(l=>{const keep=l[0]==='!',p=keep?l.slice(1):l;if(/\*\*|[?[\]\\]|\/$/.test(p))throw new Error('.assetsignore: ไม่รองรับ '+l);return{keep,at:p[0]==='/',re:new RegExp('^'+p.replace(/^\//,'').replace(/[.+^${}()|]/g,'\\$&').replaceAll('*','[^/]*')+'$')};});
  return rel=>{let ok=true;for(const r of L)if(r.re.test(r.at?rel:rel.split('/').pop()))ok=r.keep;return ok;};
 }
-/* ไล่ import แบบ relative จากไฟล์หลัก ไฟล์นอกโปรเจกต์หรือแพ็กเกจจะหยุดทันที */
+/* ไล่ import แบบ relative จากไฟล์หลัก ไฟล์นอกโปรเจกต์หรือแพ็กเกจจะหยุดทันที  cloudflare:* มีอยู่ใน runtime แล้ว */
 export function modules(entry,found=new Set()){
  const rel=path.relative(root,entry).split(path.sep).join('/');if(found.has(rel))return found;if(rel.startsWith('..'))throw new Error('ไฟล์อยู่นอกโปรเจกต์: '+entry);found.add(rel);
- for(const m of fs.readFileSync(entry,'utf8').matchAll(/^\s*(?:import|export)\s(?:[^'";]*?from\s*)?['"]([^'"]+)['"]/gm)){if(m[1][0]!=='.')throw new Error(`${rel}: import "${m[1]}" ใช้ไม่ได้ เพราะไม่มี bundler`);modules(path.resolve(path.dirname(entry),m[1]),found);}
+ for(const m of fs.readFileSync(entry,'utf8').matchAll(/^\s*(?:import|export)\s(?:[^'";]*?from\s*)?['"]([^'"]+)['"]/gm)){if(m[1].startsWith('cloudflare:'))continue;if(m[1][0]!=='.')throw new Error(`${rel}: import "${m[1]}" ใช้ไม่ได้ เพราะไม่มี bundler`);modules(path.resolve(path.dirname(entry),m[1]),found);}
  return found;
 }
 export async function build(){

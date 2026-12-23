@@ -77,7 +77,7 @@ const GachaCore=(()=>{
   for(const k of CUR)o[k]=int(s[k],o[k]);for(const k of['pulls','battles','pts','runs'])o[k]=int(s[k]);
   for(const[k,v]of Object.entries(obj(s.owned)))if(BY.has(k)&&int(v))o.owned[k]=v;
   for(const[k,v]of Object.entries(obj(s.contract)))if(limited(BY.get(k)))o.contract[k]=Math.min(int(v),C.contract.max);
-  {const r=obj(s.run);if(int(r.id)&&int(r.at))o.run={id:r.id,at:r.at,bet:!!r.bet};}
+  {const r=obj(s.run);if(int(r.id)&&int(r.at))o.run={id:r.id,at:r.at,bet:!!r.bet,...(typeof r.room==='string'?{room:r.room}:{})};}
   for(const k in obj(s.unseen))if(o.owned[k])o.unseen[k]=1;
   for(const b of C.banners){o.pity[b.id]=Math.min(int(obj(s.pity)[b.id]),C.pity.at-1);if(Number.isInteger(obj(s.cycle)[b.id]))o.cycle[b.id]=s.cycle[b.id];}
   if(Array.isArray(s.hist))o.hist=s.hist.filter(h=>h&&BY.has(h.n)).slice(0,C.history);
@@ -169,10 +169,22 @@ const GachaCore=(()=>{
   s.run={id:++s.runs,at:now,bet:!!bet};return{id:s.runs,quit};
  }
  function finish(s,{id,win,late},now){
-  const r=s.run;if(!r||r.id!==id||now-r.at<C.battle.minSec*1000)fail('battle');win=!!win;s.run=null;
+  /* รอบที่เล่นกับคน เซิร์ฟเวอร์จำลองซ้ำแล้วตัดสินเอง ผลที่เบราว์เซอร์ส่งมาใช้ไม่ได้ */
+  const r=s.run;if(!r||r.room||r.id!==id||now-r.at<C.battle.minSec*1000)fail('battle');return reward(s,{win,late});
+ }
+ function reward(s,{win,late}){
+  const r=s.run;win=!!win;s.run=null;
   s.battles++;count(s,'battle');if(win)count(s,'win');const{gem,cash}=C.battle[win?'win':'lose'];s.gem+=gem;s.cash+=cash;
   return{gem,cash,pts:score(s,pointsOf({win,bet:r.bet,late:!!late}))};
  }
+ /* ---------- เล่นกับคน: เรียกจาก worker/room.js เท่านั้น ไม่อยู่ใน ACTIONS เบราว์เซอร์จึงสั่งเองไม่ได้ ---------- */
+ const versus={
+  start(s,{army,bet,room},now){const r=start(s,{army,bet},now);s.run.room=room;return r;},
+  /* quit = ยอมแพ้หรือหลุดนาน เสียแต้มเหมือนออกกลางคันและไม่ได้เงิน  รอบที่ปิดไปแล้วไม่ได้อะไรซ้ำ */
+  finish(s,{room,win,late,quit}){if(!s.run||s.run.room!==room)return{gem:0,cash:0,pts:0};return quit?{gem:0,cash:0,pts:abandon(s)}:reward(s,{win,late});},
+  /* อีกฝ่ายเริ่มไม่ได้: คืนสัญญา */
+  undo(s,{army,room}){if(!s.run||s.run.room!==room)return;s.run=null;for(const n of new Set(army)){const u=BY.get(n);if(limited(u))s.contract[n]=Math.min(C.contract.max,matches(s,u)+1);}}
+ };
  function seen(s){s.unseen={};return{};}
  const packFree=s=>C.packs.some(p=>p.daily&&!s.daily.got['pack:'+p.id]);
 
@@ -194,7 +206,7 @@ const GachaCore=(()=>{
  }
  /* เลขสุ่มจากตัวสุ่มของเบราว์เซอร์ที่เดาลำดับไม่ได้ */
  const secureRandom=()=>{const a=new Uint32Array(1);globalThis.crypto.getRandomValues(a);return a[0]/4294967296;};
- return{fresh,clean,today,act,limited,wage,matches,rankOf,pointsOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
+ return{fresh,clean,today,act,versus,limited,wage,matches,rankOf,pointsOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
 })();
 /* ให้เซิร์ฟเวอร์ใช้กติกาชุดเดียวกันได้ เพราะที่นั่นแต่ละไฟล์มี scope ของตัวเอง */
 globalThis.GachaCore=GachaCore;

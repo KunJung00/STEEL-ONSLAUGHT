@@ -2,8 +2,10 @@
    กติกาทั้งหมดอยู่ใน js/gacha-core.js ใช้ชุดเดียวกับเกม ที่นี่ตรวจตัวตน สุ่ม และเก็บยอดเท่านั้น */
 import '../js/sim.js';
 import '../js/gacha-core.js';
+import { change, parse } from './store.js';
+export { Lobby, Room } from './room.js';
 
-const K = globalThis.GachaCore;
+const { GachaCore: K, VERSUS, MAPS, TYPES } = globalThis;
 const DAY = 864e5, SESSION_DAYS = 30, COOKIE = '__Host-so', TOP = 50, MAX_BODY = 16384;
 /* อังกฤษ ไทย ตัวเลข และ _ เท่านั้น ชื่อที่หน้าตาเหมือนกันแต่คนละอักษรจึงปลอมกันไม่ได้ */
 const NAME = /^[A-Za-z0-9_\u0E01-\u0E3A\u0E40-\u0E4E\u0E50-\u0E59]{3,16}$/, KEY = /^[0-9a-f]{64}$/;
@@ -45,7 +47,6 @@ async function credentials(req, env, secret = 'key') {
   return { ...b, name, id: name.toLowerCase() };
 }
 
-const parse = row => K.today(K.clean(JSON.parse(row.state)), Date.now());
 async function openSession(env, id) {
   const token = random(32), now = Date.now();
   await env.DB.batch([
@@ -99,18 +100,37 @@ const ROUTES = {
   async 'GET me'(req, env) { const row = await player(req, env); return json({ name: row.name, state: parse(row) }); },
   /* ทุกคำสั่งที่เปลี่ยนยอด บันทึกได้เมื่อ rev ยังไม่เปลี่ยนเท่านั้น ถ้าชนกันให้อ่านใหม่แล้วทำอีกครั้ง */
   async 'POST act'(req, env) {
-    let row = await player(req, env); const b = await body(req);
+    const row = await player(req, env), b = await body(req);
     await limit(env.ACT_LIMIT, 'id:' + row.id);
-    for (let i = 0; i < 4; i++) {
-      if (i) row = await player(req, env);
-      const state = parse(row); let result;
-      try { result = K.act(state, b.action, b.data, Date.now(), K.secureRandom); }
-      catch (e) { if (e.code) throw new Fail(409, e.code, e.message); throw e; }
-      const r = await env.DB.prepare('UPDATE players SET state = ?, pts = ?, rev = rev + 1 WHERE id = ? AND rev = ?').bind(JSON.stringify(state), state.pts, row.id, row.rev).run();
+    try {
+      const { result, state } = await change(env, row.id, s => K.act(s, b.action, b.data, Date.now(), K.secureRandom), row);
       /* ส่งทหารเป็นชื่อ เกมค้นข้อมูลเองจากรายชื่อของตัวเอง */
-      if (r.meta.changes) return json({ result: JSON.parse(JSON.stringify(result, (k, v) => k === 'unit' ? v.name : v)), state });
+      return json({ result: JSON.parse(JSON.stringify(result, (k, v) => k === 'unit' ? v.name : v)), state });
+    } catch (e) { if (typeof e.code === 'string') throw new Fail(409, e.code, e.message); throw e; }
+  },
+  /* หาห้องเล่นกับคน: quick = จับคู่, create = ห้องส่วนตัว, join = เข้าด้วยรหัส  ตอบรหัสห้องให้ไปต่อที่ GET room */
+  async 'POST match'(req, env, ctx) {
+    const row = await player(req, env), b = await body(req);
+    await limit(env.ACT_LIMIT, 'id:' + row.id);
+    if (b.rules !== VERSUS.rules) throw new Fail(409, 'rules', 'เกมในเครื่องเป็นคนละรุ่นกับเซิร์ฟเวอร์ โหลดหน้าใหม่แล้วลองอีกครั้ง');
+    if (b.mode === 'quick') return json({ code: await ctx.exports.Lobby.getByName('main').pair('Q' + random(8).toUpperCase(), row.id) });
+    if (b.mode === 'create') {
+      const pick = (v, list) => list.includes(v) ? v : 'rand', opts = { map: pick(b.map, MAPS.map(m => m.id)), type: pick(b.type, Object.keys(TYPES)), side: pick(b.side, ['att', 'def']) };
+      for (let i = 0; i < 5; i++) { const code = newCode().slice(0, 5); if (await ctx.exports.Room.getByName(code).open(code, row.id, opts)) return json({ code }, 201); }
+      throw new Fail(503, 'busy', 'เปิดห้องไม่สำเร็จ ลองอีกครั้ง');
     }
-    throw new Fail(409, 'busy', 'มีรายการอื่นทำอยู่ ลองอีกครั้ง');
+    if (b.mode !== 'join') throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+    const code = plainCode(b.code), found = /^[A-Z2-9]{5}$/.test(code) ? await ctx.exports.Room.getByName(code).peek(row.id) : 'none';
+    if (found !== 'ok') throw new Fail(404, found, found === 'full' ? 'ห้องนี้เต็มแล้ว' : 'ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง');
+    return json({ code });
+  },
+  /* WebSocket ของห้อง ตัวตนมาจากคุกกี้ แล้วส่งต่อให้ห้องทาง header ที่ผู้เล่นปลอมไม่ได้ */
+  async 'GET room'(req, env, ctx) {
+    const url = new URL(req.url), code = url.searchParams.get('code') || '';
+    if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !/^([A-Z2-9]{5}|Q[0-9A-F]{16})$/.test(code)) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+    if (req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
+    const row = await player(req, env); await limit(env.ACT_LIMIT, 'id:' + row.id);
+    return ctx.exports.Room.getByName(code).fetch('https://room/' + (url.searchParams.has('back') ? '?back' : ''), { headers: { Upgrade: 'websocket', 'X-Code': code, 'X-Player': String(row.id), 'X-Name': encodeURIComponent(row.name), 'X-Rules': String(+url.searchParams.get('rules')) } });
   },
   async 'GET ranks'(req, env) {
     const row = tokenOf(req) ? await player(req, env).catch(e => { if (e instanceof Fail) return null; throw e; }) : null;
@@ -122,14 +142,14 @@ const ROUTES = {
 };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
       const run = url.pathname.startsWith('/api/') && ROUTES[`${req.method} ${url.pathname.slice(5)}`];
       if (!run) throw new Fail(404, 'path', 'ไม่พบหน้านี้');
       /* workers.dev ของบัญชีเดียวกันนับเป็นเว็บเดียวกัน SameSite จึงไม่พอ ต้องตรวจ Origin ด้วย */
       if (req.method === 'POST' && req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
-      return await run(req, env);
+      return await run(req, env, ctx);
     } catch (e) {
       if (e instanceof Fail) return json({ code: e.code, error: e.message }, e.status, e.code === 'session' ? cookie('', 0) : {});
       console.error(JSON.stringify({ message: 'request failed', path: url.pathname, error: e?.stack || String(e) }));
