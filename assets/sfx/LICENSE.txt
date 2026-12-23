@@ -33,6 +33,8 @@ OpenGameArt - CC0 1.0 (ตัดช่วงสั้น ปรับควา�
   wood1-3, metal1-3,
   fall1-2             <- 100-cc0-metal-and-wood-sfx
 
+  hurt1-6, die1-4     <- grunts-male-death-and-pain
+
 สังเคราะห์ขึ้นเองสำหรับเกมนี้
   ric1-2 whiz1-2
 

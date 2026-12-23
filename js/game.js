@@ -1306,7 +1306,7 @@ const SFX={rifle:{v:.18,gap:70,n:3},carbine:{v:.16,gap:70,n:3},assault:{v:.18,ga
  mag_out:{v:.1,gap:180},mag_in:{v:.12,gap:180},smg_out:{v:.1,gap:180},smg_in:{v:.11,gap:180},pistol_out:{v:.1,gap:180},pistol_in:{v:.11,gap:180},
  bolt_out:{v:.12,gap:180},bolt_in:{v:.13,gap:180},belt_out:{v:.13,gap:180},belt_in:{v:.15,gap:180},rack:{v:.1,gap:180},
  explosion:{v:.55},step:{v:.11,gap:80,n:4},dirt:{v:.16,gap:90,n:2},wood:{v:.16,gap:90,n:3},metal:{v:.18,gap:90,n:3},
- ric:{v:.09,gap:260,n:2},whiz:{v:.13,gap:220,n:2},fall:{v:.3,gap:120,n:2},battle:{v:.5},reserve:{v:.55},place:{v:.5,gap:60},
+ ric:{v:.09,gap:260,n:2},whiz:{v:.13,gap:220,n:2},fall:{v:.3,gap:120,n:2},hurt:{v:.2,gap:400,n:6},die:{v:.26,gap:250,n:4},battle:{v:.5},reserve:{v:.55},place:{v:.5,gap:60},
  win:{v:.55},lose:{v:.55},click:{v:.4},open:{v:.3},back:{v:.35},select:{v:.3},confirm:{v:.3},drop:{v:.4},error:{v:.35},tick:{v:.55},switch:{v:.35}};
 /* ปืนของทหารแต่ละตัว: [เสียงยิง, ชุดเสียงรีโหลด, เวลาขั้นต่ำก่อนยิงเสียงซ้ำ (วิ)]
    ปืนกลใช้ไฟล์ยิงรัวทั้งชุด 0 คือรอให้ชุดเดิมจบก่อนจึงเริ่มชุดใหม่ */
@@ -1330,7 +1330,7 @@ function hear(x,y,z){
 /* เสียงไกลทุ้มอู้: ยิ่งความดังตามระยะต่ำ ยิ่งตัดเสียงแหลมออก (Hz) */
 const muffle=g=>600*Math.pow(30,clamp((g-HEAR.min)/(1-HEAR.min),0,1));
 /* เสียงก้องในสนาม: สร้างจากเสียงซ่าที่จางหายใน 1.4 วิ จึงไม่ต้องมีไฟล์เพิ่ม near ส่วนก้องของเสียงใกล้ far ส่วนที่เพิ่มเมื่อไกล */
-const ECHO={sec:1.4,pre:.045,near:.22,far:.6,keys:new Set(['rifle','carbine','assault','smg','pistol','bolt','magnum','mg','autogun','hmg','explosion','ric','metal'])};
+const ECHO={sec:1.4,pre:.045,near:.22,far:.6,keys:new Set(['rifle','carbine','assault','smg','pistol','bolt','magnum','mg','autogun','hmg','explosion','ric','metal','hurt','die'])};
 let verb=null,duck=null,wind=null,farAt=0;
 /* เสียงไกลมาช้ากว่าภาพเล็กน้อย (วิ) */
 const travel=g=>Math.max(0,.85-g)*.6;
@@ -2071,7 +2071,12 @@ function render(dt){
    puff(X+dx*2.5,y,Z+dz*2.5,u.t.role==='hvy'||u.t.role==='snp'?2.6:1.9,.07,{flash:1,c:[5,3.8,2.2],a:0,k:1,vy:0,grow:.4});puff(X+dx*2.7,y+.2,Z+dz*2.7,1,.45,{vx:dx,vz:dz,a:.6,k:.22,vy:1.6});
    if(Math.random()<.5)puff(t.x-60+(Math.random()-.5)*3,(goal?1:groundH(t.x,t.y))+.4,90-t.y+(Math.random()-.5)*3,1.3,.5,{a:.8,k:.5,vy:2});
    u.flash=null;gunShot(u,n,hear(X,n.h+2,Z));impact(u,t,goal);}
-  if(u.dead&&!n.fell&&phase==='battle')sfx('fall',hear(X,n.h+1,Z));n.fell=!!u.dead;
+  /* เสียงร้องไม่มีคำพูด: ร้องเจ็บเป็นบางครั้งเมื่อโดนยิง คนเดิมเว้นอย่างน้อย 2.5 วิ และร้องทุกครั้งที่ล้ม */
+  if(phase==='battle'){
+   if(u.dead&&!n.fell){const at=hear(X,n.h+1,Z);sfx('die',at);sfx('fall',at);}
+   else if(!u.dead&&u.hp<n.lastHp&&!(performance.now()<n.cryAt)&&Math.random()<.3&&sfx('hurt',hear(X,n.h+2,Z)))n.cryAt=performance.now()+2500;
+  }
+  n.fell=!!u.dead;n.lastHp=u.hp;
   seenV.set(X,n.h+2,Z).project(camera);const near=seenV.z<1&&Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25;if(phase==='battle')gunLoad(u,n,adt,near,near?hear(X,n.h+2,Z):null);const c=n.pick(near),live=!u.dead;
   A.iPos.setXYZ(k,X,n.h,Z);A.iF.setXYZW(k,c%SHEET.cols,c/SHEET.cols|0,grow,live||u.claim?1:clamp((DOWN-u.dead)/2,0,1));const sel_=u===picked,tm=(u.side===me?0:1)+(sel_?2:0);A.iT.setXYZW(k,tm,n.hurt,live?1:.6,live?((SET.rings||sel_)&&!cine.clean?2:1):0);k++;
   if(live&&(phase==='prep'||phase==='battle')&&(sel_||SET.hpbar==='all'||(SET.hpbar==='hurt'&&u.hp<u.max))){B.iPos.setXYZ(b,X,n.h+6.7*grow,Z);B.iT.setXYZW(b,u.side===me?0:1,Math.max(0,u.hp/u.max),grow,0);b++;}
