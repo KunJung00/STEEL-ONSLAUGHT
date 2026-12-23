@@ -1,7 +1,7 @@
 'use strict';
 /* ฝึกเล่น: พาเล่นจริงบนแผนที่แรกทีละขั้น ตั้งแต่จัดทัพจนจบการรบ
    game.js เรียกผ่านตัวแปร drill ซึ่งมีค่าเฉพาะตอนฝึก เวลาหยุดรอผู้เล่นทุกขั้น ยกเว้นขั้นที่ live
-   รอบฝึกไม่แตะบัญชี ประวัติ เงิน แต้ม หรือสัญญา */
+   รอบฝึกไม่แตะบัญชี ประวัติ เงิน XP หรือสัญญา */
 const Tutorial=(()=>{
  const rifle=UNITS.findIndex(u=>u.kind==='Rifleman'),q=s=>document.querySelector(s);
  let i=-1,pop=null,ok=false,quiet=false,seen=new Set(),t0=0,oldPick=null,mark=null,opened=false,key='',tipAt=0;
@@ -30,7 +30,7 @@ const Tutorial=(()=>{
     ไม่มี click และ done คือขั้นอ่าน กดถัดไปเอง  live = เวลาเดิน, wait = รอเหตุการณ์ ข้ามไม่ได้
     when = ข้ามขั้นนี้ถ้าไม่จริง, back = ถอยหนึ่งขั้นเมื่อเป็นจริง, clear = ไม่หรี่ฉาก, skip = ทำแทนผู้เล่นเมื่อกดข้าม */
  const PREP=[
-  {t:'ยินดีต้อนรับ ผู้บัญชาการ',d:'เราจะเล่นจริงหนึ่งรอบไปด้วยกัน คุณเป็นฝ่ายบุก ต้องยึดจุด A แล้วต่อด้วยจุด B รอบนี้เวลาหยุดรอคุณ และไม่เสียแต้ม เงิน หรือสัญญาทหาร',at:()=>q('#versus')},
+  {t:'ยินดีต้อนรับ ผู้บัญชาการ',d:'เราจะเล่นจริงหนึ่งรอบไปด้วยกัน คุณเป็นฝ่ายบุก ต้องยึดจุด A แล้วต่อด้วยจุด B รอบนี้เวลาหยุดรอคุณ และไม่ใช้เงินหรือสัญญาทหาร',at:()=>q('#versus')},
   {t:'ส่งทหารคนแรก',d:'แตะการ์ดทหารสองครั้ง หรือลากการ์ดไปวางในสนาม ทหารจะไปยืนที่จุดเกิด',at:()=>q('#cards'),allow:'#roster',done:()=>army.field.length>0,skip:()=>place(rifle)},
   {t:'ดูข้อมูลทหาร',d:()=>opened?'ดูบทบาท พลังชีวิต ระยะยิง และความสามารถได้ที่นี่ ดูเสร็จแล้วกดปิดที่มุมแผง':`แตะทหารที่เพิ่งวางในสนาม${infoBtn()?' หรือปุ่ม i บนการ์ด':''} เพื่อเปิดข้อมูล`,
    at:()=>rectOf($('info'))||rectOf(infoBtn())||ground(preview&&preview.units[0],40),allow:'#roster',in:()=>{opened=false;closeInfo();$('cards').scrollTo(0,0);},done:()=>{if(!$('info').hidden)opened=true;return opened&&$('info').hidden;},skip:()=>closeInfo()},
@@ -39,7 +39,7 @@ const Tutorial=(()=>{
   {t:'ซื้อการ์ดเสริม',d:`ซื้อ "${SUPPORT.arty.n}" (${SUPPORT.arty.cost}) ใช้ได้ครั้งเดียวระหว่างรบ อีกสองใบคือเครื่องบินทิ้งระเบิดและรถถัง`,in:()=>{toReserve=false;refresh();},at:()=>$('supbuy').children[Object.keys(SUPPORT).indexOf('arty')],allow:'#supbuy,#clear',done:()=>army.cards.includes('arty'),
    skip:()=>{army={field:[],reserve:[],cards:['arty']};refresh();}},
   {t:'ซื้อข่าวกรอง',d:'ข่าว Lv1 บอกจำนวนศัตรูโดยประมาณ Lv2 บอกบทบาทและตำแหน่ง Lv3 บอกจำนวนจริง ลองซื้อ Lv1',at:()=>q('#intelbox'),allow:'#buyintel,#clear',done:()=>intel>0},
-  {t:'เดิมพันต่อเวลา',d:'ฝ่ายบุกเดิมพันได้ ถ้าหมดเวลาแต่ยังมีคนในพื้นที่เป้าหมาย การรบจะต่อเวลา ชนะได้แต้มเพิ่ม แต่แพ้ก็เสียมากขึ้น รอบฝึกนี้ไม่ใช้',at:()=>q('#wagerbox')},
+  {t:'เดิมพันต่อเวลา',d:'ฝ่ายบุกเดิมพันได้ ถ้าหมดเวลาแต่ยังมีคนในพื้นที่เป้าหมาย การรบจะต่อเวลา ชนะได้ XP เพิ่ม แต่แพ้จะไม่ได้ XP ในแมตช์จัดอันดับมีผลกับ RP ด้วย รอบฝึกนี้ไม่ใช้',at:()=>q('#wagerbox')},
   {t:'ให้เกมจัดทัพให้',d:'กดจัดอัตโนมัติ เกมจะใช้งบที่เหลือจัดใหม่ทั้งทัพแบบสมดุล ในรอบจริงใช้แล้วแก้ต่อเองได้',at:()=>q('#auto'),allow:'#auto',click:'#auto'},
   {t:'ทัพที่ดีมีอะไรบ้าง',d:'แนวหน้า (ทหารราบ หนัก ระเบิด) ราวครึ่งทัพ แพทย์ 2–3 คนไว้ชุบคนล้ม ซุ่มยิงไว้ยิงไกล และหน่วยล้วงหลังไว้อ้อมไปเก็บซุ่มยิงกับแพทย์ศัตรู แผงนี้คอยบอกว่ายังขาดอะไร',at:()=>q('#deploy')},
   {t:'พร้อมแล้ว เริ่มรบ',d:'ในรอบจริงมีเวลาจัดทัพ 60 วินาที ครบแล้วรบเอง ตอนนี้กดเริ่มรบได้เลย',at:()=>q('#go'),allow:'#go',click:'#go'}
@@ -143,16 +143,16 @@ const Tutorial=(()=>{
   leave(){drill=null;quiet=false;pop=null;i=-1;box.hidden=spot.hidden=true;document.body.classList.remove('drill');if(oldPick!==null)factionPick=oldPick;oldPick=null;},
   /* หน้าสรุปผล: บอกว่ารอบจริงได้อะไร แทนผลตอบแทน */
   report(win){
-   const B=GachaConfig.battle,P=GachaConfig.points,C=GachaConfig.contract;box.hidden=spot.hidden=true;
+   const B=GachaConfig.battle,P=GachaConfig.xp,C=GachaConfig.contract;box.hidden=spot.hidden=true;
    $('sub').textContent=win?'ฝึกจบแล้ว พร้อมรบจริง':'ยังไม่ผ่าน ลองฝึกอีกครั้งได้';
-   $('gain').replaceChildren(el('span','dim','รอบฝึกไม่มีผลต่อแต้ม เงิน หรือสัญญา'));
-   $('gainhint').textContent=`รอบจริงชนะได้เงิน ${B.win.cash} กับ ${P.win} แต้ม แพ้ได้เงิน ${B.lose.cash} แต่เสีย ${-P.lose} แต้ม ออกกลางคันนับเป็นแพ้ · เงินใช้ซื้อตั๋วสุ่มทหารและจ่ายเงินเดือน ทหาร T2 ขึ้นไปมีสัญญาคนละ ${C.free} แมตช์`;
+   $('gain').replaceChildren(el('span','dim','รอบฝึกไม่มีผลต่อ XP เงิน หรือสัญญา'));
+   $('gainhint').textContent=`รอบจริงชนะได้เงิน ${B.win.cash} กับ ${P.win} XP แพ้ได้เงิน ${B.lose.cash} กับ ${P.lose} XP ออกกลางคันไม่ได้อะไร · เงินใช้ซื้อตั๋วสุ่มทหารและจ่ายเงินเดือน ทหาร T2 ขึ้นไปมีสัญญาคนละ ${C.free} แมตช์`;
   }
  };
  function start(){
   if(net)return;if(!drill)oldPick=factionPick;drill=api;factionPick='mix';document.body.classList.add('drill');store('guided',true);sfx('confirm');
   beginPrep('cap','att',MAPS[0].id);
  }
- $('mguide').onclick=start;$('mdrill').onclick=start;
+ $('mdrill').onclick=start;
  return{start};
 })();

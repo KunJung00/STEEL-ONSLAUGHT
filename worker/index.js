@@ -1,12 +1,13 @@
-/* เซิร์ฟเวอร์บัญชีผู้เล่น: ล็อกอิน ยอดเงิน แต้ม และตารางอันดับ ไฟล์เกมเสิร์ฟจาก static assets
-   กติกาทั้งหมดอยู่ใน js/gacha-core.js ใช้ชุดเดียวกับเกม ที่นี่ตรวจตัวตน สุ่ม และเก็บยอดเท่านั้น */
+/* เซิร์ฟเวอร์บัญชีผู้เล่น: ล็อกอิน ยอดเงิน แรงค์ ตารางอันดับ และเพื่อน ไฟล์เกมเสิร์ฟจาก static assets
+   กติกาทั้งหมดอยู่ใน js/rank-core.js กับ js/gacha-core.js ใช้ชุดเดียวกับเกม ที่นี่ตรวจตัวตน สุ่ม และเก็บยอดเท่านั้น */
 import '../js/sim.js';
+import '../js/rank-core.js';
 import '../js/gacha-core.js';
 import { change, parse } from './store.js';
 export { Lobby, Room } from './room.js';
 
-const { GachaCore: K, VERSUS, MAPS, TYPES } = globalThis;
-const DAY = 864e5, SESSION_DAYS = 30, COOKIE = '__Host-so', TOP = 50, MAX_BODY = 16384;
+const { GachaCore: K, RankCore: R, RankConfig, VERSUS, MAPS, TYPES } = globalThis;
+const DAY = 864e5, SESSION_DAYS = 30, COOKIE = '__Host-so', PAGE = 20, PAGES = 500, FRIENDS = 100, MAX_BODY = 16384;
 /* อังกฤษ ไทย ตัวเลข และ _ เท่านั้น ชื่อที่หน้าตาเหมือนกันแต่คนละอักษรจึงปลอมกันไม่ได้ */
 const NAME = /^[A-Za-z0-9_\u0E01-\u0E3A\u0E40-\u0E4E\u0E50-\u0E59]{3,16}$/, KEY = /^[0-9a-f]{64}$/;
 
@@ -60,6 +61,9 @@ async function player(req, env) {
   if (!row) throw new Fail(401, 'session', 'หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
   return row;
 }
+/* เลขหน้าจากที่อยู่ เริ่มที่ 0 */
+const pageOf = url => Math.min(PAGES, Math.max(0, Math.trunc(+url.searchParams.get('page')) || 0));
+const maybe = (req, env) => tokenOf(req) ? player(req, env).catch(e => { if (e instanceof Fail) return null; throw e; }) : null;
 const byName = (env, id) => env.DB.prepare('SELECT * FROM players WHERE name_key = ?').bind(id).first();
 
 const ROUTES = {
@@ -94,7 +98,14 @@ const ROUTES = {
     const row = await player(req, env), b = await body(req);
     await limit(env.AUTH_LIMIT, 'name:' + row.name_key);
     if (!KEY.test(b.key) || !same(row.pass, await seal(row.salt, b.key))) throw new Fail(403, 'login', 'รหัสผ่านไม่ถูกต้อง');
-    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id), env.DB.prepare('DELETE FROM players WHERE id = ?').bind(row.id)]);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('DELETE FROM friends WHERE player_id = ?1 OR friend_id = ?1').bind(row.id),
+      env.DB.prepare('DELETE FROM rank_seasons WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('DELETE FROM matches WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('UPDATE matches SET foe_id = NULL WHERE foe_id = ?').bind(row.id),
+      env.DB.prepare('DELETE FROM players WHERE id = ?').bind(row.id)
+    ]);
     return json({}, 200, cookie('', 0));
   },
   async 'GET me'(req, env) { const row = await player(req, env); return json({ name: row.name, state: parse(row) }); },
@@ -108,12 +119,18 @@ const ROUTES = {
       return json({ result: JSON.parse(JSON.stringify(result, (k, v) => k === 'unit' ? v.name : v)), state });
     } catch (e) { if (typeof e.code === 'string') throw new Fail(409, e.code, e.message); throw e; }
   },
-  /* หาห้องเล่นกับคน: quick = จับคู่, create = ห้องส่วนตัว, join = เข้าด้วยรหัส  ตอบรหัสห้องให้ไปต่อที่ GET room */
+  /* หาห้องเล่นกับคน: quick = จับคู่ทั่วไป, ranked = จับคู่จัดอันดับ, create = ห้องส่วนตัว, join = เข้าด้วยรหัส  ตอบรหัสห้องให้ไปต่อที่ GET room */
   async 'POST match'(req, env, ctx) {
     const row = await player(req, env), b = await body(req);
     await limit(env.ACT_LIMIT, 'id:' + row.id);
     if (b.rules !== VERSUS.rules) throw new Fail(409, 'rules', 'เกมในเครื่องเป็นคนละรุ่นกับเซิร์ฟเวอร์ โหลดหน้าใหม่แล้วลองอีกครั้ง');
     if (b.mode === 'quick') return json({ code: await ctx.exports.Lobby.getByName('main').pair('Q' + random(8).toUpperCase(), row.id) });
+    /* ห้องจัดอันดับเข้าได้เฉพาะคนที่คิวส่งมา รู้รหัสห้องอย่างเดียวเข้าไม่ได้ จึงนัดคู่กันเองไม่ได้ */
+    if (b.mode === 'ranked') {
+      const rp = R.rating(parse(row).rank);
+      for (let i = 0; i < 4; i++) { const code = await ctx.exports.Lobby.getByName('main').pair('R' + random(8).toUpperCase(), row.id, rp, Date.now()); if (await ctx.exports.Room.getByName(code).admit(code, row.id)) return json({ code }); }
+      throw new Fail(503, 'busy', 'จับคู่ไม่สำเร็จ ลองอีกครั้ง');
+    }
     if (b.mode === 'create') {
       const pick = (v, list) => list.includes(v) ? v : 'rand', opts = { map: pick(b.map, MAPS.map(m => m.id)), type: pick(b.type, Object.keys(TYPES)), side: pick(b.side, ['att', 'def']) };
       for (let i = 0; i < 5; i++) { const code = newCode().slice(0, 5); if (await ctx.exports.Room.getByName(code).open(code, row.id, opts)) return json({ code }, 201); }
@@ -127,17 +144,57 @@ const ROUTES = {
   /* WebSocket ของห้อง ตัวตนมาจากคุกกี้ แล้วส่งต่อให้ห้องทาง header ที่ผู้เล่นปลอมไม่ได้ */
   async 'GET room'(req, env, ctx) {
     const url = new URL(req.url), code = url.searchParams.get('code') || '';
-    if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !/^([A-Z2-9]{5}|Q[0-9A-F]{16})$/.test(code)) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+    if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !/^([A-Z2-9]{5}|[QR][0-9A-F]{16})$/.test(code)) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
     if (req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
     const row = await player(req, env); await limit(env.ACT_LIMIT, 'id:' + row.id);
-    return ctx.exports.Room.getByName(code).fetch('https://room/' + (url.searchParams.has('back') ? '?back' : ''), { headers: { Upgrade: 'websocket', 'X-Code': code, 'X-Player': String(row.id), 'X-Name': encodeURIComponent(row.name), 'X-Rules': String(+url.searchParams.get('rules')) } });
+    const k = parse(row).rank, rank = JSON.stringify({ rp: R.rating(k), i: R.placed(k) ? R.of(k.rp).i : -1 });
+    return ctx.exports.Room.getByName(code).fetch('https://room/' + (url.searchParams.has('back') ? '?back' : ''), { headers: { Upgrade: 'websocket', 'X-Code': code, 'X-Player': String(row.id), 'X-Name': encodeURIComponent(row.name), 'X-Rank': rank, 'X-Rules': String(+url.searchParams.get('rules')) } });
   },
-  async 'GET ranks'(req, env) {
-    const row = tokenOf(req) ? await player(req, env).catch(e => { if (e instanceof Fail) return null; throw e; }) : null;
-    const top = env.DB.prepare('SELECT name, pts FROM players WHERE pts > 0 ORDER BY pts DESC, id LIMIT ?').bind(TOP);
-    if (!row) return json({ top: (await top.all()).results, me: null });
-    const [a, b] = await env.DB.batch([top, env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE pts > ?1 OR (pts = ?1 AND id < ?2)').bind(row.pts, row.id)]);
-    return json({ top: a.results, me: { name: row.name, pts: row.pts, place: row.pts ? b.results[0].n + 1 : null } });
+  /* ตารางอันดับ: scope = global | friends | region  season ไม่ใส่คือฤดูกาลปัจจุบัน */
+  async 'GET board'(req, env) {
+    const url = new URL(req.url), q = url.searchParams, page = pageOf(url), scope = q.get('scope') || 'global', now = R.seasonAt(Date.now()), season = Math.min(now, Math.max(1, Math.trunc(+q.get('season')) || now)), row = await maybe(req, env);
+    const region = q.get('region') || row?.region || '';
+    if (!['global', 'friends', 'region'].includes(scope) || scope === 'region' && region && !Object.hasOwn(RankConfig.regions, region)) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+    if (scope === 'friends' && !row) throw new Fail(401, 'login', 'เข้าสู่ระบบเพื่อดูอันดับเพื่อน');
+    if (scope === 'region' && !region) return json({ season, page: 0, pages: 0, rows: [], me: null, region });
+    /* ?1 = ฤดูกาล ?2 = ผู้เล่นหรือภูมิภาค */
+    const key = scope === 'friends' ? row.id : scope === 'region' ? region : 0, where = 'r.season = ?1 AND ' + { global: '?2 = 0', friends: '(r.player_id = ?2 OR r.player_id IN (SELECT friend_id FROM friends WHERE player_id = ?2))', region: 'p.region = ?2' }[scope];
+    const from = `FROM rank_seasons r JOIN players p ON p.id = r.player_id WHERE ${where}`;
+    const [list, count, mine] = await env.DB.batch([
+      env.DB.prepare(`SELECT p.id, p.name, p.look, r.rp, r.wins, r.losses ${from} ORDER BY r.rp DESC, r.player_id LIMIT ${PAGE} OFFSET ?3`).bind(season, key, page * PAGE),
+      env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(season, key),
+      env.DB.prepare(`SELECT r.rp, (SELECT COUNT(*) ${from} AND (r.rp > m.rp OR (r.rp = m.rp AND r.player_id < m.player_id))) AS above, EXISTS (SELECT 1 ${from} AND r.player_id = ?3) AS here FROM rank_seasons m JOIN rank_seasons r ON r.season = m.season AND r.player_id = m.player_id WHERE m.season = ?1 AND m.player_id = ?3`).bind(season, key, row?.id ?? -1)
+    ]);
+    const me = mine.results[0];
+    return json({ season, page, pages: Math.min(PAGES + 1, Math.ceil(count.results[0].n / PAGE)), region,
+      rows: list.results.map((p, i) => ({ place: page * PAGE + i + 1, name: p.name, look: JSON.parse(p.look), rp: p.rp, wins: p.wins, losses: p.losses, me: p.id === row?.id })),
+      me: me?.here ? { place: me.above + 1, rp: me.rp, page: Math.floor(me.above / PAGE) } : null });
+  },
+  /* ประวัตินัดจัดอันดับของตัวเอง ใหม่ไปเก่า */
+  async 'GET matches'(req, env) {
+    const row = await player(req, env), page = pageOf(new URL(req.url));
+    const [list, count] = await env.DB.batch([
+      env.DB.prepare(`SELECT m.season, m.at, m.result, m.secs, m.delta, m.placing, m.team, m.map, f.name AS foe FROM matches m LEFT JOIN players f ON f.id = m.foe_id WHERE m.player_id = ? ORDER BY m.id DESC LIMIT ${PAGE} OFFSET ?`).bind(row.id, page * PAGE),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM matches WHERE player_id = ?').bind(row.id)
+    ]);
+    return json({ page, pages: Math.min(PAGES + 1, Math.ceil(count.results[0].n / PAGE)), rows: list.results });
+  },
+  /* เพิ่มหรือลบเพื่อนด้วยชื่อ มีผลแค่กับตารางของตัวเอง */
+  async 'POST friend'(req, env) {
+    const row = await player(req, env), b = await body(req); await limit(env.ACT_LIMIT, 'id:' + row.id);
+    const f = await byName(env, String(b.name ?? '').normalize('NFC').toLowerCase());
+    if (!f) throw new Fail(404, 'name', 'ไม่พบผู้เล่นชื่อนี้');
+    if (f.id === row.id) throw new Fail(400, 'name', 'เพิ่มตัวเองเป็นเพื่อนไม่ได้');
+    if (b.remove) await env.DB.prepare('DELETE FROM friends WHERE player_id = ? AND friend_id = ?').bind(row.id, f.id).run();
+    else {
+      const r = await env.DB.prepare(`INSERT INTO friends (player_id, friend_id) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM friends WHERE player_id = ?1) < ${FRIENDS} ON CONFLICT DO NOTHING`).bind(row.id, f.id).run();
+      if (!r.meta.changes && !await env.DB.prepare('SELECT 1 FROM friends WHERE player_id = ? AND friend_id = ?').bind(row.id, f.id).first()) throw new Fail(409, 'full', `เพิ่มเพื่อนได้ไม่เกิน ${FRIENDS} คน`);
+    }
+    return json({ name: f.name });
+  },
+  async 'GET friends'(req, env) {
+    const row = await player(req, env);
+    return json({ friends: (await env.DB.prepare('SELECT p.name FROM friends f JOIN players p ON p.id = f.friend_id WHERE f.player_id = ? ORDER BY p.name_key').bind(row.id).all()).results.map(p => p.name) });
   }
 };
 

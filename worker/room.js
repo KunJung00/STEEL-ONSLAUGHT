@@ -3,23 +3,27 @@
    สถานะทั้งหมดอยู่ใน storage ก้อนเดียว และเลขก้าวคำนวณจากเวลา ห้องที่ถูกปลุกใหม่จึงเล่นต่อได้ */
 import { DurableObject } from 'cloudflare:workers';
 import '../js/sim.js';
+import '../js/rank-core.js';
 import '../js/gacha-core.js';
-import { change, load, parse } from './store.js';
+import { change, load, parse, record } from './store.js';
 
-const { GachaCore: K, VERSUS, Versus, MAPS, TYPES, UNITS } = globalThis;
-const WAIT = 15 * 6e4, GRACE = 3e4, SLACK = 15e3, LIMIT = 9 * 6e4, REST = 5 * 6e4, LEAD = 1000, ORDERS = 400;
+const { GachaCore: K, RankCore: R, VERSUS, Versus, MAPS, TYPES, UNITS } = globalThis;
+const WAIT = 15 * 6e4, GRACE = 3e4, SLACK = 15e3, LIMIT = 9 * 6e4, REST = 5 * 6e4, LEAD = 1000, ORDERS = 400, SEEK = 4000;
 const other = s => s === 'att' ? 'def' : 'att', any = L => L[K.secureRandom() * L.length | 0];
+const teamOf = a => { const L = new Set([...a.field, ...a.reserve].map(i => UNITS[i].team)); return L.size === 1 ? [...L][0] : 'mix'; };
 const names = a => [...new Set([...a.field, ...a.reserve])].map(i => UNITS[i].name);
 
 /* คิวจับคู่ มีตัวเดียวทั้งเกม เก็บเฉพาะห้องที่มีคนรออยู่คนเดียว */
 export class Lobby extends DurableObject {
   /* คืนรหัสห้องที่ควรไป: ห้องของคนอื่นที่รออยู่ ถ้าไม่มีให้รอที่ code */
-  async pair(code, id) {
-    const now = Date.now(), L = (this.ctx.storage.kv.get('wait') || []).filter(w => w.code !== code && w.id !== id && now - w.at < WAIT), hit = L.shift();
-    if (!hit) L.push({ code, id, at: now });
-    this.ctx.storage.kv.put('wait', L); return hit ? hit.code : code;
+  async pair(code, id, rp = null, at = Date.now()) {
+    const key = rp === null ? 'wait' : 'ranked', now = Date.now(), L = (this.ctx.storage.kv.get(key) || []).filter(w => w.code !== code && w.id !== id && now - w.at < WAIT);
+    /* จัดอันดับ: เลือกคนที่ RP ใกล้ที่สุด ในช่วงที่กว้างขึ้นตามเวลาของคนที่รอนานกว่า */
+    const near = w => Math.abs(w.rp - rp), i = rp === null ? L.length ? 0 : -1 : L.reduce((b, w, n) => near(w) <= R.gapAt(now - Math.min(at, w.at)) && (b < 0 || near(w) < near(L[b])) ? n : b, -1);
+    const [hit] = i < 0 ? [] : L.splice(i, 1); if (!hit) L.push({ code, id, at, rp });
+    this.ctx.storage.kv.put(key, L); return hit ? hit.code : code;
   }
-  async drop(code) { this.ctx.storage.kv.put('wait', (this.ctx.storage.kv.get('wait') || []).filter(w => w.code !== code)); }
+  async drop(code) { for (const key of ['wait', 'ranked']) this.ctx.storage.kv.put(key, (this.ctx.storage.kv.get(key) || []).filter(w => w.code !== code)); }
 }
 
 /* stage: wait → prep → battle → end แล้วกลับไป prep ได้เมื่อทั้งคู่ขอเล่นอีกครั้ง */
@@ -33,6 +37,12 @@ export class Room extends DurableObject {
 
   /* ---------- เรียกจาก worker/index.js ---------- */
   async open(code, id, opts) { if (this.r) return false; this.r = this.blank(code, opts); this.r.host = id; await this.save(); return true; }
+  /* ห้องจัดอันดับ: คิวส่งผู้เล่นคนนี้มา เปิดห้องให้ถ้ายังไม่มี */
+  async admit(code, id) {
+    const r = this.r ||= { ...this.blank(code, null), ranked: true, allow: [] };
+    if (!r.ranked || r.stage !== 'wait' || r.seats.filter(s => s.id !== id).length >= 2) return false;
+    if (!r.allow.includes(id)) r.allow.push(id); r.held = Date.now(); await this.save(); return true;
+  }
   async peek(id) { return !this.r ? 'none' : this.r.seats.length < 2 || this.seat(id) ? 'ok' : 'full'; }
   async fetch(req) {
     const h = req.headers, id = +h.get('X-Player'), code = h.get('X-Code'), back = req.url.endsWith('?back'), [client, ws] = Object.values(new WebSocketPair());
@@ -44,7 +54,8 @@ export class Room extends DurableObject {
     if (!r || back && !s) return bye('none', 'ห้องนี้ปิดไปแล้ว');
     if (!s) {
       if (r.seats.length >= 2 || r.stage !== 'wait') return bye('full', 'ห้องนี้เต็มแล้ว');
-      r.seats.push(s = { id, name: decodeURIComponent(h.get('X-Name')) });
+      if (r.ranked && !r.allow.includes(id)) return bye('none', 'ห้องนี้ปิดไปแล้ว');
+      r.seats.push(s = { id, name: decodeURIComponent(h.get('X-Name')), rank: JSON.parse(h.get('X-Rank')) });
     }
     /* เปิดซ้ำจากแท็บหรือเครื่องอื่น: ใช้อันล่าสุด */
     for (const w of this.ctx.getWebSockets(String(id))) if (w !== ws) { w.send(JSON.stringify({ t: 'bye', code: 'moved', why: 'เปิดห้องนี้จากที่อื่นแล้ว' })); w.close(4000, 'moved'); }
@@ -52,14 +63,14 @@ export class Room extends DurableObject {
     if (r.stage === 'wait' && r.seats.length === 2 && r.seats.every(a => this.online(a))) { if (r.quick) await this.lobby('drop', r.code); if (r.stage === 'wait' && r.seats.length === 2) this.prep(); }
     else {
       this.greet(s);
-      if (r.stage === 'wait' && r.quick) { const to = await this.lobby('pair', r.code, id); if (to && to !== r.code && r.stage === 'wait' && r.seats.length === 1) { this.send(s, { t: 'move', code: to }); r.seats = []; } }
+      if (r.stage === 'wait' && r.quick) await this.seek();
     }
     if (r.stage === 'battle') this.run();
     await this.save(); return new Response(null, { status: 101, webSocket: client });
   }
 
   /* ---------- สถานะ ---------- */
-  blank(code, opts) { return { code, quick: !opts, opts: opts || { map: 'rand', type: 'rand', side: 'rand' }, stage: 'wait', round: 0, seats: [], until: Date.now() + WAIT }; }
+  blank(code, opts) { return { code, quick: !opts, opts: opts || { map: 'rand', type: 'rand', side: 'rand' }, stage: 'wait', round: 0, seats: [], at: Date.now(), until: Date.now() + WAIT }; }
   seat(id) { return this.r?.seats.find(s => s.id === id); }
   on(side) { return this.r.seats.find(s => s.side === side); }
   sockets(s) { return this.ctx.getWebSockets(String(s.id)).filter(w => w.readyState === 1); }
@@ -68,11 +79,21 @@ export class Room extends DurableObject {
   tell(side, m) { const s = side && this.on(side); if (s) this.send(s, m); }
   all(m) { for (const s of this.r.seats) this.send(s, m); }
   async lobby(fn, ...a) { try { return await this.ctx.exports.Lobby.getByName('main')[fn](...a); } catch (e) { console.error(JSON.stringify({ message: 'lobby failed', fn, error: String(e) })); return null; } }
+  /* หาคู่ให้คนที่รออยู่คนเดียว เจอห้องของคนอื่นแล้วย้ายไปห้องนั้น */
+  async seek() {
+    /* เพิ่งมีคู่ถูกส่งมาและกำลังต่อเข้ามา อย่าเพิ่งย้ายไปที่อื่น */
+    if (this.r.ranked && this.r.allow.length > 1 && Date.now() - this.r.held < 5000) return;
+    const r = this.r, s = r.seats[0], to = await this.lobby('pair', r.code, s.id, ...(r.ranked ? [s.rank.rp, r.at] : []));
+    if (!to || to === r.code || this.r !== r || r.stage !== 'wait' || r.seats.length !== 1) return;
+    if (r.ranked && !await this.ctx.exports.Room.getByName(to).admit(to, s.id)) return;
+    if (this.r === r && r.stage === 'wait' && r.seats.length === 1) { this.send(s, { t: 'move', code: to }); r.seats = []; }
+  }
   /* บันทึกแล้วตั้งนาฬิกาปลุกไว้ที่กำหนดเวลาที่ใกล้ที่สุด */
   async save() {
     const r = this.r; if (!r) return;
     this.ctx.storage.kv.put('room', r);
     const gone = r.stage === 'prep' || r.stage === 'battle' && !r.verdict ? r.seats.filter(s => s.gone).map(s => s.gone + GRACE) : [];
+    if (r.ranked && r.stage === 'wait' && r.seats.length === 1) gone.push(Date.now() + SEEK);
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 100, Math.min(r.until, ...gone)));
   }
   async wipe() {
@@ -85,8 +106,8 @@ export class Room extends DurableObject {
 
   /* ข้อความแรกหลังเชื่อมต่อ ใช้ทั้งเข้าใหม่และกลับเข้ามา  n ห้ามเกินก้าวที่ส่งไปแล้ว ไม่งั้นคำสั่งถัดไปจะมาช้ากว่าที่จำลอง */
   greet(s) {
-    const r = this.r, foe = this.on(other(s.side)), base = { round: r.round, code: r.code, quick: r.quick, side: s.side, foe: foe?.name, map: r.map, type: r.type };
-    if (r.stage === 'wait') return this.send(s, { t: 'wait', code: r.code, quick: r.quick });
+    const r = this.r, foe = this.on(other(s.side)), base = { round: r.round, code: r.code, quick: r.quick, ranked: !!r.ranked, side: s.side, foe: foe?.name, foeRank: r.ranked ? foe?.rank.i : undefined, map: r.map, type: r.type };
+    if (r.stage === 'wait') return this.send(s, { t: 'wait', code: r.code, quick: r.quick, ranked: !!r.ranked, waited: Date.now() - r.at });
     if (r.stage === 'prep') return this.send(s, { t: 'prep', ...base, left: Math.max(0, r.until - SLACK - Date.now()), ready: !!s.army, foeReady: !!foe.army });
     if (r.stage === 'battle') return this.send(s, { t: 'battle', ...base, setup: r.setup, log: r.log, n: this.timer ? this.sent : this.now(), gone: foe.gone ? Math.max(0, foe.gone + GRACE - Date.now()) : 0 });
     this.send(s, { t: 'end', ...base, ...s.end, again: !!foe?.again });
@@ -106,7 +127,7 @@ export class Room extends DurableObject {
     try {
       for (const s of r.seats) {
         const army = names(s.army);
-        try { await change(this.env, s.id, x => K.versus.start(x, { army, bet: s.side === 'att' && s.wager, room: r.code }, Date.now())); done.push([s, army]); }
+        try { await change(this.env, s.id, x => K.versus.start(x, { army, bet: s.side === 'att' && s.wager, room: r.code, map: r.map }, Date.now())); done.push([s, army]); }
         catch (e) {
           if (typeof e.code !== 'string') console.error(JSON.stringify({ message: 'start failed', error: String(e?.stack || e) }));
           for (const [d, a] of done) await change(this.env, d.id, x => K.versus.undo(x, { army: a, room: r.code })).catch(() => {});
@@ -148,7 +169,7 @@ export class Room extends DurableObject {
       r.log.push([this.sent, s.side, c]); this.ctx.storage.kv.put('room', r); return;
     }
     if (m.t === 'over' && r.stage === 'battle' && !r.verdict && ++s.reports <= 6) return this.judge(null, m);
-    if (m.t === 'again' && r.stage === 'end') {
+    if (m.t === 'again' && r.stage === 'end' && !r.ranked) {
       s.again = true; const o = this.on(other(s.side)); if (!o || !this.online(o)) return this.send(s, { t: 'bye', code: 'cancel', why: 'อีกฝ่ายออกจากห้องแล้ว' });
       if (o.again) this.prep(); else this.send(o, { t: 'again' }); await this.save();
     }
@@ -189,14 +210,18 @@ export class Room extends DurableObject {
     else return;
     this.stop(); await this.settle();
   }
+  /* ข้อมูลนัดจัดอันดับที่ใช้คิด RP และที่บันทึกลงประวัติ */
+  stake(s, foe) { return this.r.ranked ? { id: this.r.code, foe: foe.rank.i, bet: s.side === 'att' && !!this.r.setup.wager } : null; }
+  entry(s, foe, n) { return { room: this.r.code, foe: foe.id, secs: Math.round(n * VERSUS.step), team: teamOf(s.army), map: this.r.map }; }
   /* จ่ายซ้ำไม่ได้ เพราะรอบใน state ปิดแล้ว ถ้าฐานข้อมูลล่มจะลองใหม่เมื่อนาฬิกาปลุก */
   async settle() {
     const r = this.r, v = r.verdict; if (this.busy || !v) return; this.busy = true;
     try {
       r.until = Date.now() + 1e4; await this.save();
       for (const s of r.seats) {
-        if (s.end) continue; const win = s.side === v.winner;
-        const { result } = await change(this.env, s.id, x => K.versus.finish(x, { room: r.code, win, late: v.late, quit: v.quit === s.side })).catch(e => { if (e.code === 'session') return { result: { gem: 0, cash: 0, pts: 0 } }; throw e; });
+        if (s.end) continue; const win = s.side === v.winner, foe = this.on(other(s.side));
+        const { result } = await change(this.env, s.id, x => K.versus.finish(x, { room: r.code, win, late: v.late, quit: v.quit === s.side, rank: this.stake(s, foe) }, Date.now()), undefined, record(this.env, s.id, this.entry(s, foe, v.n)))
+          .catch(e => { if (e.code === 'session') return { result: { gem: 0, cash: 0, xp: 0 } }; throw e; });
         s.end = { n: v.n, winner: v.winner, why: v.why, quit: !!v.quit, gain: result };
       }
       r.stage = 'end'; r.until = Date.now() + REST; for (const s of r.seats) this.greet(s);
@@ -209,13 +234,13 @@ export class Room extends DurableObject {
     const r = this.r, now = Date.now(); if (!r) return;
     if (this.busy) return void await this.ctx.storage.setAlarm(now + 1000);
     const lost = r.seats.filter(s => s.gone && now - s.gone >= GRACE).sort((a, b) => a.gone - b.gone)[0];
-    if (r.stage === 'wait') { if (now >= r.until) return this.cancel('รอนานเกินไป ห้องปิดแล้ว'); }
+    if (r.stage === 'wait') { if (now >= r.until) return this.cancel('รอนานเกินไป ห้องปิดแล้ว'); if (r.ranked && r.seats.length === 1 && this.online(r.seats[0])) await this.seek(); }
     else if (r.stage === 'prep') { if (lost) return this.cancel(`${lost.name} หลุดการเชื่อมต่อ ไม่มีใครเสียแต้ม`); if (now >= r.until) { const slow = r.seats.find(s => !s.army); return this.cancel(`${slow ? slow.name : 'มีคน'} จัดทัพไม่ทัน ไม่มีใครเสียแต้ม`); } }
     else if (r.stage === 'battle') {
       if (r.verdict) { await this.settle(); return; }
       if (lost) return this.judge(lost, null, 'หลุดการเชื่อมต่อ');
       /* ครบเพดานเวลาแล้วไม่มีใครรายงานผล */
-      if (now >= r.until) { await this.judge(null); if (this.r && !r.verdict) { console.error(JSON.stringify({ message: 'battle never ended', code: r.code, setup: r.setup })); for (const s of r.seats) await change(this.env, s.id, x => K.versus.undo(x, { army: names(s.army), room: r.code })).catch(() => {}); return this.cancel('การรบไม่จบตามเวลา คืนสัญญาให้ทั้งสองฝ่าย'); } return; }
+      if (now >= r.until) { await this.judge(null); if (this.r && !r.verdict) { console.error(JSON.stringify({ message: 'battle never ended', code: r.code, setup: r.setup })); for (const s of r.seats) { const foe = this.on(other(s.side)); await change(this.env, s.id, x => K.versus.draw(x, { army: names(s.army), room: r.code, rank: this.stake(s, foe) }, now), undefined, record(this.env, s.id, this.entry(s, foe, this.now()))).catch(() => {}); } return this.cancel(`การรบไม่จบตามเวลา ${r.ranked ? 'นับเป็นเสมอและ' : ''}คืนสัญญาให้ทั้งสองฝ่าย`); } return; }
     } else if (now >= r.until) return this.wipe();
     if (this.r) await this.save();
   }

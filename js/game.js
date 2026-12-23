@@ -72,6 +72,7 @@ const ICON={
  coin:{f:'M8 1A7 7 0 0 1 8 15A7 7 0 0 1 8 1ZM6 4V12H10V4Z'},
  truck:{f:'M0 4H9V11H0ZM10 6H13L16 9V11H10Z',s:'M2 13H5M11 13H14',w:3},
  base:{f:'M1 2H4V4H6V2H10V4H12V2H15V15H10V10H6V15H1Z'},
+ mail:{f:'M0 3H16L8 9ZM0 5L8 11L16 5V14H0Z'},cal:{f:'M3 0H5V2H11V0H13V2H15V15H1V2H3ZM3 6V13H13V6ZM4 7H6V9H4ZM7 7H9V9H7ZM10 7H12V9H10ZM4 10H6V12H4ZM7 10H9V12H7Z'},menu:{f:'M1 2H15V5H1ZM1 7H15V10H1ZM1 12H15V15H1Z'},
  dice:{f:'M1 1H15V15H1ZM3 3V6H6V3ZM10 3V6H13V3ZM6.5 6.5V9.5H9.5V6.5ZM3 10V13H6V10ZM10 10V13H13V10Z'},
  skull:{f:'M3 1H13L15 4V10L12 11V15H4V11L1 10V4ZM4 5V9H7V5ZM9 5V9H12V5Z'},
  cloud:{f:'M4 4H6V2H11V4H13V6H15V10H1V6H4ZM3 12H5V15H3ZM7 12H9V15H7ZM11 12H13V15H11Z'},
@@ -519,6 +520,7 @@ det('screen',12,9,(s,r)=>{r(0,0,12,9,INK[1]);r(1,1,10,7,'#12382f');for(let x=1;x
 det('console',16,10,(s,r)=>{noisy(s,PAL.metal,0,0,16,10,.4,.2);r(2,2,5,4,'#164a3e');r(3,3,2,1,'#8dffc0');for(let i=0;i<4;i++){s(9+i*2-(i>2?1:0),3,pick(['#ff6b45','#ffd34d','#7dffb0']));s(9+i,6,INK[0]);}});
 det('white',4,4,(s,r)=>r(0,0,4,4,'#ffffff'));det('dark',4,4,(s,r)=>r(0,0,4,4,'#26232a'));det('water',16,16,(s)=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++)s(x,y,q(TEAL,.4+vn(x/4,y/2,8)*.5));});
 det('flag',32,20,(s)=>{for(let y=0;y<20;y++)for(let x=0;x<32;x++){const d=Math.hypot(x-15.5,y-9.5);s(x,y,q(d<5?YEL:y<4||y>15?PAL.cloth:RED,.62+Math.sin(x*.6)*.16+h2(x,y)*.1));}});
+det('flagB',32,20,(s)=>{for(let y=0;y<20;y++)for(let x=0;x<32;x++){const d=Math.abs(x-15.5)+Math.abs(y-9.5);s(x,y,q(d<6?PAL.cloth:TEAL,.62+Math.sin(x*.6)*.16+h2(x,y)*.1));}});
 det('flagN',32,20,(s)=>{for(let y=0;y<20;y++)for(let x=0;x<32;x++)s(x,y,q(x>y*.6+6&&x<y*.6+15?PAL.cloth:YEL,.62+Math.sin(x*.6)*.16+h2(x,y)*.1));});
 for(const[n,p]of[['shirtO',OLV],['shirtK',PAL.dry],['shirtW',PAL.cloth]])det(n,12,14,(s,r)=>{for(let y=0;y<14;y++)for(let x=0;x<12;x++)if(y<5||(x>1&&x<10))s(x,y,q(p,.4+vn(x/3,y/5,9)*.5+(x===0||x===2?.1:0)-(y===13?.2:0)));r(5,0,2,2,p[0]);r(5,3,1,8,p[0]);});
 det('tools',32,18,(s,r)=>{noisy(s,PAL.wood,0,0,32,18,.45,.3);for(let i=0;i<6;i++){const x=3+i*5,c=pick([PAL.metal[4],RED[2],TEAL[3]]);r(x,3,1,10,c);r(x-1,3,3,3,c);s(x+1,13,INK[0]);}r(0,15,32,1,PAL.wood[5]);r(0,16,32,2,PAL.wood[0]);});
@@ -1271,9 +1273,20 @@ function gallery(id){
 /* ซ่อนชิ้นเล็กเมื่อช่องอยู่ไกลกล้อง */
 const LODD={high:520,med:330,low:190};
 function lod(L,cam,q){const far=LODD[q]||330;for(const m of L.meshes)if(m.userData.fine)m.visible=cam.distanceTo(m.geometry.boundingSphere.center)<far;}
-return{build,sync,lod,heightAt,gallery,voxels};
+/* ชุดกล่องนอกแผนที่ เช่น ฐานทัพหน้าเมนู (js/lobby.js) ใช้ตัวสร้างเดียวกับสนามรบ พิกัดเป็นของฉาก หน้าอาคารหันไป +z
+   คืนรายการกล่องไปให้ voxels() และตำแหน่งไฟใน list.lamps */
+function compose(id,fn){
+ const keep=[M,T,TR,H,late,sink],lamps=halos.splice(0),list=[];M={id,U:0,V:0,A:[0,0],B:[0,0]};T=TH[id];TR=null;H=()=>0;late=false;sink=list;const R=rng(4711);
+ try{const spot=(x,z,w=1,d=1,r=0,o={})=>({u:-z,v:x,w,d,r:Math.PI/2-r,s:7,k:'wall',h:4,...o}),B=(x,z,r=0)=>at(spot(x,z,1,1,r));
+  fn({R,B,raw:(x,y,z,w,h,d,c,ry=0)=>box(-z,y,x,d,h,w,c,ry),put:(t,x,z,w,d,r,o,...more)=>{const q=spot(x,z,w,d,r,{t,...o});A[t](q,R,at(q),...more);},house:(x,z,w,d,r,...a)=>{const q=spot(x,z,w,d,r);house(q,R,at(q),...a);},sub,windows,dish,heli,hangar:(x,z,w,d,r,c)=>{const q=spot(x,z,w,d,r);hangar(q,R,at(q),c);}});}
+ finally{[M,T,TR,H,late,sink]=keep;list.lamps=halos.splice(0);halos.push(...lamps);}
+ for(const b of list)if(b.c===TEAM_C[1])b.c=TEAM_C[0];return list;
+}
+return{build,sync,lod,heightAt,gallery,voxels,compose};
 })();
-const buildLand=SCENERY.build,groundH=(x,y)=>SCENERY.heightAt(land,x,y);
+/* homeOn = อยู่หน้าเมนู: แสดงฐานทัพ (js/lobby.js) ซึ่งพื้นราบ แทนสนามรบ */
+let homeOn=false;
+const buildLand=SCENERY.build,groundH=(x,y)=>homeOn?0:SCENERY.heightAt(land,x,y);
 /* แผนที่จุดที่ต้องมองทะลุตึก: รอบทหาร รถ และจุดภารกิจ ช่องละ 2 ม. วัสดุของฉากอ่านไปเจาะเฉพาะส่วนที่บัง */
 const see=(()=>{const N=160,D=new Uint8Array(N*N),want=new Uint8Array(N*N),t=new THREE.DataTexture(D,N,N,THREE.LuminanceFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.unpackAlignment=1;U.uSee.value=t;let wait=0;
  const mark=(x,z,r)=>{const i0=Math.max(0,(x-r)/2+N/2|0),i1=Math.min(N-1,(x+r)/2+N/2|0),j0=Math.max(0,(z-r)/2+N/2|0),j1=Math.min(N-1,(z+r)/2+N/2|0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(Math.hypot((i-N/2+.5)*2-x,(j-N/2+.5)*2-z)<r)want[j*N+i]=255;};
@@ -1334,6 +1347,7 @@ const HOME='desert',HOME_KEY='desert_cap';
 function mood(L){sun.color.copy(L3(L.sun[0]));sun.intensity=L.sun[1];hemi.color.copy(L3(L.sky[0]));hemi.groundColor.copy(L3(L.sky[1]));hemi.intensity=L.sky[2];scene.fog.color.copy(L3(L.fog));U.uSky.value.copy(L3(L.water));backdrop.material.color.copy(L3(L.back));}
 function dropLand(L){scene.remove(L.g);L.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh&&o.dispose)o.dispose();if(o.userData.own&&o.material.map)o.material.map.dispose();if(o.material&&(o.material.isShaderMaterial||o.userData.own))o.material.dispose();});L.mat.map.dispose();L.mat.dispose();delete lands[L.key];}
 function useLand(id,type){
+ homeOn=false;
  setMap(id,type);const key=MAP.id+'_'+MAP.type;if(land&&land.key===key)return;
  if(land){land.g.visible=false;if(land.key!==HOME_KEY)dropLand(land);}
  land=lands[key]||(lands[key]=buildLand());land.g.visible=true;mood(land.light);land.beams.visible=(QUALITY[SET.quality]||QUALITY.med).shafts;GX=land.GX;GZ=land.GZ;
@@ -1468,9 +1482,9 @@ const fx=(()=>{
   clear(){P.length=fires.length=0;},
   step(dt){
    q=FXQ[SET.quality]||.7;if(reduce)q*=.5;
-   if(mapId!==land.key){mapId=land.key;this.clear();
+   const here=(homeOn?'~':'')+land.key;if(mapId!==here){mapId=here;this.clear();
     /* ควันลอยจากซากตึกและซากรถ เลือกให้กระจายกันและห่างจุดยึด */
-    spots=[];for(const p of PIECES){const wreck=/^(wreck|car|tank)$/.test(p.t);if(!wreck&&!/^(ruin|collapsed|radar)$/.test(p.t))continue;const r=p.r,x=(r[0]+r[1])/2,y=(r[2]+r[3])/2,s={x,y,h:groundH(x,y)+(wreck?1.8:4.5),n:Math.random()};if(spots.length<5&&POINTS.every(o=>dist(o,s)>13)&&spots.every(o=>dist(o,s)>26))spots.push(s);}}
+    spots=[];if(!homeOn)for(const p of PIECES){const wreck=/^(wreck|car|tank)$/.test(p.t);if(!wreck&&!/^(ruin|collapsed|radar)$/.test(p.t))continue;const r=p.r,x=(r[0]+r[1])/2,y=(r[2]+r[3])/2,s={x,y,h:groundH(x,y)+(wreck?1.8:4.5),n:Math.random()};if(spots.length<5&&POINTS.every(o=>dist(o,s)>13)&&spots.every(o=>dist(o,s)>26))spots.push(s);}}
    for(const s of spots)if((s.n-=dt)<=0){s.n=.55/Math.max(q,.4)*R(.8,1.2);smoke(s.x-60+R(-.8,.8),s.h,90-s.y+R(-.8,.8),R(2.6,3.6),R(5,7),R(.22,.4),{vy:R(2.4,3.2),vx:R(.9,1.6),k:.5,drag:.04,grow:2.2});}
    for(let i=fires.length-1;i>=0;i--){const f=fires[i];f.t+=dt;if(f.t>f.life){fires.splice(i,1);continue;}if((f.n-=dt)<=0){f.n=.13/Math.max(q,.4);const k=1-f.t/f.life;smoke(f.x+R(-1,1),f.h+2,f.z+R(-1,1),R(2.6,4),R(3.5,5.5),R(.12,.26),{vy:R(3,4.6),k:.62*Math.min(1,k*3),grow:2,drag:.1});
     if(Math.random()<k*1.3){put('fire',f.x+R(-1.8,1.8),f.h+R(.4,1.2),f.z+R(-1.3,1.3),R(1.8,3),R(.45,.75),{vy:R(1.8,3),c:[2.8,2,1.5],grow:-.4,fade:.3});glow(f.x,f.h+.2,f.z,13,.3,[.9*k,.42*k,.13*k]);}if(Math.random()<.35)sparks(f.x,f.h+1.5,f.z,2,4.5);}}
@@ -1599,13 +1613,13 @@ const pipeline=(()=>{
 })();
 /* ================= กล้องและการควบคุม ================= */
 const view={x:60,y:80,dist:240,yaw:0,ox:0,oy:0,tx:0,ty:0};
-const MENU={x:105,y:33},MENU_YAW=Math.PI/2-.2,sunDir=new THREE.Vector3();
+const MENU={x:60,y:90},MENU_YAW=0,sunDir=new THREE.Vector3();
 /* แสงมาจากซ้ายบนของมุมมองเริ่มต้นเสมอ */
 function aimSun(yaw){const c=Math.cos(yaw),s=Math.sin(yaw),a=-.62,b=.28;sunDir.set(a*c+b*s,.86,-a*s+b*c).normalize();U.uSun.value.copy(sunDir);U.uSunRight.value.set(sunDir.z,0,-sunDir.x).normalize();}
 aimSun(0);
 let camDist=300,camYaw=0;
 function placeCamera(){
- const menu=phase==='menu',mt=reduce?0:performance.now()/1000,yaw=menu?MENU_YAW+Math.sin(mt*.05)*.1:view.yaw,pit=menu?.27:PITCH,d=menu?84:view.dist*REACH,c=menu?W(MENU.x,MENU.y,groundH(MENU.x,MENU.y)+4):W(view.x,view.y,groundH(view.x,view.y)*.6),h=d*Math.cos(pit),vd=d/REACH;
+ const menu=phase==='menu',mt=reduce?0:performance.now()/1000,yaw=menu?MENU_YAW+Math.sin(mt*.06)*.045:view.yaw,pit=menu?.125:PITCH,d=menu?Lobby.dist():view.dist*REACH,c=menu?W(MENU.x,MENU.y+6,8.5):W(view.x,view.y,groundH(view.x,view.y)*.6),h=d*Math.cos(pit),vd=d/REACH;
  camDist=d;camYaw=yaw;U.uStretch.value=1/Math.cos(pit);
  camera.position.set(c.x+Math.sin(yaw)*h,c.y+d*Math.sin(pit),c.z+Math.cos(yaw)*h);camera.fov=FOV;camera.near=d*.3;camera.far=d+900;camera.updateProjectionMatrix();camera.lookAt(c);
  U.uRight.value.set(Math.cos(yaw),0,-Math.sin(yaw));U.uBack.value.set(Math.sin(yaw),0,Math.cos(yaw));U.uC.value.copy(c);
@@ -1631,7 +1645,7 @@ function inset(now){
  let l=0,t=0,b=0,r=0;const q=id=>{const e=$(id),k=e.getBoundingClientRect();return e.hidden||!k.width?null:k;};
  if(phase==='prep'){const R=q('roster'),D=q('deploy'),wide=R&&R.width<innerWidth*.6;if(R&&wide)l=R.right;if(R&&!wide)b=innerHeight-(D?D.top:R.top);t=wide?50:110;}
  if(phase==='battle'){t=70;b=innerWidth<700?70:40;}
- if(phase==='menu'){if(innerWidth>innerHeight)l=innerWidth*.34;else b=innerHeight*.5;}
+ if(phase==='menu'){if(innerWidth>innerHeight)b=innerHeight*.1;else b=innerHeight*.36;}
  view.tx=-(l-r)/2;view.ty=-(t-b)/2;if(now){view.ox=view.tx;view.oy=view.ty;}
 }
 const farLimit=()=>camera.aspect<1?480:420;
@@ -1690,7 +1704,7 @@ function inSpawn(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeigh
 const keys=new Set();
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key==='Escape'){e.preventDefault();if(GachaScreen.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
+ if(e.key==='Escape'){e.preventDefault();if(Promotion.escape()||GachaScreen.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
  if(nav.length){/* เลื่อนเลือกเมนูด้วยลูกศร */
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){const L=[...document.querySelectorAll('#'+nav[nav.length-1]+' .list .btn')];if(L.length){e.preventDefault();const i=L.indexOf(document.activeElement);L[(i+(e.key==='ArrowDown'?1:L.length-1)+(i<0&&e.key==='ArrowUp'?1:0))%L.length].focus();}}
   return;}
@@ -2074,16 +2088,16 @@ function guard(b,fn){const s=b.querySelector('span'),t=s.textContent;let k=0;con
 let toastT=0;
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2000);sfx('error');}
 
-function mainMenu(){setNet(null);if(drill)drill.leave();aimSun(MENU_YAW);useLand(HOME,'cap');G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
+function mainMenu(){setNet(null);if(drill)drill.leave();aimSun(MENU_YAW);useLand(HOME,'cap');homeOn=true;G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
 const MENU_CAST=['Delta','Orion','Nitro','Hex','Nero','Boone','Dash','Ridge','Flint','Crow'].map(n=>UNITS.find(u=>u.name===n).id);
-/* ฉากเมนูมองจากด้านตะวันออกเข้ากลางฐาน พิกัดเดิมของกลุ่มจึงหมุนหนึ่งในสี่รอบ */
-const menuAt=(x,y)=>[MENU.x+42-y,MENU.y+(x-64)*.8];
+/* ที่ยืนในฐานทัพ [x, z, ทิศ] ของฉาก ทิศ 0 = หันหลังให้กล้อง สองคนท้ายยืนหน้าสุดมองฐาน */
+const MENU_POSTS=[[-9,-2,.6],[-4,4,-.9],[7,-5,2.4],[13,2,-1.2],[-17,-8,1.3],[19,-10,3],[2,-14,.1],[-13,8,.4],[-7,17,.15],[10,18,-.2]];
 function menuTroops(){me='att';foe='def';preview=newBattle('cap',{field:MENU_CAST,reserve:[]},empty(),false);
- [[52,37],[57,42],[62,39],[66,35],[70,43],[61,46],[75,38],[54,48],[68,50],[78,46]].forEach((p,i)=>{const u=preview.units[i];[u.x,u.y]=menuAt(...p);u.dir=[.3,-.4,2.6,.1,-.2,.5,-2.7,0,.2,-.5][i]-Math.PI/2;});}
-$('mplay').onclick=()=>open_('mode');$('mbot').onclick=()=>open_('mission');$('mhistory').onclick=()=>{drawHistory();open_('history');};$('mfaction').onclick=()=>{drawFaction();open_('faction');};
-$('msettings').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('mexit').onclick=()=>{open_('bye');window.close();};
+ MENU_POSTS.forEach(([x,z,dir],i)=>{const u=preview.units[i];u.x=60+x;u.y=90-z;u.dir=dir;});}
+$('mplay').onclick=()=>open_('mode');$('mbot').onclick=()=>open_('mission');
+$('msettings').onclick=$('mgear').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('mexit').onclick=()=>{open_('bye');window.close();};
 $('pausebtn').onclick=openPause;$('presume').onclick=resume;$('psettings').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('pcontrols').onclick=()=>{setTab='ctl';drawSettings();open_('settings');};
-/* ออกระหว่างรบนับเป็นแพ้ ไม่งั้นหนีแต้มลบได้ */
+/* ออกระหว่างรบไม่ได้รางวัล สัญญาที่ใช้ไปแล้วไม่คืน */
 const leaveBattle=fn=>()=>{if(!net&&phase==='battle')Account.quit();fn();};
 guard($('prestart'),leaveBattle(()=>beginPrep(battleType,me,MAP.id)));guard($('pmenu'),leaveBattle(mainMenu));
 
@@ -2116,7 +2130,7 @@ const spent=()=>cost(army.field)+cost(army.reserve)+cardCost(army)+ICOST[intel];
 /* จำนวนที่ยังซื้อเพิ่มได้ ตามงบหรือเพดานสำรอง */
 const available=id=>{const m=BUDGET-spent(),n=Math.floor((toReserve?Math.min(m,RES_MAX-cost(army.reserve)):m)/UNITS[id].cost);return Math.max(0,n);};
 /* สร้างฉากใช้เวลาครู่หนึ่ง จึงแสดงหน้าโหลดก่อน */
-const beginPrep=(t,side,map)=>withLand(t,map,()=>startPrep(t,side));
+const beginPrep=(t,side,map)=>{Online.leaveQueue();withLand(t,map,()=>startPrep(t,side));};
 function withLand(t,map,fn){
  if(landReady(map,t)||land.key===map+'_'+t){useLand(map,t);return fn();}
  const m=MAPS.find(a=>a.id===map);$('boot').lastElementChild.textContent=`กำลังเตรียม${m.th}…`;$('boot').hidden=false;
@@ -2126,7 +2140,7 @@ function startPrep(t,side){
  me=side;foe=me==='att'?'def':'att';battleType=t;army=empty();enemy=net?empty():drill?drill.enemy():SEED===null?botArmy():botArmy(seeded(SEED));intel=0;prep=net?net.left():60;wager=false;toReserve=false;G=null;picked=null;follow=false;glide=null;lastSec=99;filter='all';teamSel=pool()||'';$('tsel').value=teamSel;$('tsel').disabled=!!pool();
  nav.length=0;setPhase('prep');showNav();choose(UNITS.findIndex(u=>!pool()||u.team===pool()));
  const wide=camera.aspect>1;yawGoal=view.yaw=(me==='att'?0:Math.PI)+(wide?Math.PI/6:0);aimSun(me==='att'?0:Math.PI);view.x=(SPAWN[me][0]+SPAWN[me][1])/2;view.y=(SPAWN[me][2]+SPAWN[me][3])/2+(me==='att'?5:-5);view.dist=wide?Math.max(innerHeight<520?150:120,Math.min(170,200/camera.aspect)):Math.min(390,185/camera.aspect);
- $('mside').textContent=$('mside').title=SIDE[me];$('fside').textContent=$('fside').title=SIDE[foe]+(net?` · ${net.foe}`:'');$('mside').textContent+=pool()?` · ${pool()}`:'';$('obj').textContent=`${TYPES[battleType]} · ${MAP.name}`;
+ $('mside').textContent=$('mside').title=SIDE[me];$('fside').textContent=$('fside').title=SIDE[foe]+(net?` · ${net.foe}${net.foeRank===null?'':` (${net.foeRank<0?'ยังไม่จัดอันดับ':RankCore.at(net.foeRank).n})`}`:'');$('mside').textContent+=pool()?` · ${pool()}`:'';$('obj').textContent=`${TYPES[battleType]} · ${MAP.name}`;
  refresh();inset(true);if(!wide)fitZones();
  if(drill)drill.prep();
  else if(!net&&!load('guided')){store('guided',true);openGuide();}
@@ -2245,7 +2259,7 @@ function startBattle(){
  G=net?net.start():newBattle(battleType,me==='att'?army:enemy,me==='def'?army:enemy,me==='att'?wager:(SEED===null?Math.random():seeded(SEED)())<.3,SEED===null?undefined:SEED);
  {const mine=preview?preview.units.filter(u=>u.slot):[];director.reset();G.units.filter(u=>u.side===me).forEach((u,i)=>mine[i]&&mine[i].t===u.t&&handNode(mine[i],u));for(const n of nodes.values())n.homeDir=undefined;}
  if(!net)G.bot[foe]=true;
- if(!net&&!drill)Account.begin([...new Set(army.field.concat(army.reserve))].map(i=>UNITS[i].name),me==='att'&&wager).then(r=>{if(r.quit)toast(`รอบก่อนออกกลางคัน เสีย ${-r.quit} แต้ม`);},e=>toast(`รอบนี้ไม่นับแต้ม: ${e.message}`));
+ if(!net&&!drill)Account.begin([...new Set(army.field.concat(army.reserve))].map(i=>UNITS[i].name),me==='att'&&wager,MAP.id).then(r=>{if(r.quit)toast('รอบก่อนออกกลางคัน จึงไม่ได้รับรางวัล');},e=>toast(`รอบนี้ไม่ได้รางวัล: ${e.message}`));
  setPhase('battle');preview=null;picked=null;acc=0;overview();inset();ordersInit();
  const list=G.reserve[me],has=list.length>0;$('reserve').hidden=!has;document.body.classList.toggle('has-reserve',has);
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
@@ -2382,8 +2396,8 @@ function finish(noTroops){
  $('goals').replaceChildren(...goals.map(([n,k])=>el('div','',icon(k?'check':'x',k?'good':'bad'),n)));
  const mmss=`${time/60|0}:${String(time%60).padStart(2,'0')}`;
  $('cells').replaceChildren(...[[left,'ทหารที่เหลือ'],[lost,'ทหารที่เสีย'],[kills,'ศัตรูที่กำจัด'],[mmss,'เวลาที่ใช้']].map(([v,n])=>el('div','',el('b','',String(v)),n)));
- if(drill)drill.report(win);else AccountUI.reward(()=>net?net.gain():noTroops?Account.request('forfeit'):Account.settle(win,!!g.wentOT||g.why==='หมดเวลา'));
- setIcon($('again').firstChild,win?'play':'rr');$('again').disabled=false;$('again').lastElementChild.textContent=net?'เล่นอีกครั้ง':drill?win?'เล่นกับบอต':'ฝึกอีกครั้ง':win?'เล่นต่อ':'ลองอีกครั้ง';$('again').onclick=net?net.again:win?()=>{mainMenu();open_('mission');}:()=>beginPrep(battleType,me,MAP.id);
+ if(drill)drill.report(win);else AccountUI.reward(()=>net?net.gain():noTroops?null:Account.settle(win,!!g.wentOT||g.why==='หมดเวลา'));
+ setIcon($('again').firstChild,win?'play':'rr');$('again').disabled=false;$('again').lastElementChild.textContent=net?net.ranked?'หาคู่ใหม่':'เล่นอีกครั้ง':drill?win?'เล่นกับบอต':'ฝึกอีกครั้ง':win?'เล่นต่อ':'ลองอีกครั้ง';$('again').onclick=net?net.again:win?()=>{mainMenu();open_('mission');}:()=>beginPrep(battleType,me,MAP.id);
  $('motes').replaceChildren(...Array.from({length:26},()=>{const i=el('i');i.style.cssText=`left:${rr(0,100)}%;animation-duration:${rr(5,12)}s;animation-delay:${-rr(0,12)}s`;return i;}));
  if(!drill){hist.unshift({at:Date.now(),...(net?{foe:net.foe}:{}),map:MAP.id,type:battleType,side:me,win,why,idx,lost,kills,time});hist.length=Math.min(hist.length,30);store('history',hist);}
  nav.length=0;nav.push('report');showNav();
@@ -2628,8 +2642,8 @@ const props=(()=>{
  return{boxes,long,hut};
 })();
 const setBox=(b,x,y,on=true)=>{b.x=x;b.y=y;b.on=on;};
-const openAt=(x,y)=>x>FIELD.x0+2&&x<FIELD.x1-2&&y>FIELD.y0+2&&y<FIELD.y1-2&&!solid[cell(x,y)]&&!BLOCK.some(r=>inR(x,y,r,.9));
-const clearPath=(a,b)=>!crosses(a,b,BLOCK,.7);
+const openAt=(x,y)=>homeOn?Lobby.open(x,y):x>FIELD.x0+2&&x<FIELD.x1-2&&y>FIELD.y0+2&&y<FIELD.y1-2&&!solid[cell(x,y)]&&!BLOCK.some(r=>inR(x,y,r,.9));
+const clearPath=(a,b)=>!crosses(a,b,homeOn?Lobby.blocks:BLOCK,.7);
 
 /* ---------- ผู้กำกับฉาก: ฉากคู่และกลุ่มเดินพร้อมกันด้วย generator ตัวเดียว จึงตรงจังหวะกันเสมอ ---------- */
 const director=(()=>{
@@ -2692,7 +2706,7 @@ const director=(()=>{
  /* จัดของให้ตรงกับฉาก */
  function stage(){
   const m=phase==='menu'?'menu':phase==='prep'?'prep'+me:'';if(m===mode)return;reset();mode=m;const P=props;P.boxes.forEach(b=>b.on=false);P.long.on=false;P.hut.on=false;P.hut.busy=true;
-  if(m==='menu'){[[76,50],[78,50.4],[50.5,43]].forEach((p,i)=>setBox(P.boxes[i],...menuAt(...p)));const[x,y]=menuAt(66,50);Object.assign(P.long,{x,y,dir:.18,on:true,lift:0});}
+  if(m==='menu'){Lobby.CRATES.forEach(([x,z],i)=>setBox(P.boxes[i],60+x,90-z));Object.assign(P.long,{x:62,y:96,dir:1.4,on:true,lift:0});}
   else if(m){const r=SPAWN[me],back=me==='att'?r[2]+1:r[3]-1;[r[0]+.8,r[0]+2.6,r[1]-.8].forEach((x,i)=>setBox(P.boxes[i],x,back));}
  }
  function reset(){while(scenes.length)stop(scenes[0]);wind=null;next=1.2;}
@@ -2854,6 +2868,7 @@ const bubbles=(()=>{
 })();
 const seenV=new THREE.Vector3();
 function render(dt){
+ Lobby.step(dt,homeOn);
  if(!reduce)U.uTime.value+=dt;
  const S=G||preview,units=S?S.units.filter(u=>!u.t.vehicle&&!hidden(u)):[],seen=new Set(units);
  for(const[u,n]of nodes)if(!seen.has(u)){n.gone=true;nodes.delete(u);}
@@ -2887,7 +2902,7 @@ function render(dt){
   }
   n.fell=!!u.dead;n.lastHp=u.hp;
   seenV.set(X,n.h+2,Z).project(camera);const near=seenV.z<1&&Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25;if(phase==='battle')gunLoad(u,n,adt,near,near?hear(X,n.h+2,Z):null);const c=n.pick(near),live=!u.dead;
-  A.iPos.setXYZ(k,X,n.h,Z);A.iF.setXYZW(k,c%SHEET.cols,c/SHEET.cols|0,grow,live||u.claim?1:clamp((DOWN-u.dead)/2,0,1));const sel_=u===picked,tm=(u.side===me?0:1)+(sel_?2:0);A.iT.setXYZW(k,tm,n.hurt,live?1:.6,live?((SET.rings||sel_)&&!cine.clean?2:1):0);k++;
+  A.iPos.setXYZ(k,X,n.h,Z);A.iF.setXYZW(k,c%SHEET.cols,c/SHEET.cols|0,grow,live||u.claim?1:clamp((DOWN-u.dead)/2,0,1));const sel_=u===picked,tm=(u.side===me?0:1)+(sel_?2:0);A.iT.setXYZW(k,tm,n.hurt,live?1:.6,live?((SET.rings||sel_)&&!cine.clean&&!homeOn?2:1):0);k++;
   if(live&&(phase==='prep'||phase==='battle')&&(sel_||SET.hpbar==='all'||(SET.hpbar==='hurt'&&u.hp<u.max))){B.iPos.setXYZ(b,X,n.h+6.7*grow,Z);B.iT.setXYZW(b,u.side===me?0:1,Math.max(0,u.hp/u.max),grow,0);b++;}
  }
  uni.g.instanceCount=k;bars.g.instanceCount=b;for(const o of[A.iPos,A.iF,A.iT,B.iPos,B.iT])o.needsUpdate=true;
@@ -2895,16 +2910,16 @@ function render(dt){
  tracers.forEach((t,i)=>{tr.a.iA.setXYZ(i,...t.a);tr.a.iB.setXYZ(i,...t.b);tr.a.iK.setX(i,1.5-t.t/.09*1.2);});tr.g.instanceCount=tracers.length;for(const q_ in tr.a)tr.a[q_].needsUpdate=true;
  war.step(adt);evo.step(adt);fx.step(adt);see.step(dt,S&&{units});SCENERY.lod(land,camera.position,SET.quality);
  const cr=G?G.car:carAt(0),kind=phase==='menu'?type:battleType,idx=G?G.idx:0,inField=phase!=='menu',showZones=phase==='prep',unitPx=innerHeight/2*camera.projectionMatrix.elements[5]/camDist,lh=26/unitPx,ls=Math.max(clamp(view.dist/190,.42,1.3),lh/3.6),now=performance.now()/1000;
- marks.forEach((m,i)=>{m.rings.forEach((r,j)=>{r.visible=inField&&!cine.clean&&(kind==='base')===(j===1);r.material.opacity=i===idx?.95:.3;});m.flag.visible=kind!=='escort'&&kind!=='destroy';m.l.visible=inField&&phase!=='end'&&!(kind==='escort'&&dist(cr,POINTS[i])<12);{const l=cine.label(m.l.position,ls);m.l.scale.set(19.2*l,3.6*l,1);}drawLabel(m.l,`${POINTS[i].n} ${POINTS[i].place}`,i===idx?'#ffc64d':'#a9a79f');});
+ marks.forEach((m,i)=>{m.rings.forEach((r,j)=>{r.visible=inField&&!cine.clean&&(kind==='base')===(j===1);r.material.opacity=i===idx?.95:.3;});m.flag.visible=inField&&kind!=='escort'&&kind!=='destroy';m.l.visible=inField&&phase!=='end'&&!(kind==='escort'&&dist(cr,POINTS[i])<12);{const l=cine.label(m.l.position,ls);m.l.scale.set(19.2*l,3.6*l,1);}drawLabel(m.l,`${POINTS[i].n} ${POINTS[i].place}`,i===idx?'#ffc64d':'#a9a79f');});
  sideLabel.forEach(l=>{l.visible=phase==='prep'||phase==='battle'&&!cine.on&&view.dist>150;const k=ls*.72;l.scale.set(19.2*k,3.6*k,1);});
  targets.forEach((t,i)=>{t.visible=inField&&kind==='destroy'&&i>=idx;t.userData.dish.rotation.y=U.uTime.value*.8+i;});
- car.visible=kind==='escort';if(car.userData.s!==undefined&&cr.s!==car.userData.s&&Math.random()<dt*16)for(const s of[-1.8,1.8])fx.dust(cr.x-60-Math.sin(cr.dir)*3.4+Math.cos(cr.dir)*s,groundH(cr.x,cr.y)+.4,90-cr.y+Math.cos(cr.dir)*3.4+Math.sin(cr.dir)*s,2.2,1.5,{k:.55,vy:1.1});const cy_=groundH(cr.x,cr.y);if(car.userData.s!==cr.s||car.userData.l!==land){car.userData.s=cr.s;car.userData.l=land;drape(carRing,cr.x,cr.y,.24);
+ car.visible=inField&&kind==='escort';if(car.userData.s!==undefined&&cr.s!==car.userData.s&&Math.random()<dt*16)for(const s of[-1.8,1.8])fx.dust(cr.x-60-Math.sin(cr.dir)*3.4+Math.cos(cr.dir)*s,groundH(cr.x,cr.y)+.4,90-cr.y+Math.cos(cr.dir)*3.4+Math.sin(cr.dir)*s,2.2,1.5,{k:.55,vy:1.1});const cy_=groundH(cr.x,cr.y);if(car.userData.s!==cr.s||car.userData.l!==land){car.userData.s=cr.s;car.userData.l=land;drape(carRing,cr.x,cr.y,.24);
   /* รถเอียงตามพื้นหน้ารถกับท้ายรถ */
   const sx=Math.sin(cr.dir)*2.6,sy=Math.cos(cr.dir)*2.6,a=groundH(cr.x+sx,cr.y+sy),b=groundH(cr.x-sx,cr.y-sy);car.position.copy(W(cr.x,cr.y,(a+b)/2));car.rotation.order='YXZ';car.rotation.set(Math.atan2(a-b,5.2),-cr.dir,0);}
  carRing.visible=kind==='escort'&&inField&&phase!=='end'&&!cine.clean;carLabel.visible=carRing.visible&&!showZones;ghosts.visible=cine.k<.5;overlay.visible=!cine.clean;carLabel.position.copy(W(cr.x,cr.y,cy_+10));{const l=cine.label(carLabel.position,ls);carLabel.scale.set(19.2*l,3.6*l,1);}drawLabel(carLabel,'รถ','#ffc64d');
  for(const s of['att','def']){const m=zoneMesh[s];m.visible=showZones;m.material.color.copy(s!==me?ZC.foe:toReserve?ZC.res:ZC.ally);m.material.opacity=s===me?.85:.5;}
  zoneLabel.forEach((l,i)=>{l.visible=showZones;const zh=Math.max(4.5,lh);l.scale.set(zh*16/3,zh,1);const r=SPAWN[me];{const x=(r[0]+r[1])/2,y=me==='att'?r[2]:r[3];l.position.copy(W(x,y,groundH(x,y)+2));}});
- for(const f of flags){f.g.visible=phase!=='menu'||!f.k;const m=BAN[f.side===me?'ally':'foe'];f.cl.material.map=m;f.g.rotation.y=camYaw;if(!reduce){const p=f.cl.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(now*3+p.getY(i)*.8+f.g.position.x)*(3.5-p.getY(i))*.07);p.needsUpdate=true;}}
+ for(const f of flags){f.g.visible=inField;const m=BAN[f.side===me?'ally':'foe'];f.cl.material.map=m;f.g.rotation.y=camYaw;if(!reduce){const p=f.cl.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(now*3+p.getY(i)*.8+f.g.position.x)*(3.5-p.getY(i))*.07);p.needsUpdate=true;}}
  const ppu=camera.projectionMatrix.elements[5]/camDist;U.uBar.value=Math.max(ppu,16/innerHeight);U.uBarMin.value=9/innerHeight;U.uPxH.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;U.uPix.value=ppu*renderer.domElement.height/2;U.uShadow.value=sun.shadow.map?sun.shadow.map.texture:null;U.uShOn.value=SET.shadows&&sun.shadow.map?1:0;
  /* ซูมออกเพื่อวางแผนจะเบลอน้อยลงจนเห็นทั้งสนาม */
  bubbles.step(adt);
@@ -2990,12 +3005,13 @@ function frame(now){
   if(G.over&&(!net||net.done())){hud();finish();}
  }
  if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();if(drill)drill.step();}
- (GachaScreen.active()?GachaScreen.frame:render)(dt);requestAnimationFrame(frame);
+ (Promotion.active()?Promotion.frame:GachaScreen.active()?GachaScreen.frame:render)(dt);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);
 $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();$('fatalmsg').textContent='การ์ดจอหยุดทำงานชั่วคราว ลองโหลดเกมใหม่';$('fatal').hidden=false;});
 /* หน้าตรวจ asset ในเรนเดอเรอร์เดียวกับเกม: ลากเพื่อเลื่อน ล้อเมาส์ซูม ปุ่ม Q/E หมุน */
 function openGallery(id){
+ homeOn=false;
  const L=SCENERY.gallery(id),c=$('view');mood(L.light);phase='gallery';for(const e of document.body.children)if(e!==c&&e.tagName!=='SCRIPT')e.style.display='none';
  for(const o of overlay.children)o.visible=false;for(const f of flags)f.g.visible=false;for(const o of scene.children)if(!o.isLight&&o!==L.g&&o!==overlay&&o.type!=='Object3D'&&!(o.geometry&&o.geometry.type==='CylinderGeometry'))o.visible=false;
  const bar=el('div','aidebug',`คลัง asset ${MAP.name}  ${new Set(L.rows.map(r=>r.a.id)).size} ชนิด  ${L.boxes} กล่อง\nซ้ายไปขวา: ${DAMAGE.join(' / ')}\nลากเพื่อเลื่อน ล้อเมาส์ซูม Q/E หมุน  `);bar.style.cssText='top:8px;pointer-events:auto';

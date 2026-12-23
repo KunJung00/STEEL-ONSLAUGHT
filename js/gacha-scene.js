@@ -237,6 +237,7 @@ const GachaStage=(()=>{
   S.parts.uH.value=renderer.domElement.height;S.parts.step(dt);
   U.uShadow.value=null;pipeline.run(S.pose.d,lerp(.55,.25,d),S.sc);
  }
- return{render,layout,setCast,summon,tint,calmDown,home,calm:false,get running(){return run;},stop(){if(run)run.finish();},get info(){return S;}};
+ /* kit = ชิ้นส่วนที่ฉากอื่นใช้ซ้ำ (js/lobby.js, js/rank-scene.js) */
+ return{kit:{boxes,Neon,tex,crest,Particles,StageSoldier,GLOWS},render,layout,setCast,summon,tint,calmDown,home,calm:false,get running(){return run;},stop(){if(run)run.finish();},get info(){return S;}};
 })();
 addEventListener('resize',()=>GachaStage.layout());

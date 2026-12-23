@@ -1,16 +1,8 @@
 'use strict';
-/* หน้าจอบัญชี: ป้ายผู้เล่นบนเมนู เข้าสู่ระบบ โปรไฟล์ ตารางอันดับ และแผงสัญญาจ้าง */
+/* หน้าจอบัญชี: เข้าสู่ระบบ โปรไฟล์ แผงสัญญาจ้าง และผลตอบแทนหลังรบ */
 const AccountUI=(()=>{
  const{cur,fmt}=GachaUI;let view='login',code='',busy=false;
- const rank=()=>GachaCore.rankOf(Account.state().pts);
  const btn=(cls,ic,text,fn)=>{const b=el('button','btn '+cls,ic&&icon(ic),el('span','',text));b.type='button';b.onclick=fn;return b;};
-
- /* ---------- ป้ายบนเมนูหลัก ---------- */
- function chip(){
-  const s=Account.state(),r=rank();
-  $('maccount').replaceChildren(icon('star','big'),el('span','',Account.name||'ผู้เล่นแขก',el('small','',`${r.n} · ${fmt(s.pts)} แต้ม`)),el('b','num mcash',cur('cash'),fmt(s.cash)));
-  $('maccount').setAttribute('aria-label',`บัญชี ${Account.name||'ผู้เล่นแขก'} ยศ${r.n} ${s.pts} แต้ม เงิน ${s.cash}`);
- }
 
  /* ---------- ฟอร์ม ---------- */
  function field(label,name,type,auto,hint){const i=el('input','txt');Object.assign(i,{type,name,autocomplete:auto,required:true,maxLength:name==='user'?16:128});i.autocapitalize='off';i.spellcheck=false;return el('label','fld',label,i,hint&&el('small','dim',hint));}
@@ -31,14 +23,20 @@ const AccountUI=(()=>{
  const go=v=>{if(busy)return;view=v;sfx('click');draw();};
 
  /* ---------- โปรไฟล์ ---------- */
+/* เลเวลและแรงค์ แตะรูปเพื่อเปลี่ยนรูปประจำตัว */
+ let picking=false;
  function stats(){
-  const s=Account.state(),r=rank(),f=el('i');f.style.width=(r.next?(s.pts-r.at)/(r.next-r.at)*100:100)+'%';
-  return el('div','aprof',el('div','arank',icon('star','big'),el('div','',el('b','',r.n),el('small','dim',r.next?`อีก ${fmt(r.next-s.pts)} แต้มเป็น${r.nextName}`:'ยศสูงสุดแล้ว')),el('b','num',fmt(s.pts))),el('div','seg gold',f),
+  const s=Account.state(),l=GachaCore.levelOf(s.xp),k=RankUI.stepOf(s.rank),f=el('i'),pick=el('button','aface',RankUI.avatar(s.look,'big'),el('small','','เปลี่ยนรูป'));f.style.width=(l.next?l.at/l.next*100:100)+'%';
+  pick.setAttribute('aria-expanded',picking);pick.onclick=()=>{picking=!picking;sfx('click');draw();};
+  const rank=el('button','arank',RankUI.emblem(k?k.i:-1,'sm',s.look),el('span','',el('b','',k?k.n:'ยังไม่จัดอันดับ'),el('small','dim',k?`${fmt(s.rank.rp)} RP`:`นัดจัดอันดับ ${s.rank.n}/${RankConfig.placement.games}`)),icon('play'));rank.onclick=()=>RankUI.open();
+  return el('div','aprof',el('div','ahead',pick,el('div','',el('b','',Account.name||'ผู้เล่นแขก'),el('span','num',`เลเวล ${l.lv}`),el('div','seg gold',f),el('small','dim',l.next?`${fmt(l.at)} / ${fmt(l.next)} XP`:'เลเวลสูงสุดแล้ว'))),picking&&faces(s),rank,
    el('div','awal',...['cash','gem','ticket','token'].map(k=>el('span','',cur(k),el('b','num',fmt(s[k])),el('small','dim',GachaUI.CUR[k][0])))));
  }
+ function faces(s){const L=UNITS.filter(u=>u.tier===1||s.owned[u.name]),now=GachaCore.avatarOf(s.look);
+  return el('div','',el('small','dim','ใช้ทหารระดับ 1 หรือทหารที่สะสมจากกาชาได้'),el('div','afaces scroll',...L.map(u=>{const b=el('button',u===now?'on':'',portrait(u.id));b.setAttribute('aria-label',u.name);b.title=u.name;b.onclick=async()=>{b.disabled=true;try{await Account.request('look',{avatar:u.name});picking=false;sfx('confirm');draw();}catch(e){b.disabled=false;sfx('error');}};return b;})));}
  function profile(){
   const out=btn('','exit','ออกจากระบบ',async()=>{if(busy)return;busy=true;try{await Account.logout();view='login';sfx('back');}catch(e){note.textContent=e.message;sfx('error');}busy=false;if(!Account.name)draw();}),note=el('p','bad ferr');note.setAttribute('role','alert');
-  const d=el('details','adel',el('summary','dim','ลบบัญชี'),el('p','hint','ลบชื่อ ยอดเงิน แต้ม และทหารทั้งหมดถาวร กู้คืนไม่ได้'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ลบบัญชีถาวร',async v=>{await Account.remove(v.pass);view='login';}));d.querySelector('button').classList.replace('gold','armed');
+  const d=el('details','adel',el('summary','dim','ลบบัญชี'),el('p','hint','ลบชื่อ ยอดเงิน แรงค์ ประวัติ และทหารทั้งหมดถาวร กู้คืนไม่ได้'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ลบบัญชีถาวร',async v=>{await Account.remove(v.pass);view='login';}));d.querySelector('button').classList.replace('gold','armed');
   return[stats(),out,note,d];
  }
  function showCode(){
@@ -50,16 +48,6 @@ const AccountUI=(()=>{
   $('abody').replaceChildren(...(code?showCode():Account.name?profile():[stats(),...(Account.can?[
    el('div','tabs',...[['login','เข้าสู่ระบบ'],['signup','สมัครบัญชี']].map(([k,n])=>{const b=btn(k===view?'on':'','',n,()=>go(k));b.setAttribute('aria-pressed',k===view);return b;})),...VIEW[view]()]
    :[el('p','hint','เปิดเกมจากเว็บเพื่อสมัครหรือเข้าสู่ระบบ ตอนนี้ยอดเก็บในเครื่องนี้')])]));$('abody').scrollTop=0;
- }
-
- /* ---------- ตารางอันดับ ---------- */
- async function drawRanks(){
-  const box=$('rbody');box.replaceChildren(el('p','dim','กำลังโหลดอันดับ…'));
-  if(!Account.can)return box.replaceChildren(el('p','dim','เปิดเกมจากเว็บเพื่อดูตารางอันดับ'));
-  let d;try{d=await Account.ranks();}catch(e){return box.replaceChildren(el('p','bad',e.message),btn('','rr','ลองใหม่',drawRanks));}
-  const tb=el('table','aranks'),h=tb.insertRow();for(const n of['อันดับ','ชื่อ','ยศ','แต้ม'])h.append(el('th','',n));
-  d.top.forEach((p,i)=>{const r=tb.insertRow();if(d.me&&p.name===d.me.name)r.className='on';for(const[v,c]of[[i+1,'num'],[p.name,'who'],[GachaCore.rankOf(p.pts).n,''],[fmt(p.pts),'num']]){const t=r.insertCell();t.className=c;t.textContent=v;}});
-  box.replaceChildren(el('p','dim',!d.me?'เข้าสู่ระบบแล้วชนะการรบเพื่อขึ้นตาราง':d.me.place?`คุณอยู่อันดับ ${fmt(d.me.place)} · ${fmt(d.me.pts)} แต้ม`:'ยังไม่มีแต้ม ชนะการรบเพื่อขึ้นตาราง'),d.top.length?tb:el('p','','ยังไม่มีใครขึ้นตาราง'));
  }
 
  /* ---------- สัญญาจ้าง ---------- */
@@ -76,16 +64,24 @@ const AccountUI=(()=>{
  /* ---------- ผลตอบแทนหลังรบ ---------- */
  let turn=0;
  async function reward(send){
-  const my=++turn,before=rank().i,box=$('gain'),hint=$('gainhint'),sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));box.replaceChildren(el('span','dim','กำลังบันทึกผล…'));hint.textContent='';
+  const my=++turn,box=$('gain'),hint=$('gainhint'),rk=$('rankgain');rk.hidden=true;box.replaceChildren(el('span','dim','กำลังบันทึกผล…'));hint.textContent='';
   let r;try{r=await send();}catch(e){if(my===turn){box.replaceChildren(el('span','dim',e.wait?'ผลตอบแทนรอส่ง':'รอบนี้ไม่ได้รับผลตอบแทน'));hint.textContent=e.message;}return;}
-  if(my!==turn)return;const s=Account.state(),k=rank();
-  box.replaceChildren(el('span','',icon('star'),`${sign(r.pts)} แต้ม`),...(r.gem?[el('span','',cur('cash'),sign(r.cash)),el('span','',cur('gem'),sign(r.gem))]:[]));
-  hint.textContent=`${k.i>before?`เลื่อนยศเป็น${k.n}! · `:k.i<before?`ลดยศเป็น${k.n} · `:`${k.n} · `}${fmt(s.pts)} แต้ม · เงิน ${fmt(s.cash)}`;
+  if(my!==turn)return;if(!r){box.replaceChildren(el('span','dim','ไม่ได้วางทหาร จึงไม่ได้รับรางวัล'));return;}
+  const s=Account.state(),l=GachaCore.levelOf(s.xp),add=(ic,n)=>el('span','',ic,'+'+fmt(n));
+  box.replaceChildren(...(r.gem||r.cash||r.xp?[add(icon('up'),r.xp),el('span','dim','XP'),add(cur('cash'),r.cash),add(cur('gem'),r.gem)]:[el('span','dim','รอบนี้ไม่มีรางวัล')]));
+  hint.textContent=[r.lv&&`เลเวลอัป! ถึงเลเวล ${r.lv}`,r.event&&`แผนที่อีเวนต์ XP ×${GachaConfig.event.xp}`,!r.lv&&`เลเวล ${l.lv}`,`เงิน ${fmt(s.cash)}`].filter(Boolean).join(' · ');
+  if(r.rank)ranked(r.rank,my);
+ }
+ /* ผลแมตช์จัดอันดับ: ตรา RP ที่เปลี่ยน แล้วต่อด้วยฉากเลื่อนยศถ้าได้ขั้นใหม่ */
+ function ranked(g,my){
+  const s=Account.state(),box=$('rankgain'),k=g.to>=0?RankCore.at(g.to):null,up=g.to>g.from,down=g.to<g.from;
+  box.replaceChildren(RankUI.emblem(g.to,'mid',s.look),el('div','',el('b','',k?k.n:'นัดจัดอันดับ'),el('span','num '+(g.delta>0?'good':g.delta<0?'bad':'dim'),k&&g.from>=0?`${RankUI.signed(g.delta)} RP`:k?`${fmt(g.rp)} RP`:`${g.n} / ${RankConfig.placement.games}`),
+   el('small','',up?g.from<0?'จัดอันดับครบแล้ว':'เลื่อนขั้น!':down?`ตกขั้นจาก ${RankCore.at(g.from).n}`:g.shield?`กันตกขั้นอีก ${g.shield} นัด`:''),RankUI.progress(s.rank)));box.hidden=false;
+  const p=RankCore.pending(s.rank);if(up&&p)setTimeout(()=>{if(my===turn&&phase==='end'&&nav[nav.length-1]==='report')Promotion.play(p[0],p[1]);},reduce?600:1900);
  }
 
- $('maccount').onclick=()=>{if(!Account.name&&!code)view='login';draw();open_('account');Account.sync();};
- $('mranks').onclick=()=>{open_('ranks');drawRanks();};
- Account.onchange(()=>{chip();GachaScreen.badge();if(nav[nav.length-1]==='account'&&!busy&&!code)draw();});
- chip();Account.sync();
- return{pact,reward,chip};
+ function open(){if(!Account.name&&!code)view='login';picking=false;draw();open_('account');Account.sync();}
+ Account.onchange(()=>{GachaScreen.badge();if(nav[nav.length-1]==='account'&&!busy&&!code)draw();});
+ Account.sync();
+ return{pact,reward,open};
 })();

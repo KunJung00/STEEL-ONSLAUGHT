@@ -148,14 +148,10 @@ body[data-phase=menu] #info{left:50%;transform:translate(-50%,-50%)}
 .list .btn{justify-content:flex-start;width:100%;text-align:left;min-height:3.1rem;font-size:1.1rem}
 .list .btn span{flex:1;display:flex;justify-content:space-between;align-items:center}
 
-#menu{justify-content:flex-start;background:linear-gradient(90deg,#0b0c0ee0 0,#0b0c0e90 32%,#0000 62%)}
-#menu .box{width:26rem;max-height:100%;margin-left:min(5vw,5rem);animation:slide .4s ease-out}
-#menu .brand{display:flex;align-items:center;gap:1rem;margin-bottom:1.6rem}
-#menu .emblem{width:128px;height:128px;object-fit:contain}
+#menu .emblem{object-fit:contain}
 .bootmark{width:160px;height:auto}
 .logo{font:700 4.4rem/.82 var(--display);letter-spacing:.01em;color:var(--cream);text-shadow:0 2px 0 #7a5a24,0 4px 0 #0b0c0e,0 8px 18px #000}
 .logo em{font-style:normal;display:block;color:var(--gold)}
-#menu .tag{color:var(--cream);margin:.5rem 0 0;font-size:.95rem;text-shadow:0 1px 3px #000}
 
 #mode>.panel{max-width:26rem}
 .btn.locked:disabled{opacity:.7}

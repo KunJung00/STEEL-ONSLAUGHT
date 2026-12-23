@@ -25,12 +25,13 @@ test('ชื่อซ้ำ ชื่อผิดรูป และคำขอ
  for(const key of['x',null,'A'.repeat(64)])assert.equal((await c.call('signup',{name:'okname',key})).status,400);
  for(const b of['{','null','"x"'])assert.equal((await c.call('login',b)).status,400);assert.equal((await c.call('login','x'.repeat(20000))).status,413);assert.equal((await c.call('nope')).status,404);
 });
-test('คำขอข้ามเว็บถูกปฏิเสธ แม้มีคุกกี้',async()=>{const c=await join('Origin');for(const Origin of['https://other.kunjung.workers.dev','null'])assert.equal((await c.call('act',{action:'forfeit'},{Origin})).code,'origin');});
+test('คำขอข้ามเว็บถูกปฏิเสธ แม้มีคุกกี้',async()=>{const c=await join('Origin');for(const Origin of['https://other.kunjung.workers.dev','null'])assert.equal((await c.call('act',{action:'seen'},{Origin})).code,'origin');});
 test('ยอดอยู่บนเซิร์ฟเวอร์ ส่งยอดหรือเวลาปลอมไม่มีผล',async()=>{
  const c=await join('Money');let r=await act(c,'summon',{banner:'recruit',count:10,ticket:999});assert.equal(r.result.results.length,10);assert.equal(typeof r.result.results[0].unit,'string');assert.equal(r.state.ticket,1);
  for(const a of['grant','constructor','__proto__',null])assert.equal((await act(c,a,{cash:1e9})).code,'item');assert.equal((await act(c,'summon',null)).status,409);
  r=await act(c,'start',{army:['Ridge','Jade']});assert.equal(r.state.contract.Jade,2);assert.equal((await act(c,'finish',{id:r.result.id,win:true,at:0})).code,'battle');
- await S.db.prepare("UPDATE players SET state=json_set(state,'$.run.at',1) WHERE name='Money'").run();r=await act(c,'finish',{id:r.result.id,win:true});assert.deepEqual([r.result.cash,r.result.pts,r.state.cash],[500,20,500]);
+ await S.db.prepare("UPDATE players SET state=json_set(state,'$.run.at',1) WHERE name='Money'").run();r=await act(c,'finish',{id:r.result.id,win:true});assert.deepEqual([r.result.cash,r.result.xp,r.state.cash],[500,100,500]);
+ for(const a of['versus','rank','apply'])assert.equal((await act(c,a,{result:'win'})).code,'item');assert.equal((await c.call('me')).state.rank.rp,0);
 });
 test('คำสั่งพร้อมกันไม่ทำให้ยอดเกินหรือหาย',async()=>{
  const c=await join('Race'),L=await Promise.all(Array.from({length:4},()=>act(c,'buy',{id:'free'})));assert.equal(L.filter(r=>r.status===200).length,1);assert.equal((await c.call('me')).state.ticket,11);
@@ -40,10 +41,6 @@ test('กู้รหัสผ่านใช้รหัสได้ครั�
  const c=await join('Lost'),d=client();assert.equal((await d.call('recover',{name:'Lost',key:B,code:'AAAAA-AAAAA-AAAAA-AAAAA'})).status,401);
  const r=await d.call('recover',{name:'lost',key:B,code:c.code.toLowerCase()});assert.equal(r.status,200);assert.notEqual(r.code,c.code);assert.equal((await c.call('me')).status,401);assert.equal((await d.call('me')).status,200);
  assert.equal((await client().call('login',{name:'Lost',key:A})).status,401);assert.equal((await client().call('recover',{name:'Lost',key:A,code:c.code})).status,401);
-});
-test('ตารางอันดับเรียงตามแต้ม และไม่เผยข้อมูลอื่น',async()=>{
- const c=await join('Low');await join('High');await S.db.batch([S.db.prepare("UPDATE players SET pts=5000 WHERE name='High'"),S.db.prepare("UPDATE players SET pts=4000 WHERE name='Low'")]);
- const r=await c.call('ranks');assert.deepEqual(r.top.slice(0,2),[{name:'High',pts:5000},{name:'Low',pts:4000}]);assert.deepEqual(r.me,{name:'Low',pts:4000,place:2});assert.equal((await client().call('ranks')).me,null);
 });
 test('ลบบัญชีต้องยืนยันรหัสผ่าน และลบหมดจริง',async()=>{
  const c=await join('Gone');assert.equal((await c.call('delete',{key:B})).status,403);assert.equal((await c.call('delete',{key:A})).status,200);

@@ -48,14 +48,15 @@ const Account=(()=>{
   signup:(n,p)=>enter('signup',n,p),login:(n,p)=>enter('login',n,p),recover:(n,p,code)=>enter('recover',n,p,{code}),
   logout:()=>queue(async()=>{await call('logout',{});set(null);}),
   remove:pass=>queue(async()=>{await call('delete',{key:await keyOf(me.name,pass)});set(null);}),
-  ranks:()=>call('ranks'),
+  /* แรงค์: ตารางอันดับ ประวัติแมตช์ และเพื่อน อ่านจากเซิร์ฟเวอร์ทุกครั้ง */
+  board:q=>call('board?'+new URLSearchParams(q)),games:page=>call('matches?page='+page),friends:()=>call('friends'),friend:(name,remove)=>call('friend',{name,...(remove?{remove}:{})}),
   sync:()=>me?queue(async()=>{await flush();if(me){const d=await call('me');set({name:d.name,state:d.state});}}).catch(()=>{}):Promise.resolve(),
-  begin(army,bet){const r=run={who:me&&me.name,p:request('start',{army,bet})};r.p.catch(()=>{});return r.p;},
+  begin(army,bet,map){const r=run={who:me&&me.name,p:request('start',{army,bet,map})};r.p.catch(()=>{});return r.p;},
   async settle(win,late){
    const r=run;run=null;if(!r)throw fail('battle','รอบนี้ไม่ได้บันทึก');const{id}=await r.p,data={id,win,late};
    try{return await request('finish',data);}catch(e){if(r.who&&e.code!=='battle'){store('pending',{name:r.who,data});e.message='ส่งผลไม่สำเร็จ จะส่งใหม่เองเมื่อเชื่อมต่อได้';e.wait=true;}throw e;}
   },
-  async quit(){const r=run;run=null;if(!r)return 0;try{await r.p;return(await request('quit')).pts;}catch(e){return 0;}}
+  async quit(){const r=run;run=null;if(!r)return;try{await r.p;await request('quit');}catch(e){/* รอบที่ค้างปิดเองเมื่อเริ่มรอบถัดไป */}}
  };
 })();
 const GachaService=Account;

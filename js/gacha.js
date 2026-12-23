@@ -122,7 +122,7 @@ let toastGT=0;function toastG(t){const e=GachaScreen.note;e.textContent=t;e.hidd
 /* ---------- หน้าจอหลัก ---------- */
 const GachaScreen=(()=>{
  const{cur,fmt,price,cut,O}=GachaUI,root=$('gacha'),C=GachaConfig,TABS=[['summon','กาชา','box'],['pack','แพ็คเกจ','coin'],['swap','แลกเปลี่ยน','swap'],['mission','ภารกิจ','task']];
- const ui={};let tab='summon',fresh_=new Set(),tick_=9,swapTier=5,dlgBack=null;
+ const ui={};let tab='summon',entry='summon',fresh_=new Set(),tick_=9,swapTier=5,dlgBack=null;
  ui.banners=new BannerSelector(()=>{stageCast();refresh();});ui.reveal=new RewardReveal();ui.ctl=new SummonController(ui);ui.result=new SummonResultPanel({onDone:()=>{sfx('click');ui.ctl.close();},onAgain:()=>ui.ctl.again()});
  /* แถบบน */
  const nums={},wallet=['cash','gem','ticket','token'].map(k=>{nums[k]=el('b','num');const b=el('button','gwal '+k,cur(k),nums[k],k!=='token'&&el('i','gplus','+'));b.setAttribute('aria-label',GachaUI.CUR[k][0]);b.title=GachaUI.CUR[k][0];b.onclick=()=>go(k==='token'?'swap':k==='gem'?'mission':'pack');return b;});
@@ -198,7 +198,7 @@ const GachaScreen=(()=>{
  function stageCast(){GachaStage.setCast(castOf(ui.banners.banner));}
  /* ตัวเอกคือระดับสูงสุด แล้วเลือกคนละบทบาทให้ภาพหลากหลาย */
  function castOf(b){const F=GachaCore.featured(b,Date.now()),out=[F[0]];for(const u of F)if(out.length<4&&!out.some(o=>o.kind===u.kind))out.push(u);for(const u of F)if(out.length<4&&!out.includes(u))out.push(u);return out;}
- function dots(s){const f={pack:GachaCore.packFree(s),mission:C.missions.some(m=>GachaCore.claimable(s,m))};for(const w of tabs)w.lastChild.hidden=!f[w.k];return f.pack||f.mission;}
+ function dots(s){const f={pack:GachaCore.packFree(s),mission:C.missions.some(m=>GachaCore.claimable(s,m))};for(const w of tabs)w.lastChild.hidden=!f[w.k];return f;}
  function refresh(){
   const s=GachaService.state(),now=Date.now(),b=ui.banners.banner;root.dataset.tab=tab;for(const w of tabs){w.b.classList.toggle('on',w.k===tab);w.b.setAttribute('aria-current',w.k===tab?'page':'false');}
   for(const k in nums)nums[k].textContent=fmt(s[k]);dots(s);ui.banners.draw(s,now);bname.textContent=b.name.join(' ');const n=C.pity.at-(s.pity[b.id]||0);pity.replaceChildren('อีกไม่เกิน ',el('b','num',String(n)),` ครั้งได้ ${C.pity.tier} ดาวแน่นอน`);
@@ -209,17 +209,19 @@ const GachaScreen=(()=>{
  const off=n=>C.cost[n]<n?[el('s','num','x'+n)]:[];
  ui.refresh=refresh;
  function calmClass(){root.classList.toggle('calm',O.calm);GachaStage.calm=O.calm;}
- function open(){tab='summon';ui.mode('idle');soundIcon();calmClass();stageCast();refresh();open_('gacha');GachaStage.layout();}
+ function open(to='summon'){tab=entry=typeof to==='string'?to:'summon';ui.mode('idle');soundIcon();calmClass();stageCast();refresh();open_('gacha');GachaStage.layout();}
  function leave(){if(ui.ctl.busy)ui.ctl.close();GachaStage.stop();back();badge();}
  /* จุดแจ้งบนเมนูหลัก: มีของฟรีหรือภารกิจรอรับ */
- const mark=el('b','gdot','!');mark.title='มีของรอรับ';$('mgacha').append(mark);const mark2=el('b','gdot','!');mark2.title='มีทหารใหม่';$('mfaction').append(mark2);
- function badge(){const s=GachaService.state();mark.hidden=!dots(s);mark2.hidden=!Object.keys(s.unseen).length;}
- $('mgacha').onclick=open;$('mfaction').onclick=()=>{fresh_=new Set(Object.keys(GachaService.state().unseen));drawFaction();open_('faction');if(fresh_.size)GachaService.request('seen').catch(()=>{});badge();};
+ const mark=el('b','gdot','!');mark.title='มีของรอรับ';$('mgacha').append(mark);const mark3=mark.cloneNode(true);mark3.title='มีรางวัลรอรับ';$('mmissions').append(mark3);const mark2=el('b','gdot','!');mark2.title='มีทหารใหม่';$('mfaction').append(mark2);
+ function badge(){const s=GachaService.state();const f=dots(s);mark.hidden=!f.pack;mark3.hidden=!f.mission;mark2.hidden=!Object.keys(s.unseen).length;}
+ $('mgacha').onclick=()=>open();$('mmissions').onclick=()=>open('mission');$('mfaction').onclick=()=>{fresh_=new Set(Object.keys(GachaService.state().unseen));drawFaction();open_('faction');if(fresh_.size)GachaService.request('seen').catch(()=>{});badge();};
  badge();
  let owned_=null;
  return{note,open,badge,active:()=>nav[nav.length-1]==='gacha',
+  /* เจอคู่ระหว่างเปิดหน้านี้: ปิดภาพที่ค้างก่อนไปจัดทัพ */
+  quit(){if(nav[nav.length-1]!=='gacha')return;if(!dlg.hidden)closeDlg();if(ui.ctl.busy)ui.ctl.close();GachaStage.stop();},
   frame(dt){GachaStage.render(dt);ui.reveal.step(dt);if((tick_+=dt)>20){tick_=0;if(!ui.ctl.busy)refresh();}},
-  escape(){if(nav[nav.length-1]!=='gacha')return false;if(!dlg.hidden)closeDlg();else if(ui.ctl.done)ui.ctl.close();else if(ui.ctl.busy)ui.ctl.finish();else if(tab!=='summon')go('summon');else leave();return true;},
+  escape(){if(nav[nav.length-1]!=='gacha')return false;if(!dlg.hidden)closeDlg();else if(ui.ctl.done)ui.ctl.close();else if(ui.ctl.busy)ui.ctl.finish();else if(tab!==entry)go(entry);else leave();return true;},
   /* คลังในหน้าการ์ดทหาร อ่านครั้งเดียวต่อการวาดหนึ่งรอบ */
   ownedTag(t){if(!owned_){owned_=GachaService.state().owned;queueMicrotask(()=>owned_=null);}const n=owned_[t.name];return n?el('b','gown'+(fresh_.has(t.name)?' new':''),fresh_.has(t.name)?'ใหม่':`มีแล้ว ×${n}`):null;},
   ownedText:()=>`สะสมแล้ว ${Object.keys(GachaService.state().owned).length}/${UNITS.length}`,

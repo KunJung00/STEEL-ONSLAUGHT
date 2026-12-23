@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const read=f=>fs.readFileSync(new URL('../js/'+f,import.meta.url),'utf8');
-const {GachaConfig:C,GachaCore:K,UNITS}=vm.runInNewContext(read('sim.js')+read('gacha-core.js').replace("'use strict';",'')+';({GachaConfig,GachaCore,UNITS})',{crypto:globalThis.crypto});
+const {GachaConfig:C,GachaCore:K,UNITS}=vm.runInNewContext(read('sim.js')+read('rank-core.js').replace("'use strict';",'')+read('gacha-core.js').replace("'use strict';",'')+';({GachaConfig,GachaCore,UNITS})',{crypto:globalThis.crypto});
 const NOW=C.epoch+36e5,plain=v=>JSON.parse(JSON.stringify(v));
 const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 function make(patch={},rng=seeded(1),clock={t:NOW}){let disk=plain({...K.fresh(),...patch});return{clock,get disk(){return disk;},p:K.localProvider({read:()=>disk&&plain(disk),write:s=>{disk=plain(s);return true;},now:()=>clock.t,rng})};}

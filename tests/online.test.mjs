@@ -1,25 +1,11 @@
 /* เล่นกับคน: ห้องและการจับคู่บน workerd จริง */
 import test,{after,before} from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
 import {serve} from '../tools/dev.mjs';
+import {X,V,army,bind} from './helpers/room.mjs';
 
-const X=vm.runInNewContext(fs.readFileSync(new URL('../js/sim.js',import.meta.url),'utf8')+';({VERSUS,Versus,UNITS})',{console});
-const V=X.Versus,ids=(...n)=>n.map(a=>X.UNITS.find(u=>u.name===a).id),army=(field,reserve=[],cards=[])=>({field:ids(...field),reserve:ids(...reserve),cards});
-let S;before(async()=>{S=await serve({assets:false,limits:false});});after(()=>S.mf.dispose());
-const post=async(c,path,body)=>{const r=await fetch(new URL('/api/'+path,S.url),{method:'POST',headers:{Origin:S.url.origin,Cookie:c.jar||''},body:JSON.stringify(body)}),j=r.headers.get('set-cookie');if(j)c.jar=j.split(';')[0];return{status:r.status,...await r.json()};};
-const player=async name=>{const c={name};assert.equal((await post(c,'signup',{name,key:'a'.repeat(64)})).status,201);return c;};
-const me=async c=>(await(await fetch(new URL('/api/me',S.url),{headers:{Cookie:c.jar}})).json()).state;
-const match=(c,b)=>post(c,'match',{rules:X.VERSUS.rules,...b});
-/* เก็บทุกข้อความ got('prep') รอข้อความชนิดนั้นที่ยังไม่ได้อ่าน */
-function enter(c,room,{origin=S.url.origin,back=false,rules=X.VERSUS.rules}={}){
- const u=new URL(`/api/room?code=${room}&rules=${rules}${back?'&back=1':''}`,S.url);u.protocol='ws:';const w=new WebSocket(u,{headers:{Cookie:c.jar||'',Origin:origin}}),box=[],wait=[];
- const o={w,box,closed:new Promise(r=>{w.onclose=r;w.onerror=r;}),send:m=>w.send(JSON.stringify(m)),
-  got:(t,sec=10)=>new Promise((ok,no)=>{const i=box.findIndex(m=>m.t===t);if(i>=0)return ok(box.splice(i,1)[0]);const k=setTimeout(()=>no(new Error(`${c.name} ไม่ได้รับ ${t} มีแต่ ${box.map(m=>m.t)}`)),sec*1000);wait.push(m=>m.t===t&&(clearTimeout(k),ok(m),true));})};
- w.onmessage=e=>{const m=JSON.parse(e.data),i=wait.findIndex(f=>f(m));if(i>=0)wait.splice(i,1);else if(m.t!=='t'||o.keep)box.push(m);};return o;
-}
-const duel=async(A,B,opts={})=>{const{code}=await match(A,{mode:'create',map:'desert',type:'cap',side:'att',...opts}),a=enter(A,code);assert.equal((await a.got('wait')).code,code);assert.equal((await match(B,{mode:'join',code:code.toLowerCase()})).code,code);const b=enter(B,code),p=await a.got('prep'),q=await b.got('prep');return{code,a,b,p,q};};
+let S,H;before(async()=>{S=await serve({assets:false,limits:false});H=bind(S);});after(()=>S.mf.dispose());
+const post=(...a)=>H.post(...a),player=n=>H.player(n),me=c=>H.me(c),match=(...a)=>H.match(...a),enter=(...a)=>H.enter(...a),duel=(...a)=>H.duel(...a);
 
 test('ห้องส่วนตัว: เล่นจนจบ กลับเข้ามากลางคัน เซิร์ฟเวอร์ตัดสินผลและจ่ายครั้งเดียว',{timeout:15e4},async()=>{
  const A=await player('Alpha'),B=await player('Bravo'),C=await player('Charlie'),{code,a,b,p,q}=await duel(A,B);
@@ -37,13 +23,13 @@ test('ห้องส่วนตัว: เล่นจนจบ กลับ�
  }
  assert.deepEqual(log.map(l=>l.slice(1)),[['def',['squad','front',60,120]]]);
  const r=V.result(G);a.send({t:'over',n:r.n,hash:r.hash});const e=await a.got('end'),f=await back.got('end');assert.deepEqual([e.winner,e.n,e.why],[r.winner,r.n,r.why]);
- const w=r.winner==='att',s=[await me(A),await me(B)];assert.deepEqual([e.gain.cash,f.gain.cash],w?[500,200]:[200,500]);assert.deepEqual(s.map(x=>x.cash),[e.gain.cash,f.gain.cash]);assert.deepEqual(s.map(x=>x.run),[null,null]);assert.equal(Math.max(e.gain.pts,f.gain.pts),20);
+ const w=r.winner==='att',s=[await me(A),await me(B)];assert.deepEqual([e.gain.cash,f.gain.cash],w?[500,200]:[200,500]);assert.deepEqual(s.map(x=>x.cash),[e.gain.cash,f.gain.cash]);assert.deepEqual(s.map(x=>x.run),[null,null]);assert.deepEqual([e.gain.rank,f.gain.rank],[undefined,undefined]);assert.deepEqual(s.map(x=>x.xp),[e.gain.xp,f.gain.xp]);assert.ok(Math.max(...s.map(x=>x.xp))>=100);
  /* เล่นอีกครั้ง สลับฝ่าย */
  a.send({t:'again'});await back.got('again');back.send({t:'again'});assert.equal((await a.got('prep')).side,'def');assert.equal((await back.got('prep')).round,2);a.send({t:'quit'});assert.equal((await back.got('bye')).code,'cancel');
 });
 test('ยอมแพ้: ฝ่ายที่ออกเสียแต้ม อีกฝ่ายชนะ',async()=>{
- const A=await player('Delta1'),B=await player('Echo1'),{a,b}=await duel(A,B);await S.db.prepare("UPDATE players SET state=json_set(state,'$.pts',100) WHERE name='Delta1'").run();
- for(const x of[a,b])x.send({t:'ready',army:army(['Ridge'])});await a.got('battle');await b.got('battle');a.send({t:'quit'});a.w.close();const e=await b.got('end');assert.equal(e.winner,'def');assert.match(e.why,/Delta1 ยอมแพ้/);assert.deepEqual(e.gain,{gem:160,cash:500,pts:20});const s=await me(A);assert.deepEqual([s.pts,s.cash,s.run],[80,0,null]);
+ const A=await player('Delta1'),B=await player('Echo1'),{a,b}=await duel(A,B);
+ for(const x of[a,b])x.send({t:'ready',army:army(['Ridge'])});await a.got('battle');await b.got('battle');a.send({t:'quit'});a.w.close();const e=await b.got('end');assert.equal(e.winner,'def');assert.match(e.why,/Delta1 ยอมแพ้/);assert.deepEqual([e.gain.gem,e.gain.cash],[160,500]);const s=await me(A);assert.deepEqual([s.xp,s.cash,s.run,s.rank.l],[0,0,null,0]);
 });
 test('ออกก่อนเริ่มรบ: ยกเลิก ไม่มีใครเสียแต้มหรือสัญญา',async()=>{
  const A=await player('Fox1'),B=await player('Golf1'),{code,a,b}=await duel(A,B);a.send({t:'ready',army:army(['Jade'])});await a.got('ready');b.send({t:'quit'});assert.match((await a.got('bye')).why,/Golf1/);
