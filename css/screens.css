@@ -39,6 +39,8 @@
 #filters button.on{color:var(--gold);border-color:var(--gold)}
 #dest button.on{background:linear-gradient(180deg,#1f6f8e,#164a60);border-color:var(--ally);color:#fff}
 #dest button.on.res{background:linear-gradient(180deg,#8d682a,#5d4317);border-color:var(--gold)}
+.code{white-space:nowrap}
+#tsel{width:100%;min-height:2.1rem;margin-bottom:.35rem;padding:0 .4rem;background:#0d0f11;border:1px solid #33383c;color:var(--text);font-family:inherit;font-weight:700;font-size:.875rem}
 #cards{flex:1;min-height:0;display:flex;flex-direction:column;gap:2px;touch-action:pan-y}
 .card{flex:none;display:flex;align-items:center;gap:.5rem;padding:.15rem .3rem .15rem .15rem;background:linear-gradient(90deg,#24292d,#16181b);border:1px solid #0a0b0d;border-left:3px solid #0000;cursor:grab;touch-action:pan-y;transition:background var(--fast)}
 .card:hover{background:linear-gradient(90deg,#343b41,#1c2023)}
@@ -47,6 +49,7 @@
 .card canvas{width:48px;height:48px;flex:none}
 .card .nm{flex:1;min-width:0;line-height:1.15;font-weight:700;font-size:.95rem}
 .card .nm small{display:flex;align-items:center;gap:.3rem;color:var(--dim);font-weight:500;font-size:.8rem}
+.card .kd{display:block;font-size:.78rem;font-weight:500;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .nm .ic{width:16px;height:16px;color:var(--cream)}
 .card .qty{font:700 1.35rem/1 var(--display);text-align:right}
 .card .inf{width:2rem;height:2.75rem;display:grid;place-items:center;color:var(--dim)}

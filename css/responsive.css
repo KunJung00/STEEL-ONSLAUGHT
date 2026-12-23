@@ -98,6 +98,7 @@
  .bars{display:flex;gap:.4rem;padding:0 .4rem}.bars>*{flex:1}
  #filters button,#dest button{min-height:2.75rem}
  #filters button span{display:none}
+ #dest .ic{display:none}#dest button{white-space:nowrap;font-size:.75rem;padding:0}#filters{flex:1.5}#tsel{min-height:2.75rem;min-width:0}
  #cards{flex:none;height:6.7rem;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:0 .4rem 4px;touch-action:pan-x}
  .card{flex:0 0 6.4rem;flex-direction:column;gap:0;text-align:center;border-left-width:1px;border-top:3px solid #0000;padding:.2rem;touch-action:pan-x;position:relative}
  .card.sel{border-top-color:var(--ally)}

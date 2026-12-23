@@ -1,28 +1,51 @@
 'use strict';
 const BUDGET=3000,RES_MAX=750,ZONE_CAP=15;
-const UNITS=[
- ['Rifleman','พื้นฐาน','inf',1,100,100,10,0,45,3.0,0, 1.5,40,1,30,3,1],
- ['Marksman','พื้นฐาน','snp',1,100,90,9,0,75,2.8,0, .35,85,2.6,10,3,2.5],
- ['Gunner','พื้นฐาน','hvy',1,100,150,12,.10,55,2.2,0, 4,26,.55,100,7,1.2],
- ['Aidman','พื้นฐาน','med',1,100,90,4,0,30,3.0,6, .8,35,.8,30,3,.8],
- ['Veteran Rifleman','Army','inf',2,160,130,13,.05,48,3.0,0, 1.6,40,1.15,30,2.8,1],
- ['Combat Medic','Army','med',3,250,130,6,.10,35,3.2,12, 1,38,.9,30,2.8,.8],
- ['Commando','Special Forces','inf',3,250,150,20,.15,50,4.0,0, 1.9,42,1.35,30,2.4,1],
- ['Ghost Sniper','Special Forces','snp',5,650,150,35,.20,95,3.5,0, .4,150,3.2,10,3,4],
- ['Armored Rifleman','Mechanized','inf',2,160,150,11,.20,45,2.8,0, 1.5,40,1.05,30,3,1],
- ['Exo Gunner','Mechanized','hvy',4,400,320,28,.30,55,2.4,0, 5,34,.65,200,6,1.3],
- ['Shield Guard','Defense Corps','hvy',2,160,220,8,.35,30,2.0,0, 1,35,.9,17,2,.8],
- ['Fortress Gunner','Defense Corps','hvy',5,650,550,35,.45,60,1.6,0, 6,40,.65,250,7,1.5]
-].map((a,i)=>({id:i,code:'SO-'+String(i+1).padStart(3,'0'),name:a[0],fac:a[1],role:a[2],tier:a[3],cost:a[4],hp:a[5],dps:a[6],def:a[7],rng:a[8],spd:a[9],heal:a[10],rps:a[11],dmg:a[12],acc:a[13],mag:a[14],reload:a[15],supp:a[16]}));
-const ROLE={inf:'ทหารราบ',snp:'ซุ่มยิง',hvy:'หนัก',med:'แพทย์'};
-/* ความสามารถติดตัว: คำอธิบายของพฤติกรรมที่ battle() ทำจริง ค้นด้วยชื่อทหารก่อน ถ้าไม่มีใช้ของบทบาท */
+/* โอกาสโดนต่อนัดที่สุดระยะยิงก่อนคิดความแม่น และหน่วยแผนที่ต่อวินาทีของคะแนนความเร็ว 1 */
+const HIT=.22,PACE=.3;
+/* ค่าสถานะอยู่ที่ประเภท คนประเภทเดียวกันมีค่าและราคาเท่ากัน
+   [บทบาท, tier, ราคา, HP, ดาเมจ/วินาที, คะแนนความเร็ว, ลดดาเมจ,  ระยะ, รักษา/วิ, นัด/วิ, ความแม่น, กระสุน, รีโหลด, แรงกด] */
+const CLASSES={
+ 'Rifleman':['inf',1,100,100,10,10,0, 45,0,1.5,1,30,3,1],
+ 'Marksman':['snp',1,100,80,12.5,9,0, 75,0,.35,2.6,10,3,2.5],
+ 'Gunner':['hvy',1,100,110,9,8,0, 55,0,4,.55,100,7,1.2],
+ 'Aidman':['med',1,100,90,6,11,0, 30,6,.8,.8,30,3,.8],
+ 'Veteran Rifleman':['inf',2,140,135,14,10,.05, 48,0,1.6,1.15,30,2.8,1],
+ 'Armored Rifleman':['inf',2,140,150,12,8,.15, 45,0,1.5,1.05,30,3,1],
+ 'Shield Guard':['hvy',2,140,170,9,7,.25, 30,0,1,.9,17,2,.8],
+ 'Combat Medic':['med',3,190,150,9,11,.10, 35,12,1,.9,30,2.8,.8],
+ 'Commando':['inf',3,190,170,21,13,.10, 50,0,1.9,1.35,30,2.4,1],
+ 'Grenadier':['gre',3,190,130,11,9,.05, 40,0,.5,1,6,4,2.5],
+ 'Exo Gunner':['hvy',4,300,260,28,8,.20, 55,0,5,.65,200,6,1.3],
+ 'Ghost Sniper':['snp',5,420,220,75,12,.10, 95,0,.4,3.2,10,3,4],
+ 'Fortress Gunner':['hvy',5,420,420,28,6,.35, 60,0,6,.65,250,7,1.5]
+};
+/* รายชื่อทหาร: ทีม → ประเภท → ชื่อ  รหัสมาจากลำดับในรายการนี้ */
+const ROSTER={
+ Wolf:{'Rifleman':'Ridge Lynx Spike','Marksman':'Echo','Gunner':'Thorn Grit','Aidman':'Ember Ace','Veteran Rifleman':'Delta Vex Milo','Armored Rifleman':'Sage Duke Shade','Shield Guard':'Pax','Combat Medic':'Nova Mako','Commando':'Nash','Exo Gunner':'Chase','Ghost Sniper':'Jade'},
+ Bear:{'Rifleman':'Cliff','Marksman':'Rogue','Gunner':'Storm Rook','Aidman':'Cade Sparrow','Veteran Rifleman':'Boone Finn','Armored Rifleman':'Clay Dagger','Shield Guard':'Reed Comet','Grenadier':'Orion Bolt Volt','Combat Medic':'Hammer','Commando':'Frost','Exo Gunner':'Cinder Quill','Ghost Sniper':'Raven'},
+ Falcon:{'Rifleman':'Nitro Blaze','Marksman':'Baron Pike','Gunner':'Lark Buck','Aidman':'Falk Torch','Veteran Rifleman':'Slate Jet Mace','Armored Rifleman':'Rust','Shield Guard':'Ghost','Grenadier':'Colt','Combat Medic':'Hale','Commando':'Sable Jax','Exo Gunner':'Zed Magnus','Fortress Gunner':'Piper'},
+ Cobra:{'Rifleman':'Bruno Dusk','Marksman':'Rex Gage','Gunner':'Flint','Aidman':'Onyx Hex','Veteran Rifleman':'Crow','Armored Rifleman':'Hunter','Shield Guard':'Bandit Diesel Blitz Steel','Grenadier':'Joker Dodge','Combat Medic':'Knox Moss','Commando':'Wade','Exo Gunner':'Kane','Ghost Sniper':'Maverick'},
+ Rhino:{'Rifleman':'Wren Cable','Marksman':'Axel Leo','Gunner':'Reef','Aidman':'Drake Ash Lance','Veteran Rifleman':'Fang','Armored Rifleman':'Dash Chief Havoc','Shield Guard':'Nero','Combat Medic':'Iron Kilo','Commando':'Fuse Quake','Exo Gunner':'Atlas Brick','Fortress Gunner':'Forge'}
+};
+/* nth = ลำดับในกลุ่มทีมและประเภทเดียวกัน ใช้แยกหน้าตา  dmg = ดาเมจต่อนัดที่ทำให้ได้ดาเมจ/วินาทีตามตารางเมื่อยิงเป้านิ่งที่สุดระยะ */
+const UNITS=Object.entries(ROSTER).flatMap(([team,g])=>Object.entries(g).flatMap(([kind,names])=>names.split(' ').map((name,nth)=>({name,team,kind,nth})))).map((u,id)=>{
+ const[role,tier,cost,hp,dps,pace,def,rng,heal,rps,acc,mag,reload,supp]=CLASSES[u.kind];
+ return{id,code:'SO-'+String(id+1).padStart(3,'0'),...u,role,tier,cost,hp,dps,def,rng,spd:pace*PACE,heal,rps,dmg:dps/(rps*HIT*acc),acc,mag,reload,supp};});
+/* กระสุนระเบิด: รัศมีและจำนวนเป้าสูงสุดต่อนัด รวมเป้าที่เล็ง */
+const BLAST=3,BLAST_MAX=3;
+const ofKind=k=>UNITS.filter(u=>u.kind===k);
+const ROLE={inf:'ทหารราบ',snp:'ซุ่มยิง',hvy:'หนัก',gre:'ระเบิด',med:'แพทย์'};
+/* บทบาทที่รุกคืบขณะปะทะ */
+const ASSAULT={inf:1,hvy:1,gre:1};
+/* ความสามารถติดตัว: คำอธิบายของพฤติกรรมที่ battle() ทำจริง ค้นด้วยประเภทก่อน ถ้าไม่มีใช้ของบทบาท */
 const PASSIVE={
  inf:{n:'รุกสลับคุ้มกัน',d:()=>`ตอนบุก สลับกันยิงคุ้มกันและรุกคืบทุก ${BOUND} วินาที`},
  snp:{n:'ล่าแพทย์',d:()=>'เล็งแพทย์ศัตรูก่อนเป้าอื่น และถอยห่างเมื่อเป้าเข้ามาใกล้'},
  hvy:{n:'ตรึงแนว',d:()=>'ยิงศัตรูที่ใกล้ที่สุดก่อนเสมอ'},
+ gre:{n:'ระเบิดวงกว้าง',d:()=>`เมื่อยิงโดน แรงระเบิดโดนศัตรูอื่นในรัศมี ${BLAST} หน่วยด้วย รวมไม่เกิน ${BLAST_MAX} เป้า`},
  med:{n:'กู้ชีพ',d:t=>`รักษาเพื่อน ${t.heal} HP ต่อวินาที และชุบคนล้มได้คนละหนึ่งครั้ง`}
 };
-const passiveOf=t=>PASSIVE[t.name]||PASSIVE[t.role];
+const passiveOf=t=>PASSIVE[t.kind]||PASSIVE[t.role];
 const ZONES={
  att:[{n:'แนวหน้า',r:[40,80,28,44]},{n:'ปีก',r:[4,32,16,44]},{n:'ที่สูง',r:[88,116,16,44]}],
  def:[{n:'แนวหน้า',r:[40,80,86,102]},{n:'ปีก',r:[4,32,84,104]},{n:'ที่สูง',r:[86,116,96,130]}]};
@@ -66,7 +89,7 @@ const covered=(from,to)=>(CAR?COVER.concat([CAR]):COVER).some(r=>inR(to.x,to.y,r
 /* per-round hit chance: ~22% at max range, ~66% up close, before modifiers */
 function hitChance(u,f,rng,high){
  const near=Math.max(0,1-dist(u,f)/rng);
- let p=.22*u.t.acc*(1+2*near*near);
+ let p=HIT*u.t.acc*(1+2*near*near);
  if(u.moving)p*=.75;if(f.moving)p*=.55;if(covered(u,f))p*=.4;
  p*=1-.6*u.supp;if(high)p*=1.15;
  return Math.min(.85,p);
@@ -85,9 +108,9 @@ function step(u,tx,ty,dt){
 }
 
 function makeUnit(army,uid,side,x,y,rand=Math.random){
- const t=UNITS[uid],share=army.filter(a=>UNITS[a].fac===t.fac).length/army.length,b=1+.1*share;
+ const t=UNITS[uid],share=army.filter(a=>UNITS[a].team===t.team).length/army.length,b=1+.1*share;
  const u={t,side,x,y,hp:t.hp,spd:t.spd,dps:t.dps,def:t.def,dir:side==='att'?0:Math.PI,walk:0,tgt:null,think:rand()*.3,shot:0,dead:0,dmg:t.dmg,supp:0,ammo:t.mag,cool:0,moving:false,team:0,ox:(rand()-.5)*12,oy:(rand()-.5)*10,seen:[],scan:0};
- if(t.fac==='Army')u.hp*=b;if(t.fac==='Special Forces')u.spd*=b;if(t.fac==='Mechanized'){u.dps*=b;u.dmg*=b;}if(t.fac==='Defense Corps')u.def*=b;
+ if(t.team==='Bear')u.hp*=b;if(t.team==='Falcon')u.spd*=b;if(t.team==='Cobra'){u.dps*=b;u.dmg*=b;}if(t.team==='Rhino')u.def+=.1*share; /* Wolf ไม่มีโบนัส */
  u.max=u.hp;return u;
 }
 /* armies: {zones:[[ids],[ids],[ids]], reserve:[ids]}  seed เดิมและกองทัพเดิมได้ผลเดิม */
@@ -201,7 +224,10 @@ function battle(G,dt){
    const f=u.tgt;firing=true;u.dir=Math.atan2(f.x-u.x,f.y-u.y);u.ready-=dt;u.cool-=dt;
    if(u.ready<=0&&u.cool<=0&&!(u.reloading>0)){
     u.cool=(.8+rand()*.4)/u.t.rps;stats.shots++;u.flash=f;
-    if(rand()<hitChance(u,f,rng,high)){f.hp-=u.dmg*(1-f.def);stats.hits++;}
+    if(rand()<hitChance(u,f,rng,high)){stats.hits++;
+     /* กำแพงกันแรงระเบิดได้ ที่กำบังกันไม่ได้ */
+     const hit=u.t.role!=='gre'?[f]:[f,...foes.filter(o=>o!==f&&o.hp>0&&dist(o,f)<=BLAST&&los(f,o)).sort((a,b)=>dist(a,f)-dist(b,f)).slice(0,BLAST_MAX-1)];
+     for(const o of hit)o.hp-=u.dmg*(1-o.def);}
     /* rounds passing close suppress the target and whoever is beside it */
     for(const o of foes){const d=dist(o,f);if(d<3)o.supp=Math.min(1,o.supp+.07*u.t.supp*(o===f?1:.5));}
     if(--u.ammo<=0)u.reloading=u.t.reload;
@@ -213,7 +239,7 @@ function battle(G,dt){
   if(u.t.role==='snp'&&u.tgt&&dist(u,u.tgt)<12){step(u,u.x*2-u.tgt.x,u.y*2-u.tgt.y,dt);continue;}
   const inZone=dist(u,P)<=R*.9;
   /* attackers in contact move by halves: one half covers while the other bounds */
-  const bounding=firing&&u.side==='att'&&!inZone&&!u.pin&&(u.t.role==='inf'||u.t.role==='hvy')&&((G.clock/BOUND|0)%2===u.team);
+  const bounding=firing&&u.side==='att'&&!inZone&&!u.pin&&ASSAULT[u.t.role]&&((G.clock/BOUND|0)%2===u.team);
   if(!bounding){
    /* otherwise shoot from cover; pinned soldiers crawl to it */
    if((firing||u.pin)&&(u.side==='def'||u.pin||u.hp<u.max*.6)&&!(u.tgt&&covered(u.tgt,u))){
@@ -221,7 +247,7 @@ function battle(G,dt){
     const q=threat&&coverSpot(u,threat,u.tgt?rng:1e3,P,R);
     if(q){if(!u.hiding){u.hiding=true;stats.cover++;}step(u,q.x,q.y,dt);continue;}
    }else u.hiding=false;
-   if(u.pin||(firing&&!(u.side==='att'&&!inZone&&(u.t.role==='inf'||u.t.role==='hvy')&&dist(u,u.tgt)>rng*.5)))continue;
+   if(u.pin||(firing&&!(u.side==='att'&&!inZone&&ASSAULT[u.t.role]&&dist(u,u.tgt)>rng*.5)))continue;
   }
   const k=R/10*(u.t.role==='snp'?1.8:u.t.role==='med'?1.2:.8);
   let gx=P.x+u.ox*(G.type==='escort'?.6:k),gy=P.y+u.oy*(G.type==='escort'?.6:k);
@@ -313,10 +339,11 @@ const MIND_ROLE={
  inf:{name:'Rifleman',duty:'ยึดและรักษาเป้าหมาย',self:.5,team:.5,gear:.5,task:.8,comm:.6,resource:.5},
  snp:{name:'Sniper',duty:'เฝ้าระยะไกลและแจ้งตำแหน่ง',self:.7,team:.3,gear:.7,task:.6,comm:.8,resource:.6},
  hvy:{name:'Heavy',duty:'ยิงคุ้มกันให้เพื่อน',self:.3,team:.6,gear:.9,task:.7,comm:.4,resource:.8},
+ gre:{name:'Grenadier',duty:'ยิงระเบิดใส่ศัตรูที่เกาะกลุ่ม',self:.5,team:.5,gear:.8,task:.8,comm:.6,resource:.7},
  med:{name:'Medic',duty:'ดูแลคนเจ็บ',self:.6,team:1,gear:.3,task:.7,comm:.7,resource:.7},
  shd:{name:'Shield',duty:'ยืนรับหน้าให้ทีม',self:.2,team:.8,gear:.4,task:1,comm:.5,resource:.3}};
 /* กติกานับ Shield Guard เป็นทหารหนัก แยกเฉพาะวิธีคิด */
-const mindRole=t=>t.name==='Shield Guard'?'shd':t.role;
+const mindRole=t=>t.kind==='Shield Guard'?'shd':t.role;
 
 /* ---------- SoldierMemory: จำกัดขนาดทุกส่วน เขียนเมื่อมีเหตุการณ์เท่านั้น ---------- */
 const FORGET=20,keep=(list,v,n)=>{list.push(v);if(list.length>n)list.shift();};
@@ -537,7 +564,7 @@ const SoldierPerception={
   return{
    self:{dead:!!u.dead,hp:Math.max(0,u.hp)/u.max,hurt:s.hurt,pinned:!!u.pin,fleeing:u.flee>0,hiding:!!u.hiding,moving:s.moving,covered:tgt&&covered(u.tgt,u)},
    work:{target:tgt,aiming:tgt&&u.ready>0,patient:!!u.pat&&!u.pat.dead,assisting:!!k&&k.owner!==u,body:!!u.body,demolish:G.type==='destroy'&&u.shot>0,
-    bounding:tgt&&u.side==='att'&&d>R*.9&&(u.t.role==='inf'||u.t.role==='hvy')&&!u.pin,medicTarget:tgt&&u.t.role==='snp'&&u.tgt.t.role==='med',retake:!!u.retake&&G.idx===1},
+    bounding:tgt&&u.side==='att'&&d>R*.9&&ASSAULT[u.t.role]&&!u.pin,medicTarget:tgt&&u.t.role==='snp'&&u.tgt.t.role==='med',retake:!!u.retake&&G.idx===1},
    gear:{ammo:u.ammo/u.t.mag,reloading:u.reloading>0},foe,
    team:{quality:'INFERRED',alive:T.status.alive,strength:T.status.strength,medicNear:s.medicNear(),helped:T.aid(u)==='ACCEPTED',aid:T.aid(u)},
    objective:{name:u.retake&&G.idx===1?'A':POINTS[Math.min(G.idx,1)].n,kind:G.type,inside:d<=R,quality:near?'KNOWN':'INFERRED',progress:G.prog/10,command:c?c.state:'NONE',needReserve:T.needReserve}};
@@ -729,9 +756,10 @@ function tick(G,dt){if(G.over)return;const M=mindOf(G);battle(G,dt);M.step(dt);}
 
 function botArmy(rand=Math.random){
  const zones=[[],[],[]],reserve=[];let money=BUDGET,res=0;
- const pick=(max)=>{const c=UNITS.filter(u=>u.cost<=max);return c.length?c[rand()*Math.min(c.length,c.length)|0]:null;};
+ /* สุ่มประเภทก่อนแล้วค่อยสุ่มคน สัดส่วนประเภทจึงไม่ขึ้นกับจำนวนรายชื่อ */
+ const any=a=>a[rand()*a.length|0],pick=max=>{const c=Object.keys(CLASSES).filter(k=>CLASSES[k][2]<=max);return c.length?any(ofKind(any(c))):null;};
  while(res<400){const u=pick(Math.min(250,RES_MAX-res,money));if(!u)break;reserve.push(u.id);res+=u.cost;money-=u.cost;}
- for(let k=0;;k++){const u=rand()<.5?UNITS[[0,0,1,2,3][rand()*5|0]]:pick(money);
+ for(let k=0;;k++){const u=rand()<.5?any(ofKind(any(['Rifleman','Rifleman','Marksman','Gunner','Aidman']))):pick(money);
   if(!u||u.cost>money){if(money<100)break;continue;}
   const z=u.role==='snp'?2:[0,0,0,1,2][rand()*5|0];if(zones[z].length>=ZONE_CAP)continue;zones[z].push(u.id);money-=u.cost;}
  return {zones,reserve};
