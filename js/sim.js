@@ -76,30 +76,30 @@ function step(u,tx,ty,dt){
  const s=Math.min(l,u.spd*(u.supp>.6?.4:1)*dt);u.moving=true;u.x+=dx/l*s;u.y+=dy/l*s;u.dir=Math.atan2(dx,dy);u.walk+=s;
 }
 
-function makeUnit(army,uid,side,x,y){
+function makeUnit(army,uid,side,x,y,rand=Math.random){
  const t=UNITS[uid],share=army.filter(a=>UNITS[a].fac===t.fac).length/army.length,b=1+.1*share;
- const u={t,side,x,y,hp:t.hp,spd:t.spd,dps:t.dps,def:t.def,dir:side==='att'?0:Math.PI,walk:0,tgt:null,think:Math.random()*.3,shot:0,dead:0,dmg:t.dmg,supp:0,ammo:t.mag,cool:0,moving:false,team:0,ox:(Math.random()-.5)*12,oy:(Math.random()-.5)*10};
+ const u={t,side,x,y,hp:t.hp,spd:t.spd,dps:t.dps,def:t.def,dir:side==='att'?0:Math.PI,walk:0,tgt:null,think:rand()*.3,shot:0,dead:0,dmg:t.dmg,supp:0,ammo:t.mag,cool:0,moving:false,team:0,ox:(rand()-.5)*12,oy:(rand()-.5)*10,seen:[],scan:0};
  if(t.fac==='Army')u.hp*=b;if(t.fac==='Special Forces')u.spd*=b;if(t.fac==='Mechanized'){u.dps*=b;u.dmg*=b;}if(t.fac==='Defense Corps')u.def*=b;
  u.max=u.hp;return u;
 }
-/* armies: {zones:[[ids],[ids],[ids]], reserve:[ids]} */
-function newBattle(type,att,def,wager){
- const G={type,t:180,idx:0,prog:0,back:0,bonus:false,wager,over:false,overtime:false,winner:null,why:'',units:[],
+/* armies: {zones:[[ids],[ids],[ids]], reserve:[ids]}  seed เดิมและกองทัพเดิมได้ผลเดิม */
+function newBattle(type,att,def,wager,seed=Math.random()*2**32>>>0){
+ const G={seed,rand:seeded(seed),type,t:180,idx:0,prog:0,back:0,bonus:false,wager,over:false,overtime:false,winner:null,why:'',units:[],
   reserve:{att:att.reserve.slice(),def:def.reserve.slice()},released:{},army:{},lost:{att:0,def:0},
   obj:{hp:1000},car:{x:60,y:20}};
  for(const[side,a]of[['att',att],['def',def]]){
   const all=a.zones.flat().concat(a.reserve);G.army[side]=all;
   a.zones.forEach((z,zi)=>z.forEach((id,k)=>{const r=ZONES[side][zi].r;
-   const u=makeUnit(all,id,side,r[0]+3+(k%5)*(r[1]-r[0]-6)/4,side==='att'?r[3]-3-(k/5|0)*4:r[2]+3+(k/5|0)*4);
-   u.zone=zi;G.units.push(u);}));
+   const u=makeUnit(all,id,side,r[0]+3+(k%5)*(r[1]-r[0]-6)/4,side==='att'?r[3]-3-(k/5|0)*4:r[2]+3+(k/5|0)*4,G.rand);
+   u.zone=zi;u.persona=SoldierPersonality.make(side,id,zi,k);G.units.push(u);}));
  }
  return G;
 }
 function release(G,side){
  if(G.over||G.released[side]||!G.reserve[side].length)return false;
- G.released[side]=true;
- G.reserve[side].forEach((id,k)=>G.units.push(makeUnit(G.army[side],id,side,48+(k%8)*3.4,side==='att'?6+(k/8|0)*3:170-(k/8|0)*3)));
- G.reserve[side]=[];return true;
+ const M=mindOf(G);G.released[side]=true;
+ G.reserve[side].forEach((id,k)=>{const u=makeUnit(G.army[side],id,side,48+(k%8)*3.4,side==='att'?6+(k/8|0)*3:170-(k/8|0)*3,G.rand);u.persona=SoldierPersonality.make(side,id,3,k);G.units.push(u);});
+ G.reserve[side]=[];M.reinforce(side);return true;
 }
 const point=(G)=>G.type==='escort'?G.car:POINTS[Math.min(G.idx,1)];
 const radius=(G)=>G.type==='base'?20:G.type==='escort'?8:10;
@@ -124,9 +124,8 @@ function coverSpot(u,f,rng,P,R){
  }
  return best;
 }
-function tick(G,dt){
- if(G.over)return;
- const live=G.units.filter(u=>!u.dead),P=point(G),R=radius(G);
+function battle(G,dt){
+ const rand=G.rand,live=G.units.filter(u=>!u.dead),P=point(G),R=radius(G);
  const sides={att:live.filter(u=>u.side==='att'),def:live.filter(u=>u.side==='def')};
  for(const u of G.units)if(u.dead){u.dead+=dt;if(u.claim&&(u.claim.dead||u.claim.body!==u))u.claim=null;}
  const aim=new Map();for(const u of live)if(u.tgt)aim.set(u.tgt,(aim.get(u.tgt)||0)+1);
@@ -143,15 +142,15 @@ function tick(G,dt){
   const rng=u.t.rng*(high?1.1:1);
   u.think-=dt;u.shot=Math.max(0,u.shot-dt);
   if(u.think<=0||(u.tgt&&(u.tgt.dead||u.tgt.hp<=0))){
-   u.think=.3+Math.random()*.1;const old=u.tgt;u.tgt=null;let best=1e9;
-   for(const f of foes){const d=dist(u,f);if(f.hp<=0||d>rng||!los(u,f))continue;
+   u.think=.3+rand()*.1;const old=u.tgt;u.tgt=null;u.seen.length=0;u.scan++;let best=1e9;
+   for(const f of foes){const d=dist(u,f);if(f.hp<=0||d>rng||!los(u,f))continue;u.seen.push(f);
     /* focus fire: prefer wounded and already targeted; Heavy keeps nearest */
     let s=u.t.role==='hvy'?d:d-12*(1-f.hp/f.max)-3*Math.min(4,aim.get(f)||0);
     if(u.t.role==='snp'&&f.t.role==='med')s-=1000;if(s<best){best=s;u.tgt=f;}}
    /* reaction and aiming time on a new target */
-   if(u.tgt&&u.tgt!==old)u.ready=u.t.role==='snp'?1.5+Math.random():.4+Math.random()*.6;
+   if(u.tgt&&u.tgt!==old)u.ready=u.t.role==='snp'?1.5+rand():.4+rand()*.6;
    u.pat=null;
-   if(u.t.heal){let worst=1;for(const m of mates)if(m!==u&&m.hp<m.max&&m.hp/m.max<worst&&dist(u,m)<30){worst=m.hp/m.max;u.pat=m;}}
+   if(u.t.heal)G.mind.teams[u.side].patient(u,mates);
   }
   /* medic: pick up a fallen mate when no enemy is close */
   if(u.t.heal){
@@ -193,8 +192,8 @@ function tick(G,dt){
   if(u.tgt){
    const f=u.tgt;firing=true;u.dir=Math.atan2(f.x-u.x,f.y-u.y);u.ready-=dt;u.cool-=dt;
    if(u.ready<=0&&u.cool<=0&&!(u.reloading>0)){
-    u.cool=(.8+Math.random()*.4)/u.t.rps;stats.shots++;u.flash=f;
-    if(Math.random()<hitChance(u,f,rng,high)){f.hp-=u.dmg*(1-f.def);stats.hits++;}
+    u.cool=(.8+rand()*.4)/u.t.rps;stats.shots++;u.flash=f;
+    if(rand()<hitChance(u,f,rng,high)){f.hp-=u.dmg*(1-f.def);stats.hits++;}
     /* rounds passing close suppress the target and whoever is beside it */
     for(const o of foes){const d=dist(o,f);if(d<3)o.supp=Math.min(1,o.supp+.07*u.t.supp*(o===f?1:.5));}
     if(--u.ammo<=0)u.reloading=u.t.reload;
@@ -263,12 +262,469 @@ function tick(G,dt){
   else end(G,'def',G.overtime?'ฝ่ายบุกหลุดจากพื้นที่ช่วงต่อเวลา':'หมดเวลา');
  }
 }
-function botArmy(){
+
+/* ================= ระบบความคิดของทหาร =================
+   ผู้เล่นสั่ง → กลุ่มประสานงาน → ทหารแต่ละคนคิด → ส่งผลให้ส่วนแสดงผล
+   กติกาการยิง เดิน และถอยยังอยู่ใน battle() ระบบนี้อ่านผลจากที่นั่นแล้วจำ ประเมิน และอธิบาย
+   ผลต่อการรบมีจุดเดียว คือ TeamCoordinator.patient() ที่แบ่งคนเจ็บไม่ให้แพทย์รุมคนเดียวกัน
+   ไม่มีการสุ่มในการตัดสินใจ ผลจึงซ้ำเดิมเมื่อ seed เดิม */
+
+/**
+ * ระดับความแน่ใจของข้อมูล: เห็นอยู่ตอนนี้ / เคยเห็น / มีคนบอกหรืออนุมาน / ไม่รู้
+ * @typedef {'KNOWN'|'PREVIOUS'|'INFERRED'|'UNKNOWN'} Quality
+ * @typedef {{quality:Quality,confidence:number,x:number,y:number,age:number}} Contact
+ * @typedef {{profile:string,discipline:number,patience:number,confidence:number,caution:number,adaptability:number,loyalty:number,stress:number}} Personality
+ * @typedef {{self:{dead:boolean,hp:number,hurt:boolean,pinned:boolean,fleeing:boolean,hiding:boolean,moving:boolean,covered:boolean},
+ *   work:{target:boolean,aiming:boolean,patient:boolean,assisting:boolean,body:boolean,demolish:boolean,bounding:boolean,medicTarget:boolean,retake:boolean},
+ *   gear:{ammo:number,reloading:boolean}, foe:Contact,
+ *   team:{quality:Quality,alive:number,strength:number,medicNear:boolean,helped:boolean,aid:string},
+ *   objective:{name:string,kind:string,inside:boolean,quality:Quality,progress:number,command:string,needReserve:boolean}}} Observation
+ * @typedef {{characterId:string,decisionId:string,intent:string,behavior:string,reason:string,priority:string,confidence:number,autonomyMode:string,
+ *   cognitiveState:string,expectedAnimation:string,mood:string,outcome:string|null,requiresPlayerAttention:boolean,t:number}} Decision
+ * @typedef {{id:string,key:string,kind:'status'|'report'|'request'|'reply',priority:number,from:object,to:object|null,data:object,thread:string,t:number,until:number,hold:boolean,fresh:boolean,state:'ACTIVE'|'EXPIRED'|'RESOLVED'|'CANCELLED',reason:string}} Message
+ * @typedef {{id:string,key:string,kind:string,owner:object,helpers:object[],status:string,priority:string,created:number,updated:number,tries:number}} Task
+ */
+const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+const unit01=v=>v<0?0:v>1?1:v;
+
+/* ---------- SoldierPersonality: นิสัยถาวร มีผลเฉพาะจังหวะ การสื่อสาร และการแสดงออก ---------- */
+const PERSONA={ /* วินัย อดทน มั่นใจ ระวัง ปรับตัว รักทีม ไวต่อความเครียด */
+ steady:[.8,.75,.65,.5,.5,.6,.3],bold:[.5,.3,.9,.2,.65,.5,.25],careful:[.7,.8,.4,.9,.4,.55,.55],
+ loyal:[.65,.55,.55,.45,.55,.95,.45],restless:[.35,.2,.55,.4,.85,.45,.7],rookie:[.45,.4,.25,.65,.5,.7,.85]};
+const SoldierPersonality={
+ /** @returns {Personality} คีย์เดิมได้นิสัยเดิมเสมอ */
+ make(...key){
+  let h=2166136261;for(const c of key.join('|'))h=Math.imul(h^c.charCodeAt(0),16777619);
+  const r=seeded(h),names=Object.keys(PERSONA),profile=names[r()*names.length|0],
+   [discipline,patience,confidence,caution,adaptability,loyalty,stress]=PERSONA[profile].map(v=>unit01(v+(r()-.5)*.2));
+  return Object.freeze({profile,discipline,patience,confidence,caution,adaptability,loyalty,stress});
+ }};
+
+/* ---------- SoldierRoleProfile: ความใส่ใจของแต่ละบทบาท (0–1) ใช้เครื่องตัดสินใจเดียวกัน ---------- */
+const MIND_ROLE={
+ inf:{name:'Rifleman',duty:'ยึดและรักษาเป้าหมาย',self:.5,team:.5,gear:.5,task:.8,comm:.6,resource:.5},
+ snp:{name:'Sniper',duty:'เฝ้าระยะไกลและแจ้งตำแหน่ง',self:.7,team:.3,gear:.7,task:.6,comm:.8,resource:.6},
+ hvy:{name:'Heavy',duty:'ยิงคุ้มกันให้เพื่อน',self:.3,team:.6,gear:.9,task:.7,comm:.4,resource:.8},
+ med:{name:'Medic',duty:'ดูแลคนเจ็บ',self:.6,team:1,gear:.3,task:.7,comm:.7,resource:.7},
+ shd:{name:'Shield',duty:'ยืนรับหน้าให้ทีม',self:.2,team:.8,gear:.4,task:1,comm:.5,resource:.3}};
+/* กติกานับ Shield Guard เป็นทหารหนัก แยกเฉพาะวิธีคิด */
+const mindRole=t=>t.name==='Shield Guard'?'shd':t.role;
+
+/* ---------- SoldierMemory: จำกัดขนาดทุกส่วน เขียนเมื่อมีเหตุการณ์เท่านั้น ---------- */
+const FORGET=20,keep=(list,v,n)=>{list.push(v);if(list.length>n)list.shift();};
+class SoldierMemory{
+ constructor(role,persona){this.contacts=new Map();this.events=[];this.decisions=[];this.bonds=new Map();this.role=role;this.persona=persona;}
+ /* จำเฉพาะตำแหน่งตอนที่เห็น ไม่ได้ตามตำแหน่งจริงต่อ */
+ saw(f,t){this.put(f,{x:f.x,y:f.y,t,heard:false});}
+ heard(f,c){const o=this.contacts.get(f);if(!o||o.t<c.t)this.put(f,{x:c.x,y:c.y,t:c.t,heard:true});}
+ put(f,c){this.contacts.delete(f);this.contacts.set(f,c);if(this.contacts.size>4)this.contacts.delete(this.contacts.keys().next().value);}
+ forget(f){this.contacts.delete(f);}
+ /** @returns {Contact|null} ข้อมูลศัตรูที่น่าเชื่อที่สุดเมื่อไม่ได้เห็นอยู่ */
+ recall(t){
+  let best=null;
+  for(const[f,c]of this.contacts){const age=t-c.t;if(age>FORGET){this.contacts.delete(f);continue;}
+   const confidence=(c.heard?.6:.9)*Math.exp(-age/8);if(!best||confidence>best.confidence)best={quality:c.heard?'INFERRED':'PREVIOUS',confidence,x:c.x,y:c.y,age};}
+  return best;
+ }
+ event(type,t,who){keep(this.events,{type,t,who},8);}
+ bond(m,v){const k=m.uid;this.bonds.set(k,unit01((this.bonds.get(k)||0)+v));if(this.bonds.size>6)this.bonds.delete(this.bonds.keys().next().value);}
+}
+
+/* ---------- CommandInterpreter: คำสั่งของผู้บัญชาการ (ผู้เล่นหรือบอต) เป็นที่สุด ---------- */
+const CMD_KINDS=['ATTACK_OBJECTIVE','DEFEND_OBJECTIVE','RELEASE_RESERVE'];
+const CMD_NEXT={RECEIVED:['VALIDATED','CANCELLED'],VALIDATED:['ACTIVE','CANCELLED'],ACTIVE:['PAUSED','COMPLETED','BLOCKED','CANCELLED'],PAUSED:['ACTIVE','CANCELLED'],BLOCKED:['ACTIVE','PAUSED','COMPLETED','CANCELLED'],COMPLETED:[],CANCELLED:[]};
+class CommandInterpreter{
+ constructor(side,notify){this.side=side;this.notify=notify;this.list=[];this.n=0;}
+ /* objective: ลำดับจุด 0 หรือ 1 */
+ receive(kind,issuer,objective=null,t=0){
+  const c={id:`${this.side}_cmd_${++this.n}`,kind,issuer,objective,state:'RECEIVED',reason:'',t};keep(this.list,c,8);
+  const why=issuer!=='commander'?'UNAUTHORIZED':!CMD_KINDS.includes(kind)?'UNKNOWN_KIND':(kind==='ATTACK_OBJECTIVE')!==(this.side==='att')&&kind!=='RELEASE_RESERVE'?'WRONG_SIDE':kind!=='RELEASE_RESERVE'&&objective!==0&&objective!==1?'BAD_OBJECTIVE':'';
+  if(why){this.set(c,'CANCELLED',why,t);return c;}
+  this.set(c,'VALIDATED','',t);
+  /* คำสั่งเป้าหมายซ้อนกัน: พักของเดิมไว้และแจ้ง ไม่ทับเงียบๆ */
+  const old=this.current();if(old&&kind!=='RELEASE_RESERVE')this.set(old,'PAUSED','CONFLICT:'+c.id,t);
+  this.set(c,'ACTIVE','',t);return c;
+ }
+ set(c,state,reason='',t=c.t){if(!CMD_NEXT[c.state].includes(state))return false;c.state=state;c.reason=reason;c.t=t;if(state!=='VALIDATED')this.notify(c);if(state==='ACTIVE')c.told=true;return true;}
+ current(){return this.list.find(c=>c.kind!=='RELEASE_RESERVE'&&(c.state==='ACTIVE'||c.state==='BLOCKED'))||null;}
+ paused(objective){return this.list.find(c=>c.state==='PAUSED'&&c.objective===objective)||null;}
+}
+
+/* ---------- CommunicationManager: ข้อความระหว่างทหารในทีม ----------
+   ทุกข้อความเกิดจากการตัดสินใจหรือเหตุการณ์จริง ส่วนนี้เก็บเฉพาะรหัสเรื่อง คำพูดและภาพอยู่ใน game.js
+   p = ความสำคัญ 0–4, ttl = วินาทีที่แสดง, quiet = วินาทีที่ห้ามพูดเรื่องเดิมซ้ำ, hold = ค้างไว้จนกว่าเรื่องจะจบ */
+const COMM={
+ ASK_AID:{kind:'request',p:4,hold:true},ASK_SUPPORT:{kind:'request',p:4,hold:true,quiet:4},
+ CONTACT:{kind:'report',p:3,ttl:2.6,quiet:8},NEW_ORDER:{kind:'reply',p:3,ttl:2.4,quiet:6},SUPPORT_HERE:{kind:'report',p:3,ttl:3,quiet:9},
+ OBJECTIVE_TAKEN:{kind:'report',p:3,ttl:3,quiet:6},OBJECTIVE_LOST:{kind:'report',p:4,ttl:3,quiet:6},
+ MATE_DOWN:{kind:'report',p:3,ttl:2.4,quiet:15},NO_MEDIC:{kind:'report',p:4,ttl:3.2,quiet:20},CANT_REACH:{kind:'report',p:3,ttl:2.4,quiet:6},TOO_LATE:{kind:'report',p:3,ttl:2.6,quiet:6},
+ AID_COMING:{kind:'reply',p:3,ttl:2.6,quiet:12},ACK:{kind:'reply',p:2,ttl:2,quiet:8},MATE_BACK:{kind:'reply',p:3,ttl:2.4,quiet:6},THANKS:{kind:'reply',p:3,ttl:2.4,quiet:8},WELCOME:{kind:'reply',p:2,ttl:2,quiet:10}};
+/* สถานะที่อ่านจากการตัดสินใจปัจจุบัน 0 = แสดงเฉพาะตอนเลือกทหารหรือเปิดแสดงทุกคน */
+const STATUS_P={DOWN:4,AID_HERE:3,GO_MATE:3,DRAG:3,REVIVING:3,RETREAT:3,RETREAT_MEDIC:3,PINNED:2,CRAWL:2,TREAT_GO:2,TREAT:2,TREAT_HELP:2,RELOAD:2,DEMOLISH:2,TO_COVER:2,SPOT:2,COVERING:2,SNIPE_MEDIC:2,
+ AIM:1,BOUND:1,FROM_COVER:1,SNIPE:1,FIRE:0,AID_WAIT:2,HURT:2,SHAKEN:2,WAIT_SUPPORT:1,LAST_SEEN:1,TOLD:1,RETAKE:2,ADVANCE:1,GO_GUARD:1,ESCORT:0,ON_POINT:0,GUARD:0,WAITING:0};
+class CommunicationManager{
+ constructor(mind,team){this.mind=mind;this.team=team;this.n=0;this.topics=new Map();this.later=[];this.log=[];}
+ make(key,kind,priority,u,o){return{id:`${u.side}_msg_${++this.n}`,key,kind,priority,from:u,to:o.to||null,data:o.data||{},thread:'',t:this.mind.t,until:0,hold:false,fresh:true,state:'ACTIVE',reason:'',topic:o.topic||key+':'+u.uid};}
+ /* เรื่องเดียวกัน (topic) มีคนพูดได้ครั้งละคน คืน null เมื่อซ้ำ */
+ post(key,u,o={}){
+  const c=COMM[key],s=u.mind,t=this.mind.t;if(!c||u.dead||!s)return null;
+  const topic=o.topic||key+':'+u.uid,old=this.topics.get(topic);
+  if(old){if(old.msg.state==='ACTIVE'&&old.msg.hold)return old.msg.from===u?old.msg:null;if(t<old.quiet)return null;}
+  const m=this.make(key,c.kind,c.p,u,o);m.hold=!!c.hold;m.until=c.hold?Infinity:t+c.ttl;m.thread=o.thread||m.id;
+  this.topics.set(topic,{msg:m,quiet:t+(c.quiet||0)});s.inbox.push(m);
+  if(s.inbox.length>4){const i=s.inbox.findIndex(q=>!q.hold);this.close(s.inbox[i<0?0:i],'EXPIRED','REPLACED');}
+  keep(this.log,m,40);return m;
+ }
+ close(m,state,reason){if(m.state!=='ACTIVE')return;m.state=state;m.reason=reason;m.until=Math.min(m.until,this.mind.t);if(m.hold)this.topics.get(m.topic).quiet=this.mind.t+(COMM[m.key].quiet||0);const L=m.from.mind.inbox,i=L.indexOf(m);if(i>=0)L.splice(i,1);}
+ holding(topic){const o=this.topics.get(topic);return o&&o.msg.hold&&o.msg.state==='ACTIVE'?o.msg:null;}
+ /* คำตอบมาช้ากว่าคำถามเล็กน้อย และตรวจอีกครั้งตอนจะพูดว่ายังเป็นความจริง */
+ reply(key,u,to,delay,o={},still=()=>!u.tgt){if(this.later.length<40)this.later.push({at:this.mind.t+delay,key,u,o:{...o,to},still});}
+ /* คนว่างที่อยู่ในระยะและช่างสื่อสารที่สุดเป็นคนตอบ */
+ answer(m){
+  let best=null,bs=.55;const u=m.from;
+  for(const o of this.team.units){if(o===u||o.dead||o.tgt||o.body||!o.mind)continue;const v=.5*o.persona.loyalty+.5*o.mind.role.comm+.4*(1-dist(o,u)/RADIO);if(dist(o,u)<=RADIO&&v>bs){bs=v;best=o;}}
+  if(best)this.reply('ACK',best,u,.9,{thread:m.thread});
+ }
+ step(){
+  const t=this.mind.t,T=this.team;
+  if(this.later.length){const due=this.later.filter(r=>r.at<=t);if(due.length){this.later=this.later.filter(r=>r.at>t);for(const r of due)if(!r.u.dead&&!r.o.to.dead&&r.still())r.u.mind.behavior.express(r.key,true,r.o);}}
+  /* คำขอที่ค้างต้องตรงกับทะเบียนคำขอของทีมเสมอ */
+  for(const[u,r]of T.requests)if(r.status!=='ACCEPTED'&&r.tries>0)this.post('ASK_AID',u,{topic:'aid:'+u.uid});
+  const sup=this.holding('support');if(sup&&!T.needReserve)this.close(sup,'RESOLVED','SITUATION_CHANGED');
+  for(const u of T.units){
+   const s=u.mind;
+   for(const m of s.inbox.slice()){
+    if(u.dead)this.close(m,'CANCELLED','SPEAKER_DOWN');
+    else if(m.key==='ASK_AID'){const r=T.requests.get(u);if(!r||r.status==='ACCEPTED')this.close(m,'RESOLVED',r?'AID_ACCEPTED':'RECOVERED');}
+    else if(t>=m.until)this.close(m,'EXPIRED','TIMEOUT');
+   }
+   this.status(s);
+  }
+  if(this.topics.size>120)for(const[k,o]of this.topics)if(o.msg.state!=='ACTIVE'&&t>=o.quiet)this.topics.delete(k);
+ }
+ /* เรื่องที่กำลังทำ สร้างใหม่เฉพาะตอนเปลี่ยน ถ้าเพิ่งทำเรื่องเดิมไปจะไม่นับเป็นเรื่องใหม่ */
+ status(s){
+  const key=this.doing(s),old=s.status,t=this.mind.t;
+  if(!key){if(old){old.state='RESOLVED';s.status=null;}return;}
+  const place=s.out.objective;if(old&&old.key===key&&old.data.place===place)return;if(old)old.state='RESOLVED';
+  const m=this.make(key,'status',STATUS_P[key],s.u,{to:key==='REVIVING'||key==='DRAG'?s.u.body:key==='TREAT'?s.u.pat:null,data:{place,type:this.mind.G.type}}),last=s.said.get(key+place);
+  m.fresh=last===undefined||t-last>18-7*s.persona.loyalty-4*s.role.comm;if(m.fresh)s.said.set(key+place,t);
+  m.hold=key==='DOWN';m.until=m.hold?Infinity:t+2.8;s.status=m;
+ }
+ /** แปลงการตัดสินใจและเหตุผลเป็นรหัสสถานะ @returns {string|null} */
+ doing(s){
+  const u=s.u,d=s.out,why=d&&d.reason,go=s.moving;
+  if(u.dead)return u.claim?'AID_HERE':u.revived||u.dead>DOWN-1?null:'DOWN';
+  if(!d||d.intent==='DOWN')return null;
+  switch(d.intent){
+   case'SAVE_MATE':return!u.body?null:dist(u,u.body)>3.4?'GO_MATE':go?'DRAG':'REVIVING';
+   case'WITHDRAW':return why==='MEDIC_NEAR'?'RETREAT_MEDIC':'RETREAT';
+   case'TAKE_COVER':return go?'CRAWL':'PINNED';
+   case'TREAT_MATE':return!u.pat?null:dist(u,u.pat)>=6?'TREAT_GO':why==='ASSISTING_OWNER'?'TREAT_HELP':'TREAT';
+   case'RELOAD':case'DEMOLISH':return d.intent;
+   case'ENGAGE':return why==='MOVING_TO_COVER'?'TO_COVER':why==='HIGH_VALUE_TARGET'?'SNIPE_MEDIC':why==='NEW_TARGET'?u.t.role==='snp'?'AIM':'SPOT':why==='BOUNDING'?'BOUND':why==='COVERING_FIRE'?'COVERING':why==='FROM_COVER'?'FROM_COVER':u.t.role==='snp'?'SNIPE':'FIRE';
+   case'REQUEST_AID':return why==='AID_ACCEPTED'?'AID_WAIT':'HURT';
+   case'REQUEST_SUPPORT':return'WAIT_SUPPORT';
+  }
+  if(s.mood==='SHAKEN')return'SHAKEN';
+  switch(d.intent){
+   case'CHECK_CONTACT':return why==='LAST_SEEN'?'LAST_SEEN':'TOLD';
+   case'RETAKE_POINT':return'RETAKE';
+   case'CONTINUE_ASSIGNED_TASK':return u.side==='att'?'ADVANCE':'GO_GUARD';
+  }
+  return u.side==='def'?'GUARD':why!=='ON_OBJECTIVE'?'WAITING':this.mind.G.type==='escort'?'ESCORT':'ON_POINT';
+ }
+ /* คำขอที่ค้างเกิน 4 วินาทียอมให้เรื่องใหม่แทรกได้ชั่วคราว แล้วกลับมาแสดงต่อ */
+ rank(m){return m.hold&&this.mind.t-m.t>4?2.4:m.priority+(m.kind==='status'?0:.5);}
+ /** @returns {Message|null} เรื่องสำคัญที่สุดที่คนนี้กำลังสื่ออยู่ */
+ current(u){const s=u.mind;let best=s.status;for(const m of s.inbox)if(!best||this.rank(m)>this.rank(best)||this.rank(m)===this.rank(best)&&m.t>=best.t)best=m;return best;}
+}
+
+/* ---------- TeamCoordinator: ทะเบียนงาน คำขอความช่วยเหลือ และข่าวในทีม ---------- */
+const AID_TRIES=3,RADIO=40,STALL=20;
+class TeamCoordinator{
+ constructor(mind,side){
+  this.comm=new CommunicationManager(mind,this);
+  Object.assign(this,{mind,side,tasks:new Map(),log:[],requests:new Map(),n:0,sync:0,stall:0,mark:-1,needReserve:false,status:{alive:0,total:0,strength:1,medics:0}});
+  this.commands=new CommandInterpreter(side,c=>mind.emit(c.state==='ACTIVE'&&!c.told?'PLAYER_COMMAND_RECEIVED':'PLAYER_COMMAND_CHANGED',{side,data:c,reach:'team'}));
+ }
+ /* ---- ทะเบียนงาน: หนึ่งงานมีเจ้าของคนเดียว คนที่มาช่วยลงชื่อเป็นผู้ช่วย ---- */
+ claim(kind,target,u,priority){
+  const key=kind+':'+target.uid,t=this.mind.t;let k=this.tasks.get(key);
+  if(!k){k={id:`${this.side}_task_${++this.n}`,key,kind,target,owner:u,helpers:[],status:'ACTIVE',priority,created:t,updated:t,tries:1};this.tasks.set(key,k);return k;}
+  if(k.owner===u){if(k.status==='INTERRUPTED'){k.status='ACTIVE';k.tries++;k.updated=t;}return k;}
+  if(k.status==='INTERRUPTED'||!this.works(k)){k.owner=u;k.helpers=k.helpers.filter(m=>m!==u);k.status='ACTIVE';k.tries++;k.updated=t;}
+  else if(!k.helpers.includes(u)){k.helpers.push(u);k.updated=t;}
+  return k;
+ }
+ /* เจ้าของยังทำงานนี้อยู่จริงหรือไม่ */
+ works(k){const o=k.owner;return!o.dead&&o.hp>0&&(k.kind==='HEAL'?!o.body&&o.pat===k.target:k.kind==='REVIVE'?o.body===k.target:!!o.retake);}
+ close(k,status,reason){
+  k.status=status;k.reason=reason;k.updated=this.mind.t;
+  if(status==='INTERRUPTED')this.mind.emit('TASK_INTERRUPTED',{unit:k.owner,data:k,reach:'self'});
+  else{this.tasks.delete(k.key);keep(this.log,k,12);if(status!=='CANCELLED')this.mind.emit(status==='COMPLETED'?'TASK_COMPLETED':'TASK_INTERRUPTED',{unit:k.owner,data:k,reach:'self'});}
+ }
+ /* แพทย์เลือกคนเจ็บ: คนที่หนักสุดก่อน เลี่ยงคนที่มีแพทย์ดูแลแล้ว และไม่สลับเพราะ HP ต่างกันเล็กน้อย */
+ patient(u,mates){
+  let best=null,bs=1e9;const old=u.lastPat;
+  for(const m of mates){if(m===u||m.hp>=m.max||m.hp<=0||dist(u,m)>=30)continue;
+   const k=this.tasks.get('HEAL:'+m.uid),s=m.hp/m.max+(k&&k.owner!==u&&this.works(k)?.35:0)-(m===old?.12:0);if(s<bs){bs=s;best=m;}}
+  if(old&&old!==best){const k=this.tasks.get('HEAL:'+old.uid);if(k)k.helpers=k.helpers.filter(m=>m!==u);}
+  u.pat=u.lastPat=best;if(best)this.claim('HEAL',best,u,'HIGH');return best;
+ }
+ /* ---- ขอความช่วยเหลือ: ขอซ้ำได้จำกัด แล้วหยุดจนกว่าสถานการณ์เปลี่ยน ---- */
+ aid(u){const r=this.requests.get(u);return r?r.status:'NONE';}
+ request(u){
+  const t=this.mind.t;let r=this.requests.get(u);
+  if(!r){r={from:u,status:'OPEN',tries:0,next:0,responder:null};this.requests.set(u,r);}
+  if(r.status!=='OPEN'||t<r.next)return false;
+  if(r.tries>=AID_TRIES){r.status='BLOCKED';return false;}
+  r.tries++;r.next=t+4*r.tries;this.mind.emit('ASSISTANCE_REQUESTED',{unit:u,reach:'near'});return true;
+ }
+ step(dt,units){
+  const G=this.mind.G,t=this.mind.t;
+  for(const u of units){
+   if(u.body&&!u.dead)this.claim('REVIVE',u.body,u,'URGENT');
+   if(u.retake&&!u.dead)this.claim('RETAKE',{uid:'A'},u,'NORMAL');
+  }
+  for(const k of[...this.tasks.values()]){
+   k.helpers=k.helpers.filter(m=>!m.dead&&(k.kind==='HEAL'?m.pat===k.target&&!m.body:k.kind==='RETAKE'?m.retake:false));
+   if(k.kind==='REVIVE'){
+    if(!k.target.dead)this.close(k,'COMPLETED','MATE_REVIVED');
+    else if(k.target.dead>DOWN&&!this.works(k))this.close(k,'FAILED','TOO_LATE');
+    else if(k.status==='ACTIVE'&&!this.works(k))this.close(k,'INTERRUPTED',k.owner.dead?'OWNER_LOST':'DANGER');
+   }else if(k.kind==='HEAL'){
+    if(k.target.dead)this.close(k,'FAILED','TARGET_LOST');
+    else if(k.target.hp>=k.target.max)this.close(k,'COMPLETED','MATE_HEALED');
+    else if(!this.works(k)){if(k.helpers.length){k.owner=k.helpers.shift();k.updated=t;}else this.close(k,'CANCELLED','REASSIGNED');}
+   }else if(!this.works(k)){if(k.helpers.length){k.owner=k.helpers.shift();k.updated=t;}else this.close(k,G.idx===0?'COMPLETED':'CANCELLED',G.idx===0?'POINT_RETAKEN':'SQUAD_RECALLED');}
+  }
+  for(const[u,r]of this.requests){
+   if(u.dead||u.hp>u.max*.6){this.requests.delete(u);continue;}
+   const k=this.tasks.get('HEAL:'+u.uid),who=k&&this.works(k)?k.owner:null;
+   if(who&&r.status!=='ACCEPTED'){r.status='ACCEPTED';r.responder=who;this.mind.emit('ASSISTANCE_ACCEPTED',{unit:u,data:who,reach:'self'});}
+   else if(!who&&r.status==='ACCEPTED'){r.status='OPEN';r.responder=null;r.tries=Math.min(r.tries,AID_TRIES-1);r.next=t+4;}
+  }
+  /* สถานะทีมส่งต่อกันวินาทีละครั้ง ระหว่างนั้นทุกคนใช้ค่าล่าสุดที่ได้รับ */
+  if((this.sync-=dt)<=0){
+   this.sync=1;const live=units.filter(u=>!u.dead),s=this.status;
+   s.alive=live.length;s.total=units.length;s.strength=live.reduce((a,u)=>a+u.hp/u.max,0)/Math.max(1,units.length);const med=live.filter(u=>u.t.heal).length;
+   if(med!==s.medics){const had=s.medics;s.medics=med;if(med>had)for(const r of this.requests.values())if(r.status==='BLOCKED'){r.status='OPEN';r.tries=0;}this.mind.emit('RESOURCE_CHANGED',{side:this.side,data:{medics:med},reach:'team'});}
+   /* ฝ่ายบุกไม่คืบนาน หรือกำลังเหลือน้อย ขณะยังมีสำรอง: แจ้งผู้บัญชาการ ไม่ปล่อยเอง */
+   const mark=G.idx*1e4+(G.type==='escort'?G.car.y:G.type==='destroy'?1e3-G.obj.hp:G.prog);
+   if(mark!==this.mark){this.mark=mark;this.stall=0;}else this.stall++;
+   const c=this.commands.current(),stuck=this.side==='att'&&this.stall>=STALL&&t>60;
+   if(c)this.commands.set(c,stuck?'BLOCKED':'ACTIVE',stuck?'NO_PROGRESS':'',t);
+   this.needReserve=G.reserve[this.side].length>0&&(stuck||s.strength<.5);
+  }
+ }
+}
+
+/* ---------- SoldierPerception: แปลงข้อมูลดิบเป็นสิ่งที่คนนี้รู้จริง ---------- */
+const SoldierPerception={
+ /** @returns {Observation} */
+ observe(s){
+  const u=s.u,T=s.team,G=s.mind.G,t=s.mind.t,P=point(G),R=radius(G),d=dist(u,P),tgt=!!u.tgt&&!u.tgt.dead&&u.tgt.hp>0,near=d<R*2.5,c=T.commands.current(),k=u.pat&&T.tasks.get('HEAL:'+u.pat.uid);
+  const foe=tgt?{quality:'KNOWN',confidence:1,x:u.tgt.x,y:u.tgt.y,age:0}:s.memory.recall(t)||{quality:'UNKNOWN',confidence:0,x:0,y:0,age:0};
+  return{
+   self:{dead:!!u.dead,hp:Math.max(0,u.hp)/u.max,hurt:s.hurt,pinned:!!u.pin,fleeing:u.flee>0,hiding:!!u.hiding,moving:s.moving,covered:tgt&&covered(u.tgt,u)},
+   work:{target:tgt,aiming:tgt&&u.ready>0,patient:!!u.pat&&!u.pat.dead,assisting:!!k&&k.owner!==u,body:!!u.body,demolish:G.type==='destroy'&&u.shot>0,
+    bounding:tgt&&u.side==='att'&&d>R*.9&&(u.t.role==='inf'||u.t.role==='hvy')&&!u.pin,medicTarget:tgt&&u.t.role==='snp'&&u.tgt.t.role==='med',retake:!!u.retake&&G.idx===1},
+   gear:{ammo:u.ammo/u.t.mag,reloading:u.reloading>0},foe,
+   team:{quality:'INFERRED',alive:T.status.alive,strength:T.status.strength,medicNear:s.medicNear(),helped:T.aid(u)==='ACCEPTED',aid:T.aid(u)},
+   objective:{name:u.retake&&G.idx===1?'A':POINTS[Math.min(G.idx,1)].n,kind:G.type,inside:d<=R,quality:near?'KNOWN':'INFERRED',progress:G.prog/10,command:c?c.state:'NONE',needReserve:T.needReserve}};
+ }};
+
+/* ---------- SoldierDecisionEngine: กฎเรียงตามความสำคัญ แต่ละข้อคืนเหตุผลเมื่อเข้าเงื่อนไข ----------
+   tier 3 ขัดจังหวะได้ทันที, 2 งานในการรบ, 1 งานทั่วไป   extra = งานที่ทำเองได้เมื่อไม่ได้อยู่ใต้คำสั่งตรง */
+const RULES=[
+ {intent:'DOWN',score:100,tier:3,behavior:'WAIT_FOR_MEDIC',anim:'FALL',when:o=>o.self.dead&&'INCAPACITATED'},
+ {intent:'SAVE_MATE',score:92,tier:3,behavior:'REVIVE',anim:'ASSIST',when:o=>o.work.body&&'MATE_DOWN'},
+ {intent:'WITHDRAW',score:88,tier:3,behavior:'RETREAT',anim:'IDLE',when:o=>o.self.fleeing&&(o.team.medicNear?'MEDIC_NEAR':'BADLY_HURT')},
+ {intent:'TAKE_COVER',score:84,tier:3,behavior:'COVER',anim:'COMBAT',when:o=>o.self.pinned&&'SUPPRESSED'},
+ {intent:'TREAT_MATE',score:68,tier:2,care:'team',behavior:'HEAL',anim:'ASSIST',when:o=>o.work.patient&&(o.work.assisting?'ASSISTING_OWNER':'TASK_OWNED')},
+ {intent:'RELOAD',score:62,tier:2,care:'gear',behavior:'RELOAD',anim:'COMBAT',when:o=>o.gear.reloading&&'MAGAZINE_EMPTY'},
+ {intent:'ENGAGE',score:56,tier:2,care:'task',behavior:'ATTACK',anim:'COMBAT',when:o=>o.work.target&&!o.gear.reloading&&(o.self.hiding&&o.self.moving?'MOVING_TO_COVER':o.work.medicTarget?'HIGH_VALUE_TARGET':o.work.aiming?'NEW_TARGET':o.work.bounding?o.self.moving?'BOUNDING':'COVERING_FIRE':o.self.covered?'FROM_COVER':'TARGET_VISIBLE')},
+ {intent:'DEMOLISH',score:52,tier:2,care:'task',behavior:'ATTACK_OBJECTIVE',anim:'IDLE',when:o=>o.work.demolish&&!o.work.target&&'OBJECTIVE_OPEN'},
+ {intent:'REQUEST_AID',score:40,tier:1,care:'self',extra:true,wait:true,behavior:'COMMUNICATE',anim:'IDLE',when:o=>o.self.hurt&&(o.team.helped?'AID_ACCEPTED':o.team.aid!=='BLOCKED'&&(o.team.medicNear?'MEDIC_NEAR':'NO_MEDIC'))},
+ {intent:'REQUEST_SUPPORT',score:36,tier:1,care:'resource',extra:true,ask:true,behavior:'COMMUNICATE',anim:'IDLE',when:o=>o.objective.needReserve&&!o.self.moving&&(o.objective.command==='BLOCKED'?'COMMAND_BLOCKED':'TEAM_WEAK')},
+ {intent:'CHECK_CONTACT',score:32,tier:1,care:'comm',extra:true,wait:true,behavior:'OBSERVE',anim:'IDLE',when:o=>!o.self.moving&&o.foe.confidence>.3&&(o.foe.quality==='PREVIOUS'?'LAST_SEEN':'REPORTED_BY_TEAM')},
+ {intent:'RETAKE_POINT',score:24,tier:1,care:'task',behavior:'MOVE',anim:'IDLE',when:o=>o.work.retake&&'GROUP_ASSIGNMENT'},
+ {intent:'CONTINUE_ASSIGNED_TASK',score:20,tier:1,care:'task',behavior:'MOVE',anim:'IDLE',when:o=>o.self.moving&&'TASK_STILL_VALID'},
+ {intent:'HOLD_POSITION',score:16,tier:1,care:'task',wait:true,behavior:'HOLD',anim:'IDLE',when:o=>!o.self.moving&&(o.objective.inside?'ON_OBJECTIVE':'AWAITING_CHANGE')}];
+const RULE=Object.fromEntries(RULES.map(r=>[r.intent,r])),PRIORITY=['','NORMAL','HIGH','URGENT'];
+const SoldierDecisionEngine={
+ /* now = {rule,score,t} ของเดิม คืนกฎที่เลือก พร้อมกันสลับไปมาด้วยเวลาขั้นต่ำและส่วนต่างคะแนน */
+ choose(o,role,persona,mode,now,t){
+  let best=null,mine=null;
+  for(const rule of RULES){
+   if(rule.extra&&mode==='DIRECT')continue;const reason=rule.when(o);if(!reason)continue;
+   const c={rule,reason,score:rule.score+(rule.care?6*role[rule.care]:0)};if(!best||c.score>best.score)best=c;if(now&&now.rule===rule)mine=c;
+  }
+  if(mine&&best!==mine&&best.rule.tier<=mine.rule.tier&&best.rule.tier<3){
+   const dwell=.5+.6*persona.patience,margin=2+5*persona.discipline-2*persona.adaptability;
+   if(t-now.t<dwell||best.score<mine.score+margin)return mine;
+  }
+  return best;
+ },
+ confidence(o,rule){return rule.intent==='CHECK_CONTACT'?o.foe.confidence:rule.tier>=2?1:o.objective.quality==='KNOWN'?.95:.75;}
+};
+
+/* ---------- DynamicAutonomyManager: ระดับอิสระตามบริบทคำสั่ง ไม่สุ่ม ---------- */
+const DynamicAutonomyManager={
+ mode(s){
+  const t=s.mind.t,u=s.u;
+  if(t<s.reassessUntil)return'EVENT_DRIVEN';
+  if(t<s.orderUntil)return'DIRECT';
+  return u.body||u.retake||u.pat&&!u.pat.dead?'INDEPENDENT':'GUIDED';
+ }};
+
+/* ---------- SoldierBehaviorController: แปลงการตัดสินใจเป็นคำขอด้านการแสดงผล ---------- */
+const GESTURE={ASK_AID:'call',ASK_SUPPORT:'device',CONTACT:'point',NEW_ORDER:'ack',OBJECTIVE_TAKEN:'signal',OBJECTIVE_LOST:'shake',THANKS:'nod',MATE_BACK:'patmate',MATE_DOWN:'call',ACK:'nod',AID_COMING:'signal',WELCOME:'nod',SUPPORT_HERE:'signal',NO_MEDIC:'shake',TOO_LATE:'shake'};
+class SoldierBehaviorController{
+ constructor(s){this.s=s;this.gesture=null;this.n=0;this.next=0;this.look=null;}
+ /* พูดหรือทำมือหนึ่งเรื่อง คนรักทีมสื่อสารบ่อยกว่า และไม่พูดพร้อมกันทั้งทีม */
+ express(key,force,o={}){
+  const s=this.s,t=s.mind.t;if(!force&&t<this.next||s.u.dead)return null;
+  /* shared: เรื่องของทั้งกลุ่ม คนที่ไม่ได้เป็นคนพูดยังทำท่าตอบรับ */
+  const m=s.team.comm.post(key,s.u,o);if(!m&&!o.shared)return null;
+  this.next=t+9-4*s.persona.loyalty-2*s.role.comm;if(GESTURE[key])this.gesture={id:++this.n,anim:GESTURE[key],until:t+1.6};return m;
+ }
+ apply(o){this.look=!o.self.dead&&!o.work.target&&o.foe.confidence>.2?{x:o.foe.x,y:o.foe.y,confidence:o.foe.confidence}:null;}
+}
+
+/* ---------- SoldierCognition: วงจรคิดของทหารหนึ่งคน ---------- */
+const THINK={OBSERVE:['UNDERSTAND'],UNDERSTAND:['REMEMBER'],REMEMBER:['EVALUATE'],EVALUATE:['DECIDE'],DECIDE:['ACT','WAIT','REQUEST_CLARIFICATION'],
+ ACT:['REASSESS'],WAIT:['REASSESS'],REQUEST_CLARIFICATION:['REASSESS'],REASSESS:['OBSERVE']};
+class SoldierCognition{
+ constructor(mind,u){
+  const role=mindRole(u.t);
+  Object.assign(this,{mind,u,team:mind.teams[u.side],id:'soldier_'+String(u.uid).padStart(3,'0'),roleKey:role,role:MIND_ROLE[role],persona:u.persona,state:'OBSERVE',now:null,out:null,obs:null,
+   hurt:false,moving:false,still:0,x:u.x,y:u.y,hp:u.hp,sig:-1,scan:0,sighted:false,sinceSeen:-99,stress:0,mood:'CALM',dirty:true,urgent:true,due:0,orderUntil:0,reassessUntil:0,reportAt:0,n:0,thoughts:0,inbox:[],status:null,said:new Map()});
+  this.memory=new SoldierMemory(role,u.persona);this.behavior=new SoldierBehaviorController(this);
+ }
+ go(state){if(!THINK[this.state].includes(state))return false;this.state=state;return true;}
+ medicNear(){const u=this.u;return this.team.units.some(m=>m!==u&&m.t.heal&&!m.dead&&dist(u,m)<30);}
+ /* เทียบสถานะทุกก้าวแบบถูกๆ คิดใหม่เฉพาะเมื่อเปลี่ยนจริง */
+ sense(dt){
+  const u=this.u,M=this.mind,t=M.t,p=this.persona;
+  const d=Math.hypot(u.x-this.x,u.y-this.y)/dt;this.x=u.x;this.y=u.y;
+  this.still=d>.5?0:this.still+dt;this.moving=!u.dead&&this.still<.25;
+  const loss=(this.hp-u.hp)/u.max;this.hp=u.hp;
+  if(loss>0)this.stress+=loss*1.4*(.4+p.stress);if(u.pin)this.stress+=.12*p.stress*dt;
+  this.stress=unit01(this.stress-(.02+.05*p.confidence)*dt);
+  const s=this.stress,m=this.mood;
+  this.mood=s>(m==='SHAKEN'?.55:.7)?'SHAKEN':s>(m==='CALM'?.35:.22)?'TENSE':u.tgt?'FOCUSED':'CALM';
+  const r=u.hp/u.max,low=.35+.1*this.role.self,hurt=u.hp>0&&(this.hurt?r<low+.2:r<low);
+  if(hurt!==this.hurt){this.hurt=hurt;M.emit('CHARACTER_CONDITION_CHANGED',{unit:u,data:{hurt},reach:'self'});}
+  if(u.scan!==this.scan){this.scan=u.scan;this.look();}
+  const tgt=u.tgt&&!u.tgt.dead,b=v=>v?1:0,
+   hot=b(u.dead)|b(u.pin)<<1|b(u.flee>0)<<2|b(u.body)<<3|b(u.pat&&!u.pat.dead)<<4|b(u.reloading>0)<<5|b(tgt)<<6|b(u.shot>0)<<7|b(tgt&&u.ready>0)<<8|b(tgt&&u.hiding)<<9|b(this.moving)<<10|b(u.retake)<<11;
+  if(hot!==this.sig){if((hot^this.sig)&0x1ff)this.urgent=true;this.dirty=true;this.sig=hot;}
+ }
+ /* รับผลการมองจาก battle() ซึ่งตรวจระยะและแนวสายตาแล้ว ไม่คำนวณซ้ำ */
+ look(){
+  const u=this.u,t=this.mind.t,L=u.seen;
+  if(L.length){
+   const list=L.length>4?L.slice().sort((a,b)=>dist(u,a)-dist(u,b)).slice(0,4):L;for(const f of list)this.memory.saw(f,t);
+   if(t-this.sinceSeen>5)this.mind.emit('CONTACT',{unit:u,data:list,reach:'near'});
+   this.sinceSeen=t;
+  }
+ }
+ /* เหตุการณ์ที่มาถึงคนนี้ */
+ hear(e){
+  const u=this.u,t=this.mind.t,B=this.behavior,C=this.team.comm,src=e.unit;
+  if(e.type==='CONTACT'){if(src!==u){for(const f of e.data)if(!f.dead)this.memory.heard(f,{x:f.x,y:f.y,t});if(!u.tgt)this.dirty=true;}else if(t>=this.reportAt){this.reportAt=t+12-6*this.role.comm;const m=B.express('CONTACT',false,{topic:'contact:'+e.data[0].uid});if(m)C.answer(m);}return;}
+  this.memory.event(e.type,t,src?src.uid:null);this.dirty=true;
+  if(e.type==='PLAYER_COMMAND_RECEIVED'){this.orderUntil=t+3;this.urgent=true;if(e.data.kind==='RELEASE_RESERVE'){if(u.zone===undefined&&this.lead(e))B.express('SUPPORT_HERE',true,{topic:e.data.id});}else if(this.lead(e))B.express('NEW_ORDER',false,{topic:'order',shared:true});}
+  else if(e.type==='OBJECTIVE_CHANGED'){this.urgent=true;if(this.lead(e))B.express(e.data.good?'OBJECTIVE_TAKEN':'OBJECTIVE_LOST',true,{topic:'objective',shared:true});}
+  else if(e.type==='TASK_INTERRUPTED'){this.reassessUntil=t+1;if(e.data.kind==='REVIVE'&&e.data.reason==='DANGER')B.express('CANT_REACH',true);else if(e.data.kind==='REVIVE'&&e.data.reason==='TOO_LATE')B.express('TOO_LATE',true);}
+  else if(e.type==='ASSISTANCE_ACCEPTED'){const med=e.data;C.reply('AID_COMING',med,u,.4,{topic:`coming:${med.uid}:${u.uid}`},()=>med.pat===u&&!med.body);}
+  else if(e.type==='RESOURCE_CHANGED'){if(!e.data.medics&&this.lead(e))B.express('NO_MEDIC',true,{topic:'nomedic'});}
+  else if(e.type==='TASK_COMPLETED'&&e.data.kind!=='RETAKE'){this.memory.bond(e.data.target,.2);const rev=e.data.kind==='REVIVE',m=rev?B.express('MATE_BACK',true,{to:e.data.target}):null,o=this.mind.of(e.data.target);if(o){o.memory.bond(u,rev?.6:.3);o.memory.event('INTERACTION_COMPLETED',t,u.uid);const th=m?m.thread:'';C.reply('THANKS',o.u,u,rev?1.2:.2,{thread:th});if(this.persona.loyalty>.5)C.reply('WELCOME',u,o.u,rev?2.8:1.8,{thread:th},()=>!u.tgt&&!u.body&&C.topics.has('THANKS:'+o.u.uid)&&C.topics.get('THANKS:'+o.u.uid).msg.t>=t);}}
+  else if(e.type==='TEAM_MEMBER_DOWN'&&src!==u){this.stress=unit01(this.stress+.12*(.4+this.persona.stress)*(.5+this.persona.loyalty*.5+(this.memory.bonds.get(src.uid)||0)));if(!u.tgt&&this.role.team>=.5&&dist(u,src)<15)B.express('MATE_DOWN',false,{topic:'down:'+src.uid});}
+ }
+ /* เหตุการณ์ระดับทีม ให้คนเดียวต่อกลุ่มโซนเป็นคนตอบ ไม่ใช่ทุกคนพร้อมกัน */
+ lead(e){return!this.u.tgt&&!this.team.units.some(m=>m!==this.u&&!m.dead&&m.zone===this.u.zone&&m.uid<this.u.uid);}
+ think(){
+  const M=this.mind,t=M.t,p=this.persona,first=!this.out;
+  if(!first)this.go('REASSESS');this.go('OBSERVE');
+  const o=this.obs=SoldierPerception.observe(this);this.go('UNDERSTAND');this.go('REMEMBER');this.go('EVALUATE');
+  const mode=DynamicAutonomyManager.mode(this),c=SoldierDecisionEngine.choose(o,this.role,p,mode,this.now,t),r=c.rule;this.go('DECIDE');
+  const changed=!this.now||this.now.rule!==r;if(changed)this.now={rule:r,t};
+  this.go(r.ask?'REQUEST_CLARIFICATION':r.wait?'WAIT':'ACT');
+  if(r.intent==='REQUEST_AID'&&!o.team.helped&&this.team.request(this.u))this.behavior.express('ASK_AID',true,{topic:'aid:'+this.u.uid});
+  if(r.intent==='REQUEST_SUPPORT'&&this.team.needReserve&&!this.team.comm.holding('support'))this.behavior.express('ASK_SUPPORT',false,{topic:'support'});
+  const task=[...this.team.tasks.values()].find(k=>k.owner===this.u||k.helpers.includes(this.u)),
+   outcome=r.ask?'REQUEST_PLAYER_INPUT':r.intent==='REQUEST_AID'?'REQUEST_ASSISTANCE':o.team.aid==='BLOCKED'?'MARK_BLOCKED':task&&task.tries>1&&r.behavior==='REVIVE'?'RETRY':mode==='EVENT_DRIVEN'?'REASSESS':r.wait?'WAIT':null;
+  const prev=this.out;
+  if(!prev||changed||prev.reason!==c.reason)this.n++;
+  /** @type {Decision} */
+  this.out={characterId:this.id,decisionId:`${this.id}_d${this.n}`,intent:r.intent,behavior:r.behavior,reason:c.reason,priority:PRIORITY[r.tier],confidence:SoldierDecisionEngine.confidence(o,r),autonomyMode:mode,
+   cognitiveState:this.state,expectedAnimation:o.self.dead?'FALL':o.self.moving?'MOVE':r.anim,mood:this.mood,outcome,requiresPlayerAttention:!!r.ask,task:task?task.key:null,objective:o.objective.name,t};
+  if(!prev||prev.decisionId!==this.out.decisionId)keep(this.memory.decisions,{t,intent:r.intent,reason:c.reason,mode},8);
+  this.behavior.apply(o);this.dirty=this.urgent=false;this.thoughts++;
+  this.due=t+1+.8*p.patience;this.next=t+.25;
+ }
+}
+
+/* ---------- BattleMind: คิวเหตุการณ์และการแบ่งเวลาคิดของทั้งสนาม ---------- */
+const THINK_MAX=10;
+class BattleMind{
+ constructor(G){
+  this.G=G;this.t=0;this.queue=[];this.soldiers=[];this.map=new Map();this.turn=0;this.idx=0;this.done=false;this.released={};
+  this.teams={att:new TeamCoordinator(this,'att'),def:new TeamCoordinator(this,'def')};
+  this.enlist();
+  this.teams.att.commands.receive('ATTACK_OBJECTIVE','commander',0);this.teams.def.commands.receive('DEFEND_OBJECTIVE','commander',0);
+ }
+ of(u){return this.map.get(u);}
+ enlist(){
+  const G=this.G;for(let i=this.soldiers.length;i<G.units.length;i++){const u=G.units[i];u.uid=i+1;const s=new SoldierCognition(this,u);u.mind=s;this.soldiers.push(s);this.map.set(u,s);}
+  for(const k in this.teams)this.teams[k].units=G.units.filter(u=>u.side===k);
+ }
+ emit(type,e){this.queue.push({type,...e});}
+ reinforce(side){this.enlist();const T=this.teams[side],c=T.commands.receive('RELEASE_RESERVE','commander',null,this.t);T.needReserve=false;T.commands.set(c,'COMPLETED','DEPLOYED',this.t);}
+ /* ส่งเหตุการณ์เฉพาะคนที่เกี่ยวข้อง */
+ dispatch(){
+  for(let i=0;i<this.queue.length&&i<500;i++){const e=this.queue[i];
+   if(e.reach==='self'){const s=this.of(e.unit);if(s)s.hear(e);continue;}
+   const side=e.side||e.unit.side,far=e.type==='CONTACT'?RADIO:30;for(const u of this.teams[side].units)if(!u.dead&&(e.reach==='team'||dist(u,e.unit)<=far))this.of(u).hear(e);
+  }
+  this.queue.length=0;
+ }
+ objective(){
+  const G=this.G;if(G.idx===this.idx)return;const up=G.idx>this.idx,old=this.idx,t=this.t;this.idx=G.idx;
+  for(const side of['att','def']){
+   const C=this.teams[side].commands,c=C.current(),kind=side==='att'?'ATTACK_OBJECTIVE':'DEFEND_OBJECTIVE',good=up===(side==='att');
+   if(c){if(side==='att'&&up)C.set(c,'COMPLETED','OBJECTIVE_TAKEN',t);else C.set(c,'PAUSED',up?'OBJECTIVE_LOST':'POINT_A_LOST',t);}
+   if(G.idx<2){const p=C.paused(G.idx);if(p){C.set(p,'ACTIVE','RESUMED',t);}else C.receive(kind,'commander',G.idx,t);}
+   this.emit('OBJECTIVE_CHANGED',{side,data:{from:old,to:G.idx,good},reach:'team'});
+  }
+ }
+ step(dt){
+  if(this.done)return;const G=this.G;this.t+=dt;
+  for(const s of this.soldiers){const u=s.u,was=s.wasDead;s.wasDead=!!u.dead;s.sense(dt);
+   if(!was&&u.dead){this.emit('TEAM_MEMBER_DOWN',{unit:u,reach:'near'});for(const o of this.soldiers)if(o.u.side!==u.side&&(o.u.seen.includes(u)||o.u.tgt===u))o.memory.forget(u);}
+   else if(was&&!u.dead)this.emit('TEAM_MEMBER_STATUS_CHANGED',{unit:u,data:{revived:true},reach:'near'});}
+  this.objective();
+  for(const k in this.teams)this.teams[k].step(dt,this.teams[k].units);
+  if(G.over){this.done=true;for(const side of['att','def']){const C=this.teams[side].commands,c=C.current();if(c)C.set(c,G.winner===side?'COMPLETED':'CANCELLED','BATTLE_OVER',this.t);}}
+  this.dispatch();
+  /* เรื่องด่วนคิดทันที ที่เหลือเฉลี่ยกันคิดไม่เกินจำนวนต่อก้าว */
+  let left=THINK_MAX;const L=this.soldiers,n=L.length;for(const s of L)if(s.urgent)s.think();
+  for(let i=0;i<n&&left>0;i++){const s=L[(this.turn+i)%n];if((s.dirty&&this.t>=(s.next||0))||(!s.u.dead&&this.t>=s.due)){s.think();left--;if(!left)this.turn=(this.turn+i+1)%n;}}
+  for(const k in this.teams)this.teams[k].comm.step();
+ }
+}
+const mindOf=G=>G.mind||(G.mind=new BattleMind(G));
+function tick(G,dt){if(G.over)return;const M=mindOf(G);battle(G,dt);M.step(dt);}
+
+function botArmy(rand=Math.random){
  const zones=[[],[],[]],reserve=[];let money=BUDGET,res=0;
- const pick=(max)=>{const c=UNITS.filter(u=>u.cost<=max);return c.length?c[Math.random()*Math.min(c.length,c.length)|0]:null;};
+ const pick=(max)=>{const c=UNITS.filter(u=>u.cost<=max);return c.length?c[rand()*Math.min(c.length,c.length)|0]:null;};
  while(res<400){const u=pick(Math.min(250,RES_MAX-res,money));if(!u)break;reserve.push(u.id);res+=u.cost;money-=u.cost;}
- for(let k=0;;k++){const u=Math.random()<.5?UNITS[[0,0,1,2,3][Math.random()*5|0]]:pick(money);
+ for(let k=0;;k++){const u=rand()<.5?UNITS[[0,0,1,2,3][rand()*5|0]]:pick(money);
   if(!u||u.cost>money){if(money<100)break;continue;}
-  const z=u.role==='snp'?2:[0,0,0,1,2][Math.random()*5|0];if(zones[z].length>=ZONE_CAP)continue;zones[z].push(u.id);money-=u.cost;}
+  const z=u.role==='snp'?2:[0,0,0,1,2][rand()*5|0];if(zones[z].length>=ZONE_CAP)continue;zones[z].push(u.id);money-=u.cost;}
  return {zones,reserve};
 }

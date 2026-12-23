@@ -169,6 +169,10 @@ kbd{font:700 1rem/1 var(--display);background:#0d0f11;border:1px solid var(--ste
 .motes i{position:absolute;bottom:-10px;width:4px;height:4px;background:#ffd98a;animation:mote linear infinite}
 .lose .motes i{background:#ff6a4a}
 
+/* โหมดตรวจ AI (?debug=ai) */
+.aidebug{position:fixed;left:8px;top:90px;z-index:20;margin:0;padding:8px 10px;max-width:min(92vw,620px);max-height:70vh;overflow:hidden;background:#0c0e11d9;color:#d7f5c8;font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
+.aidebug[hidden]{display:none}
+
 #boot,#fatal{position:fixed;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:1rem;text-align:center;background:#15171a;padding:1.5rem}
 #boot .logo{font-size:3.4rem}
 
