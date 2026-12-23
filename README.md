@@ -29,9 +29,14 @@ npm run deploy           # ขึ้นเว็บจริง
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
 - `js/three.min.js` Three.js r128
 - `sw.js` เก็บไฟล์ไว้เล่นออฟไลน์
+- `steel_onslaught_maps/` ต้นฉบับผัง 16 แบบ `node tools/import-maps.mjs` นำเข้า `js/sim.js` (ไม่ขึ้นเว็บ)
+- `tools/` สคริปต์นำเข้าผัง และ `balance.mjs` จำลองบอตสู้บอต (ไม่ขึ้นเว็บ)
+- `tests/` ชุดทดสอบ รันด้วย `npm test`
 - `cloudflare.config.ts`, `.assetsignore` การตั้งค่า deploy
 
 ## เอกสาร
 
 - [feature.md](feature.md) เกมทำอะไรได้บ้าง และอะไรที่ยังไม่มี
 - [spec.md](spec.md) กติกา ค่าตัวเลข และการทำงานภายใน
+- [docs/assets.md](docs/assets.md) ของในฉาก แกลเลอรี และวิธีเพิ่มชนิดใหม่
+- [docs/performance.md](docs/performance.md) ผลวัดเฟรมเรตและสมดุล
