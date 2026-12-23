@@ -19,6 +19,15 @@
  .team small{display:none}
 }
 
+/* จอแคบ: แผงข้อมูลเปิดเต็มกรอบหน้าการ์ด ปิดแล้วกลับมาที่การ์ดเดิม */
+@media (max-width:1020px),(max-height:520px){
+ #faction.open .codex{grid-template-columns:1fr}
+ #faction.open #fdock{position:absolute;inset:0;z-index:2;background:#121417}
+ #fdock #info{height:100%}
+ #ftabs,#froles{flex-wrap:nowrap}#ftabs{overflow-x:auto;scrollbar-width:none}#ftabs .btn{flex:none}
+ .fbar{flex-wrap:nowrap}#froles .btn{width:2.3rem}
+}
+
 /* มือถือแนวนอน */
 @media (max-height:520px) and (min-width:560px){
  .hint.opt-h,#intelbox .hint{display:none}
@@ -60,6 +69,7 @@
  .goals{display:flex;flex-wrap:wrap;gap:0 1.2rem;font-size:.875rem}
  .gain{font-size:1.25rem}
  .screen>.panel .phead{margin-bottom:.2rem}
+ #fnote{display:none}.tabs{margin-bottom:.2rem}.art{height:6.4rem}.tcard{gap:.1rem}
 }
 
 /* มือถือแนวตั้ง: รายชื่อทหารเป็นแถบเลื่อนด้านล่าง */
@@ -113,6 +123,8 @@
  #menu .box{width:100%;margin:0}#menu .brand{margin-bottom:1rem}#menu .emblem{width:88px;height:88px}.logo{font-size:3.6rem}
  .pick{grid-template-columns:repeat(2,1fr)}.pick.three button{font-size:.875rem}
  .pick:not(.three) button{flex-direction:row;padding:.4rem .6rem}
+ .fbar{flex-direction:column}#froles .btn{flex:1}
+ #fbody{grid-template-columns:repeat(auto-fill,minmax(min(9.5rem,46%),1fr));gap:.5rem;padding:.3rem}.tcard .who{font-size:.7rem}
  .setgrid{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.4rem}
  .setgrid nav{grid-template-columns:repeat(4,1fr);border:0;padding:0}.setgrid nav .btn{justify-content:center;padding:0;font-size:.875rem}.setgrid nav .ic{display:none}
  .opt{flex-wrap:wrap;padding:.3rem 0}.opt>span:first-child{width:100%}

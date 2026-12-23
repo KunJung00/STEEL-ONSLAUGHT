@@ -336,6 +336,46 @@ function sprite(id,d,an,f=0,look=7){const n=[id,d,an,f,look].join();let c=cells.
 function paint(cv,src,sx=0,sy=0,sw=SP,sh=SP){cv.width=sw;cv.height=sh;const g=cv.getContext('2d');g.clearRect(0,0,sw,sh);g.drawImage(src,-sx,-sy);}
 function portrait(id,full){const c=el('canvas','px');if(full)paint(c,sprite(id,1,'idle'));else paint(c,sprite(id,1,'idle'),12,2,24,24);return c;}
 const roleIcon=t=>t.name==='Shield Guard'?'guard':t.role;
+/* ---------- ระดับทหาร (Tier) ----------
+   เพิ่มระดับใหม่ = เพิ่มหนึ่งแถว  c สีสว่าง หลัก มืด  orn ลายมุมกรอบซ้ายบน [พื้น, แสง] (อีกสามมุมกลับด้านให้เอง)
+   bg ลายหลังตัวทหาร และ fx เอฟเฟกต์ ชื่อทั้งสองตรงกับ data-bg / data-fx ใน screens.css */
+const TIERS={
+ 1:{n:'Common',c:['#d5d9dc','#8b9298','#3c4247'],bg:'plain',fx:'none',orn:['M4 4H7V7H4Z','M5 5H6V6H5Z']},
+ 2:{n:'Uncommon',c:['#b4e67c','#5a9c34','#24481a'],bg:'hatch',fx:'none',orn:['M3 3H11V5H5V11H3Z','M6 6H9V7H7V9H6Z']},
+ 3:{n:'Rare',c:['#9ccbff','#3a7bd0','#17335f'],bg:'grid',fx:'scan',orn:['M3 3H12V4H10V5H8V6H7V7H6V8H5V10H4V12H3Z','M4 4H7V5H5V7H4Z']},
+ 4:{n:'Epic',c:['#deb0ff','#8a45c4','#3a1a5c'],bg:'gem',fx:'pulse',orn:['M3 3H12V5H9V6H10V7H11V9H9V11H7V10H6V9H5V12H3Z','M7 7H9V9H7Z']},
+ 5:{n:'Legendary',c:['#ffeaa8','#dca032','#6b4310'],bg:'rays',fx:'shine',laurel:true,orn:['M3 3H12V6H10V5H9V7H8V8H7V9H5V10H6V12H3Z','M4 4H7V5H5V7H4ZM9 3H11V4H9ZM3 9H4V11H3Z']}
+};
+/* ระดับที่ยังไม่มีแถวใช้หน้าตาของระดับสูงสุดที่มี */
+const tierOf=n=>TIERS[n]||TIERS[Math.max(...Object.keys(TIERS))];
+function tierFrame({c:[l,m,d],orn}){
+ const p=(f,q)=>`<path fill="${f}" fill-rule="evenodd" d="${q}"/>`,IN='M4 3H28V4H29V28H28V29H4V28H3V4H4Z',o=p(m,orn[0])+p(l,orn[1]);
+ return`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" shape-rendering="crispEdges">${p('#08090b','M3 0H29V1H30V2H31V3H32V29H31V30H30V31H29V32H3V31H2V30H1V29H0V3H1V2H2V1H3Z'+IN)}${p(m,'M3 1H29V2H30V3H31V29H30V30H29V31H3V30H2V29H1V3H2V2H3Z'+IN)}${p(l,'M3 1H29V2H3ZM1 3H2V29H1Z')}${p(d,'M3 30H29V31H3ZM30 3H31V29H30Z')}${o}<g transform="matrix(-1 0 0 1 32 0)">${o}</g><g transform="matrix(1 0 0 -1 0 32)">${o}</g><g transform="matrix(-1 0 0 -1 32 32)">${o}</g></svg>`)}")`;
+}
+for(const k in TIERS)TIERS[k].frame=tierFrame(TIERS[k]);
+function tierStyle(e,n){const t=tierOf(n);t.c.forEach((c,i)=>e.style.setProperty('--t'+(i+1),c));e.style.setProperty('--tf',t.frame);e.dataset.bg=t.bg;e.dataset.fx=t.fx;return e;}
+/* ช่อมะกอกหลังตัวทหาร */
+function laurel(){
+ const c=el('canvas','px laurel');c.width=c.height=48;const g=c.getContext('2d');
+ for(const[col,o]of[['#6b4310',1],['#c48f34',0]])g.drawImage(layer(48,col,q=>{for(const s of[-1,1])for(let i=0;i<8;i++){const a=.35+i*.3,x=24+s*Math.sin(a)*20,y=24+Math.cos(a)*20+o;for(const k of[-.75,.75]){q.beginPath();q.ellipse(x+s*k*2,y,2.5,.95,s*(Math.PI/2-a+k),0,7);q.fill();}}}),0,0);
+ return c;
+}
+/* ค่าที่แสดงบนการ์ดและแผงข้อมูล: [ชื่อค่าใน UNITS, ไอคอน, ป้าย, รูปแบบ] ตัวเลขอ่านจาก UNITS เสมอ */
+const STATS=[
+ ['hp','heart','พลังชีวิต'],['dmg','attack','ดาเมจต่อนัด',v=>+v.toFixed(1)],['rps','rate','นัด/วินาที'],['rng','range','ระยะยิง'],
+ ['spd','speed','ความเร็ว',v=>+v.toFixed(2)],['def','shield','ลดดาเมจ',v=>Math.round(v*100)+'%'],['mag','ammo','กระสุน'],['cost','coin','ราคา'],['heal','med','รักษา/วินาที']];
+const statText=(s,v)=>String(s[3]?s[3](v):v);
+function soldierCard(t){
+ const T=tierOf(t.tier),cv=portrait(t.id,true);
+ const e=tierStyle(el('button','tcard',
+  el('span','tb',`TIER ${t.tier}`),
+  el('span','art',T.laurel&&laurel(),cv,el('small','',t.code)),
+  el('strong','',t.name),el('span','who',icon(roleIcon(t)),`${ROLE[t.role]} · ${t.fac}`),
+  el('span','nums',...STATS.filter(s=>s[0]!=='heal').map(s=>{const b=el('span',s[0],icon(s[1]),el('b','',statText(s,t[s[0]])));b.title=s[2];return b;})),
+  el('span','pas',icon('star'),passiveOf(t).n),el('span','rar',T.n)),t.tier);
+ e.setAttribute('aria-label',`${t.name} Tier ${t.tier} ${T.n} ${ROLE[t.role]} ${t.fac}`);e.setAttribute('aria-pressed','false');
+ e.onclick=()=>{openInfo(t.id,null,{e,cv});sfx('select');};return e;
+}
 /* ---------- พื้นผิวพิกเซลวาดมือ ---------- */
 const h2=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296;};
 /* noise ที่ต่อขอบได้เมื่อวนทุก P ช่อง */
@@ -1477,7 +1517,7 @@ function choose(i){sel=i;[...$('cards').children].forEach((e,k)=>{e.classList.to
 /* การ์ดทหาร: แตะเลือก แตะสองครั้งวางอัตโนมัติ หรือลากไปที่โซน */
 UNITS.forEach((u,i)=>{
  const inf=el('span','inf',icon('info'));inf.setAttribute('role','button');inf.setAttribute('aria-label','ข้อมูล '+u.name);inf.onpointerdown=e=>e.stopPropagation();inf.onclick=()=>{select(null);openInfo(i,null);};
- const d=el('div','card',portrait(i),el('div','nm',u.name,el('small','',icon(roleIcon(u)),`T${u.tier} · ${u.cost}`)),el('div','qty'),inf);
+ const d=el('div','card',portrait(i),el('div','nm',u.name,el('small','',icon(roleIcon(u)),tierStyle(el('b','tno',`T${u.tier}`),u.tier),`· ${u.cost}`)),el('div','qty'),inf);
  d.tabIndex=0;d.setAttribute('role','button');let down=null,last=0,ghost=null;const drop_=()=>{down=null;if(ghost){ghost.remove();ghost=null;}};
  d.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];choose(i);d.setPointerCapture(e.pointerId);});
  d.addEventListener('pointermove',e=>{if(!down)return;if(!ghost&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>20){ghost=portrait(i,true);ghost.id='ghost';document.body.append(ghost);}if(ghost)ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;});
@@ -1490,13 +1530,13 @@ UNITS.forEach((u,i)=>{
  $('cards').append(d);
 });
 function toggles(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic,cls])=>{const b=el('button',(get()===k?'on ':'')+(cls||''),icon(ic),n&&el('span','',n));b.setAttribute('aria-label',n||ROLE[k]||k);b.title=n||ROLE[k];b.onclick=()=>{set(k);refresh();};return b;}));}
-function intelText(){const all=enemy.zones.flat();return intel===0?'ยังไม่ทราบกำลังศัตรู':intel===1?`ศัตรูประมาณ ${Math.round(all.length/5)*5} คน`:intel===2?'ศัตรูมี '+[...new Set(all.map(i=>ROLE[UNITS[i].role]))].join(', '):`ศัตรู ${all.length} คน: `+[1,2,3,4,5].map(t=>`T${t}×${all.filter(i=>UNITS[i].tier===t).length}`).join(' ');}
+function intelText(){const all=enemy.zones.flat();return intel===0?'ยังไม่ทราบกำลังศัตรู':intel===1?`ศัตรูประมาณ ${Math.round(all.length/5)*5} คน`:intel===2?'ศัตรูมี '+[...new Set(all.map(i=>ROLE[UNITS[i].role]))].join(', '):`ศัตรู ${all.length} คน: `+Object.keys(TIERS).map(t=>`T${t}×${all.filter(i=>UNITS[i].tier==t).length}`).join(' ');}
 function groupChips(list,fn){const m=new Map();for(const id of list)m.set(id,(m.get(id)||0)+1);return[...m].map(([id,n])=>{const c=el(fn?'button':'span','chip',portrait(id),`×${n}`);c.title=UNITS[id].name;if(fn){c.setAttribute('aria-label',`นำ ${UNITS[id].name} ออกจากสำรอง`);c.onclick=()=>fn(id);}return c;});}
 function refresh(){
  if(phase!=='prep')return;
  const left=BUDGET-spent(),res=cost(army.reserve);
  toggles($('dest'),[['f','ลงสนาม','deploy'],['r','สำรอง','reserve','res']],()=>toReserve?'r':'f',v=>toReserve=v==='r');
- toggles($('filters'),[['all','','all'],['inf','','inf'],['snp','','snp'],['hvy','','hvy'],['med','','med']],()=>filter,v=>filter=v);$('filters').firstChild.title='ทั้งหมด';$('filters').firstChild.setAttribute('aria-label','ทั้งหมด');
+ toggles($('filters'),[['all','','all'],...Object.keys(ROLE).map(r=>[r,'',r])],()=>filter,v=>filter=v);$('filters').firstChild.title='ทั้งหมด';$('filters').firstChild.setAttribute('aria-label','ทั้งหมด');
  [...$('cards').children].forEach((c,i)=>{const n=available(i);c.hidden=filter!=='all'&&UNITS[i].role!==filter;c.classList.toggle('none',!n);c.querySelector('.qty').textContent='×'+n;});
  $('money').textContent=`${spent().toLocaleString()} / ${BUDGET.toLocaleString()}`;$('moneybar').style.width=spent()/BUDGET*100+'%';
  $('fielded').textContent=`ในสนาม ${placed()} / ${3*ZONE_CAP} คน`;$('resmoney').textContent=`สำรอง ${res} / ${RES_MAX}`;
@@ -1567,27 +1607,36 @@ function unitHud(){
 
 /* ---------- ข้อมูลหน่วยแบบละเอียด ---------- */
 let anim='idle',live=null;
-const PCT=v=>Math.round(v*100)+'%';
-function openInfo(id,u){
- const t=UNITS[id],hp=el('b'),st=el('b'),am=el('b');live={t,u,hp,st,am,cv:[]};
+/* card = การ์ดที่กดเปิด จะถูกไฮไลต์และขยับตามท่าที่เลือก */
+function openInfo(id,u,card){
+ closeInfo();
+ const t=UNITS[id],T=tierOf(t.tier),pas=passiveOf(t),hp=el('b'),st=el('b'),am=el('b');live={t,u,hp,st,am,cv:[],card};
  const row=(ic,n,v,c)=>el('div',c||'',icon(ic),n,v instanceof Node?v:el('b','',String(v)));
  const big=el('canvas','px'),shield=u&&u.side===foe;big.width=big.height=SP;live.big=big;
  const names={idle:'ยืน',walk:'เดิน',run:'วิ่ง',attack:'ยิง'},an=el('div','anims',...Object.keys(names).map(k=>{const c=el('canvas','px');c.width=c.height=SP;live.cv.push([k,c]);const b=el('button',anim===k?'on':'',c,names[k]);b.onclick=()=>{anim=k;[...an.children].forEach(e=>e.classList.toggle('on',e===b));};return b;}));
  const x=el('button','x',icon('x'));x.setAttribute('aria-label','ปิด');x.onclick=closeInfo;
- const v=u||t,rows=el('div','stats',row('heart','พลังชีวิต',hp,'hp'),row('attack','ดาเมจต่อนัด',+(u?u.dmg:t.dmg).toFixed(1)),row('rate','นัด/วินาที',t.rps),row('range','ระยะยิง',t.rng),row('speed','ความเร็ว',+v.spd.toFixed(2)),row('shield','ลดดาเมจ',PCT(v.def)),row('ammo','กระสุน',am),t.heal?row('med','รักษา/วินาที',t.heal):null,u?row('info','สถานะ',st):row('coin','ราคา',t.cost));
+ const node={hp,mag:am},rows=el('div','stats',...STATS.filter(([k])=>k==='heal'?t.heal:k!=='cost'||!u).map(s=>row(s[1],s[2],node[s[0]]||statText(s,(u&&s[0]in u?u:t)[s[0]]),s[0])),u&&row('info','สถานะ',st));
  const foot=el('div','foot');
  if(phase==='prep'&&u&&u.slot){const b=el('button','btn sm',icon('trash'),'ถอนออกจากสนาม');b.onclick=()=>{const[z,k]=u.slot;army.zones[z].splice(k,1);select(null);closeInfo();refresh();sfx('drop');};foot.append(b);}
  else if(phase==='prep'&&!u){const b=el('button','btn gold sm',icon('deploy'),toReserve?'ใส่สำรอง':'วางอัตโนมัติ');b.onclick=()=>{choose(id);autoPlace(id);};foot.append(b);}
  $('info').className='panel scroll'+(shield?' foe':'');
- $('info').replaceChildren(el('div','phead',icon(roleIcon(t)),el('span','','ข้อมูลหน่วย'),x),el('div','cols',el('div','stand',big),el('div','',el('h3','',t.name),el('div','dim',`${t.fac} · ${ROLE[t.role]} · T${t.tier}`),rows)),an,foot);
- $('info').hidden=false;drawInfo();
+ $('info').replaceChildren(el('div','phead',icon(roleIcon(t)),el('span','','ข้อมูลหน่วย'),x),el('div','cols',tierStyle(el('div','stand',el('span','tb',`TIER ${t.tier}`),big,el('span','rar',T.n)),t.tier),el('div','',el('h3','',t.name),el('div','dim',`${t.code} · ${ROLE[t.role]} · ${t.fac}`),rows)),
+  el('div','abil',icon('star','big'),el('div','',el('b','',pas.n),el('div','',pas.d(t)),t.fac in BONUS&&t.fac!=='พื้นฐาน'&&el('div','dim',`โบนัสสังกัด: ${BONUS[t.fac]}`))),an,foot);
+ /* หน้าการ์ดมีช่องของแผงเอง แผงจึงไม่ทับการ์ด */
+ const home=nav[nav.length-1]==='faction'?$('fdock'):document.body;if($('info').parentNode!==home)home.append($('info'));
+ $('faction').classList.toggle('open',home!==document.body);$('info').hidden=false;$('info').scrollTop=0;drawInfo();
+ if(card){card.e.classList.add('sel');card.e.setAttribute('aria-pressed','true');card.e.scrollIntoView({block:'nearest'});}
 }
-function closeInfo(){$('info').hidden=true;live=null;}
+function closeInfo(){
+ const c=live&&live.card;$('info').hidden=true;$('faction').classList.remove('open');
+ if(c){c.e.classList.remove('sel');c.e.setAttribute('aria-pressed','false');paint(c.cv,sprite(live.t.id,1,'idle'));if($('info').contains(document.activeElement)||document.activeElement===document.body)c.e.focus({preventScroll:true});}
+ live=null;
+}
 const FRAME={idle:['idle',330],walk:['walk',95],run:['run',80],attack:['aim',110]};
 function drawInfo(){
  if(!live)return;const{t,u}=live;
  const go=(c,k,d)=>{const[a,ms]=FRAME[k],i=reduce?0:performance.now()/ms|0,fire=k==='attack'&&(reduce||i%5<1),g=c.getContext('2d');g.clearRect(0,0,SP,SP);g.drawImage(sprite(t.id,d,fire?'shoot':a,fire||k==='attack'?0:i%ANIM[a].frames),0,0);};
- go(live.big,anim,1);for(const[k,c]of live.cv)go(c,k,k==='idle'?0:2);
+ go(live.big,anim,1);if(live.card)go(live.card.cv,anim,1);for(const[k,c]of live.cv)go(c,k,k==='idle'?0:2);
  const hp=u?`${Math.max(0,Math.ceil(u.dead?0:u.hp))}/${Math.round(u.max)}`:t.hp,am=u&&G?`${u.reloading>0?0:u.ammo}/${t.mag}`:t.mag;
  if(live.hp.textContent!=hp)live.hp.textContent=hp;if(live.am.textContent!=am)live.am.textContent=am;if(u)live.st.textContent=status(u);
 }
@@ -1622,10 +1671,16 @@ function drawHistory(){
 }
 guard($('hclear'),()=>{hist=[];store('history',hist);drawHistory();});
 const BONUS={'พื้นฐาน':'กำลังพลทั่วไป ราคาถูก ไม่มีโบนัสสังกัด',Army:'เพิ่มพลังชีวิต','Special Forces':'เพิ่มความเร็ว',Mechanized:'เพิ่มดาเมจ','Defense Corps':'เพิ่มการลดดาเมจ'};
-let fsel='พื้นฐาน';
+/* หน้าการ์ดทหาร: สังกัด บทบาท และระดับอ่านจาก UNITS ทหารใหม่จึงขึ้นเอง */
+let fsel='',frole='';
 function drawFaction(){
- $('ftabs').replaceChildren(...Object.keys(BONUS).map(f=>{const b=el('button','btn'+(f===fsel?' on':''),f);b.onclick=()=>{fsel=f;closeInfo();drawFaction();};return b;}));
- $('fbody').replaceChildren(el('p','',BONUS[fsel]+(fsel==='พื้นฐาน'?'':' สูงสุด 10% ตามสัดส่วนทหารสังกัดนี้ในกองทัพ')),el('div','fgrid',...UNITS.filter(u=>u.fac===fsel).map(u=>{const b=el('button','',portrait(u.id,true),el('div','',el('strong','',u.name),el('div','dim',`${ROLE[u.role]} · T${u.tier} · ราคา ${u.cost}`),el('div','dim',`HP ${u.hp} · ดาเมจ ${u.dmg} · ระยะ ${u.rng}`)));b.onclick=()=>openInfo(u.id,null);return b;})));
+ closeInfo();
+ const pickBtn=(on,fn,...kids)=>{const b=el('button','btn'+(on?' on':''),...kids);b.setAttribute('aria-pressed',on);b.onclick=()=>{fn();drawFaction();sfx('click');};return b;};
+ $('ftabs').replaceChildren(...['',...new Set(UNITS.map(u=>u.fac))].map(f=>pickBtn(f===fsel,()=>fsel=f,f||'ทั้งหมด')));
+ $('froles').replaceChildren(...['',...Object.keys(ROLE)].map(r=>{const b=pickBtn(r===frole,()=>frole=r,icon(r||'all'));b.title=ROLE[r]||'ทุกบทบาท';b.setAttribute('aria-label',b.title);return b;}));
+ const list=UNITS.filter(u=>(!fsel||u.fac===fsel)&&(!frole||u.role===frole)).sort((a,b)=>a.tier-b.tier||a.id-b.id);
+ $('fnote').textContent=!fsel?`ทหาร ${list.length} แบบ แตะการ์ดเพื่อดูรายละเอียด`:(BONUS[fsel]||'')+(fsel==='พื้นฐาน'?'':' สูงสุด 10% ตามสัดส่วนทหารสังกัดนี้ในกองทัพ');
+ $('fbody').replaceChildren(...(list.length?list.map(soldierCard):[el('p','dim','ไม่มีทหารบทบาทนี้ในสังกัดนี้')]));$('fbody').scrollTop=0;
 }
 
 /* ---------- ตั้งค่า ---------- */

@@ -101,7 +101,7 @@
  <nav class="list">
   <button class="btn" id="mplay"><i class="ic" data-ic="swords"></i><span>เล่น<small>PLAY</small></span></button>
   <button class="btn" id="mhistory"><i class="ic" data-ic="list"></i><span>ประวัติการรบ<small>HISTORY</small></span></button>
-  <button class="btn" id="mfaction"><i class="ic" data-ic="flag"></i><span>สังกัด<small>FACTION</small></span></button>
+  <button class="btn" id="mfaction"><i class="ic" data-ic="flag"></i><span>การ์ดทหาร<small>SOLDIERS</small></span></button>
   <button class="btn" id="msettings"><i class="ic" data-ic="gear"></i><span>ตั้งค่า<small>SETTINGS</small></span></button>
   <button class="btn" id="mexit"><i class="ic" data-ic="exit"></i><span>ออกจากเกม<small>EXIT</small></span></button>
  </nav>
@@ -134,9 +134,10 @@
 </div></div>
 
 <div id="faction" class="screen" hidden><div class="panel">
- <div class="phead"><i class="ic" data-ic="flag"></i><span>สังกัด</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
- <div class="tabs" id="ftabs"></div>
- <div class="scroll" id="fbody"></div>
+ <div class="phead"><i class="ic" data-ic="star"></i><span>การ์ดทหาร</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="fbar"><div class="tabs" id="ftabs" role="group" aria-label="สังกัด"></div><div class="tabs" id="froles" role="group" aria-label="บทบาท"></div></div>
+ <p class="hint" id="fnote"></p>
+ <div class="codex"><div class="scroll" id="fbody"></div><div id="fdock"></div></div>
 </div></div>
 
 <div id="pause" class="screen" hidden><div class="panel">
