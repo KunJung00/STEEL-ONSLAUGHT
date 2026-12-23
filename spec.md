@@ -700,6 +700,6 @@ XP ต่อรอบ (`GachaConfig.xp`) ได้ทุกโหมดและ
 
 - `npm run deploy` รัน `tools/build.mjs` แล้วใช้ Cloudflare CLI (`cf deploy --prebuilt`) อัปโหลดไฟล์เกมกับโค้ดใน `worker/` เป็น Worker ชื่อ `steel-onslaught` สคริปต์นี้คัดลอกไฟล์ตรงๆ แทน Vite หรือ Wrangler ที่ `cf` ต้องใช้เมื่อ Worker มีโค้ด
 - `npm run dev` เปิดเกมกับ API และฐานข้อมูลจำลองในเครื่อง ข้อมูลอยู่ที่ `.cloudflare/state`
-- มีไฟล์ใหม่ใน `migrations/` ต้องใช้กับฐานข้อมูลจริงก่อน deploy ด้วย `npx cf d1 migrations apply <id>` ตอนนี้ `0002_rank.sql` ยังไม่ได้ใช้กับเว็บจริง
+- มีไฟล์ใหม่ใน `migrations/` ต้องใช้กับฐานข้อมูลจริงก่อน deploy ด้วย `npx cf d1 migrations apply <id>`
 - `.assetsignore` เป็นรายการอนุญาต อัปโหลดเฉพาะ `index.html`, `sw.js`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/`
 - เบราว์เซอร์ต้องรองรับ WebGL
