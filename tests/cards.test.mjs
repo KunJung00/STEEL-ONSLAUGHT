@@ -24,10 +24,10 @@ test('แต่ละระดับมีสี ลายมุมกรอบ 
 const SPEC={'Rifleman':[1,100,10,10,0,100],'Marksman':[1,80,12.5,9,0,100],'Gunner':[1,110,9,8,0,100],'Aidman':[1,90,6,11,0,100],
  'Veteran Rifleman':[2,135,14,10,5,140],'Armored Rifleman':[2,150,12,8,15,140],'Shield Guard':[2,170,9,7,25,140],
  'Combat Medic':[3,150,9,11,10,190],'Commando':[3,170,21,13,10,190],'Grenadier':[3,130,11,9,5,190],
- 'Exo Gunner':[4,260,28,8,20,300],'Ghost Sniper':[5,220,75,12,10,420],'Fortress Gunner':[5,420,28,6,35,420]};
-test('ทหาร 100 คน ทีมละ 20 คน ชื่อไม่ซ้ำ และค่าตรงกับตาราง',()=>{
- const U=sim.UNITS;assert.equal(U.length,100);assert.equal(new Set(U.map(u=>u.name)).size,100);
- for(const t of['Wolf','Bear','Falcon','Cobra','Rhino'])assert.equal(U.filter(u=>u.team===t).length,20,t);
+ 'Exo Gunner':[4,260,28,8,20,300],'Infiltrator':[3,120,17,16,0,170],'Ghost Sniper':[5,220,75,12,10,420],'Fortress Gunner':[5,420,28,6,35,420]};
+test('ทหาร 105 คน ทีมละ 21 คน ชื่อไม่ซ้ำ และค่าตรงกับตาราง',()=>{
+ const U=sim.UNITS;assert.equal(U.length,105);assert.equal(new Set(U.map(u=>u.name)).size,105);
+ for(const t of['Wolf','Bear','Falcon','Cobra','Rhino'])assert.equal(U.filter(u=>u.team===t).length,21,t);
  for(const u of U)assert.deepEqual([u.tier,u.hp,u.dps,+(u.spd/sim.PACE).toFixed(6),+(u.def*100).toFixed(6),u.cost],SPEC[u.kind],u.name);
  for(const u of U)assert.ok(Math.abs(u.dmg*u.rps*sim.HIT*u.acc-u.dps)<1e-9,u.name);
 });
@@ -35,8 +35,8 @@ test('โบนัสทีมคิดตามสัดส่วน และ�
  const id=n=>sim.UNITS.find(u=>u.name===n).id,mk=(n,...army)=>sim.makeUnit(army.map(id),id(n),'att',0,0,()=>.5);
  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ${b}`);
  near(mk('Cliff','Cliff').max,110);near(mk('Cliff','Cliff','Ridge').max,105);near(mk('Ridge','Cliff','Ridge').max,100);
- near(mk('Nitro','Nitro').spd,3.3);near(mk('Bruno','Bruno').dps,11);near(mk('Fang','Fang').def,.15);near(mk('Wren','Wren','Ridge').def,.05);
- const w=mk('Ridge','Ridge'),r=sim.UNITS[id('Ridge')];assert.deepEqual([w.max,w.spd,w.dps,w.dmg,w.def],[r.hp,r.spd,r.dps,r.dmg,r.def]);
+ near(mk('Nitro','Nitro').spd,3.6);near(mk('Bruno','Bruno').dps,11.2);near(mk('Nitro','Nitro').dps,11.6);near(mk('Fang','Fang').def,.18);near(mk('Wren','Wren','Ridge').def,.065);
+ const w=mk('Ridge','Ridge'),r=sim.UNITS[id('Ridge')];near(w.rng,r.rng*1.05);assert.deepEqual([w.max,w.spd,w.dps,w.dmg,w.def],[r.hp,r.spd,r.dps,r.dmg,r.def]);
 });
 test('ระเบิดของ Grenadier โดนไม่เกิน 3 เป้าในรัศมี',()=>{
  const id=n=>sim.UNITS.find(u=>u.name===n).id;let most=0;

@@ -145,3 +145,16 @@
  *,*::before,*::after{animation:none!important;transition:none!important}
  .motes{display:none}
 }
+
+/* คำสั่งหมู่และการ์ดเสริมบนจอเล็ก */
+@media (max-height:520px) and (min-width:560px){
+ #supline>span{display:none}#supbuy{margin:0;width:100%}#supbuy .btn{flex:1;min-width:0;padding:0;font-size:.8rem}
+ #squads,#support,#orders{border-width:4px;border-image-width:4px}
+ #squads .btn,#support .btn{min-height:2rem;font-size:.65rem}#squads .btn small,#support .btn>span{display:none}#support .btn{flex-direction:row}
+ #orders .btn{min-height:2.1rem}#rdock{gap:2px}#rdock #reserve{border-width:4px;border-image-width:4px}#release{min-height:2.25rem}
+}
+@media (max-width:900px) and (orientation:portrait){
+ #squads,#support,#orders,#rdock #reserve{border-width:4px;border-image-width:4px}
+ #squads .btn,#support .btn{min-height:2.4rem;flex-direction:row;gap:.3rem}#squads .btn small{display:none}#support .btn>span{display:none}
+ #orders .btn,#release{min-height:2.5rem}
+}

@@ -31,6 +31,7 @@ const ICON={
  snp:{f:'M0 9H5V8H16V10H7V13H5V11L0 13ZM4 4H11V6H4ZM6 6H7V8H6ZM9 6H10V8H9Z'},
  med:{f:'M6 1H10V6H15V10H10V15H6V10H1V6H6Z'},
  hvy:{f:'M0 4H10V5H16V8H10V9H8L11 14H9L7 10L4 14H2L4 9H0Z'},
+ run:{f:'M9 0H13V4H9ZM6 5H11L13 8H16V10H12L10 8L9 11L12 13V16H10V14L7 12L5 16H2L5 10L6 7L4 8V11H2V7Z'},
  gre:{f:'M6 1H11V3H9V4H11L13 7V12L11 15H5L3 12V7L5 4H6ZM12 2H14V7H13V4H12ZM5 8V9H11V8ZM5 11V12H11V11Z'},
  guard:{f:'M3 1H13V11L8 15L3 11ZM5 4V6H11V4Z'},
  shield:{f:'M8 1L14 3V8C14 12 11 14 8 15C5 14 2 12 2 8V3Z'},
@@ -71,7 +72,10 @@ const ICON={
  dice:{f:'M1 1H15V15H1ZM3 3V6H6V3ZM10 3V6H13V3ZM6.5 6.5V9.5H9.5V6.5ZM3 10V13H6V10ZM10 10V13H13V10Z'},
  skull:{f:'M3 1H13L15 4V10L12 11V15H4V11L1 10V4ZM4 5V9H7V5ZM9 5V9H12V5Z'},
  cloud:{f:'M4 4H6V2H11V4H13V6H15V10H1V6H4ZM3 12H5V15H3ZM7 12H9V15H7ZM11 12H13V15H11Z'},
- clock:{s:'M8 2A6 6 0 1 0 8 14A6 6 0 1 0 8 2M8 4V8H11',w:1.7}
+ clock:{s:'M8 2A6 6 0 1 0 8 14A6 6 0 1 0 8 2M8 4V8H11',w:1.7},
+ plane:{f:'M7 0H9V5L16 9V11L9 9V13L11 15V16L8 15L5 16V15L7 13V9L0 11V9L7 5Z'},
+ bomb:{f:'M7 6A5 5 0 0 1 7 16A5 5 0 0 1 7 6ZM9 4H13V8L11 9L9 7ZM12 1H14V3H12ZM14 4H16V6H14Z'},
+ tank:{f:'M4 3H10V6H16V8H10V9H13L16 11V13L14 15H2L0 13V11L3 9H4Z'}
 };
 for(const k in ICON){
  const c=layer(16,'#ffffff',g=>{const i=ICON[k];if(i.f)g.fill(new Path2D(i.f));if(i.s){g.lineWidth=i.w;g.stroke(new Path2D(i.s));}});
@@ -150,7 +154,7 @@ const RAMP={
 for(const k in RAMP)RAMP[k]=RAMP[k].map(rgb);
 /* ทีมกำหนดสีเสื้อ [เสื้อ, กางเกง] ประเภทกำหนดหมวกและเกราะ */
 const KIT={Wolf:['grey','greyD'],Bear:['brown','brownD'],Falcon:['khaki','khakiD'],Cobra:['green','greenD'],Rhino:['black','blackD']};
-const GEAR={'Rifleman':'cap','Marksman':'cap','Gunner':'cap','Aidman':'cap','Veteran Rifleman':'helm','Combat Medic':'helm','Grenadier':'helm','Commando':'mask','Ghost Sniper':'mask','Armored Rifleman':'visor','Exo Gunner':'visor','Shield Guard':'riot','Fortress Gunner':'riot'};
+const GEAR={'Rifleman':'cap','Marksman':'cap','Gunner':'cap','Aidman':'cap','Veteran Rifleman':'helm','Combat Medic':'helm','Grenadier':'helm','Commando':'mask','Ghost Sniper':'mask','Armored Rifleman':'visor','Exo Gunner':'visor','Shield Guard':'riot','Fortress Gunner':'riot','Infiltrator':'mask'};
 /* หน้าตารายคน: ผ้าพันคอและแถบบนโล่ไม่ซ้ำกันในกลุ่มทีมและประเภทเดียวกัน (ไม่เกิน 5 คน) ส่วนสีผิว ผม และจุดเด่นบนหน้าคละกันทั้งรายชื่อ */
 const SCARF=['gold','teal','orange','white','plum'],SKINS=['skin','tan','dark','pale'],HAIRS=['wood','boot','blond','ash'],MARK=['','beard','glasses','paint','scar'];
 const FACES=UNITS.map((t,i)=>({scarf:RAMP[SCARF[(t.nth+Object.keys(KIT).indexOf(t.team))%5]],skin:RAMP[SKINS[(i*7+(i>>2))%4]],hair:RAMP[HAIRS[(i*5+(i>>3))%4]],mark:MARK[(i*3+(i>>2))%5]}));
@@ -1654,6 +1658,7 @@ $('view').addEventListener('wheel',e=>{e.preventDefault();if(!playing())return;i
 $('view').addEventListener('contextmenu',e=>{if(cine.on)e.preventDefault();});
 /* แตะทหาร = เลือก, แตะจุดเกิด = ส่งหน่วยที่เลือกลงสนาม */
 function tap(px,py){
+ if(phase==='battle'&&armed){const at=groundAt(px,py);if(at)fire(at);return;}
  const u=unitAt(px,py);
  if(phase==='battle'){select(u);return;}
  if(u){select(u);if(u.side===me)choose(-1);openInfo(u.t.id,u);return;}
@@ -1663,7 +1668,7 @@ function tap(px,py){
 }
 function unitAt(px,py){
  const S=G||preview;if(!S)return null;let best=null,bd=1e9;const p=new THREE.Vector3(),px1=innerHeight/(2*Math.tan(camera.fov*Math.PI/360));
- for(const u of S.units){if(u.dead)continue;{const n=nodes.get(u);p.copy(n?W(n.x,n.y,n.h+3):W(u.x,u.y,3));}const size=px1*3.2/camera.position.distanceTo(p);p.project(camera);if(p.z>1)continue;
+ for(const u of S.units){if(u.dead||u.t.vehicle||hidden(u))continue;{const n=nodes.get(u);p.copy(n?W(n.x,n.y,n.h+3):W(u.x,u.y,3));}const size=px1*3.2/camera.position.distanceTo(p);p.project(camera);if(p.z>1)continue;
   const d=Math.hypot((p.x+1)/2*innerWidth-px,(1-p.y)/2*innerHeight-py);if(d<Math.max(phase==='battle'?22:12,size)&&d<bd){bd=d;best=u;}}
  return best;
 }
@@ -1672,7 +1677,7 @@ function inSpawn(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeigh
 const keys=new Set();
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key==='Escape'){e.preventDefault();if(!$('info').hidden)closeInfo();else if(nav.length>1)back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
+ if(e.key==='Escape'){e.preventDefault();if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
  if(nav.length){/* เลื่อนเลือกเมนูด้วยลูกศร */
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){const L=[...document.querySelectorAll('#'+nav[nav.length-1]+' .list .btn')];if(L.length){e.preventDefault();const i=L.indexOf(document.activeElement);L[(i+(e.key==='ArrowDown'?1:L.length-1)+(i<0&&e.key==='ArrowUp'?1:0))%L.length].focus();}}
   return;}
@@ -1682,7 +1687,7 @@ addEventListener('keydown',e=>{
  keys.add(k);if(cine.on&&/^(Arrow|Bracket)/.test(k))e.preventDefault();
  if(cine.on&&cine.key(k,e.repeat))return;if(e.repeat)return;if(k==='KeyC')return cine.toggle();
  if(k==='KeyQ')spin(-Math.PI/4);if(k==='KeyE')spin(Math.PI/4);if(k==='KeyP')openPause();if(k==='KeyM')$('map').querySelector('button').click();
- if(phase==='battle'){if(k==='KeyN')cycle(1);if(k==='KeyB')cycle(-1);if(k==='KeyF')$('cfollow').click();if(k==='KeyG')$('cobj').click();if(k==='KeyV')$('cview').click();if(/^Digit[1-4]$/.test(k))orderBtns[k.slice(-1)-1].click();}
+ if(phase==='battle'){if(k==='KeyN')cycle(1);if(k==='KeyB')cycle(-1);if(k==='KeyF')$('cfollow').click();if(k==='KeyG')$('cobj').click();if(k==='KeyV')$('cview').click();if(/^Digit[1-4]$/.test(k))orderBtns[k.slice(-1)-1].click();if(/^Digit[5-7]$/.test(k))armSquad(Object.keys(SQUADS)[k.slice(-1)-5]);if(/^Digit[890]$/.test(k)){const b=$('support').children[{8:0,9:1,0:2}[k.slice(-1)]];if(b)b.click();}}
 });
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();stopHold();});
 function moveCamera(dt){
@@ -1748,8 +1753,8 @@ const cine=(()=>{
  function cycle_(k){const L=[...(car.visible?[car]:[]),...alive(me)];if(!L.length)return;const i=L.indexOf(target);target=L[i<0?(k>0?0:L.length-1):(i+k+L.length)%L.length];sfx('select');if(auto)nextShot(target);else focusOn(target);}
  /* ---------- ผู้กำกับอัตโนมัติ: เลือกคนหรือจุดที่น่าสนใจ จัดมุมที่ไม่มีอะไรบัง แล้วเปลี่ยนช็อตเอง ----------
     d ระยะ el มุมสูงต่ำ (เรเดียน) t วินาที spin โคจรต่อวินาที push เข้าใกล้ต่อวินาที */
- const SHOT={wide:{n:'มุมกว้าง',d:[60,82],el:[.42,.6],fov:50,t:[5,7],spin:.05},track:{n:'เคลื่อนตาม',d:[18,23],el:[.18,.3],fov:42,t:[4.5,7],spin:.05},close:{n:'ระยะใกล้',d:[13,16],el:[.06,.14],fov:36,t:[3.5,5],spin:.04,push:.035},
-  over:{n:'ข้ามไหล่',d:[19,23],el:[.2,.28],fov:42,t:[4,6],spin:0},low:{n:'ติดพื้น',d:[19,25],el:[-.1,-.04],fov:38,t:[4,6],spin:.07}};
+ const SHOT={wide:{n:'มุมกว้าง',d:[60,82],el:[.42,.6],fov:50,t:[5,7],spin:.05},track:{n:'เคลื่อนตาม',d:[24,30],el:[.18,.3],fov:42,t:[4.5,7],spin:.05},close:{n:'ระยะใกล้',d:[21,26],el:[.12,.22],fov:38,t:[3.5,5],spin:.04,push:.012},
+  over:{n:'ข้ามไหล่',d:[25,31],el:[.24,.34],fov:42,t:[4,6],spin:0},low:{n:'ติดพื้น',d:[25,32],el:[-.1,-.04],fov:38,t:[4,6],spin:.07}};
  const want=new V(),try_=new V(),was_=new V(),any=(a,b)=>a+(b-a)*Math.random();
  function interest(u){const n=nodes.get(u);if(u.dead||!n)return -99;let near=0;for(const o of G.units)if(o!==u&&!o.dead&&Math.abs(o.x-u.x)+Math.abs(o.y-u.y)<16)near++;
   return(u.body?5:0)+(u.pat?2.5:0)+(u.tgt?3:0)+(u.hp<u.max*.35?1.5:0)+(u.pin?1:0)+(u.flee>0?1:0)+(n.v>1?1:0)+(u.side===me?1:0)+Math.min(1.5,near*.25)-(recent.includes(u)?5:0)+Math.random()*2;}
@@ -1785,7 +1790,7 @@ const cine=(()=>{
  function nextShot(o,first){
   const last=shot&&shot.kind;let b=null;if(!o&&count++%4===(first?0:3)&&last!=='wide')b=plan(null,'wide',null);
   if(!b||b.score<.8){const L=o?[o]:G.units.map(u=>[u,interest(u)]).concat(car.visible?[[car,(recent.includes(car)?-2:3.5)+Math.random()*2]]:[]).filter(a=>a[1]>-50).sort((x,y)=>y[1]-x[1]).slice(0,5).map(a=>a[0]);
-   for(const u of L){const n=nodes.get(u),K=(u===car?['track','low','close']:u.tgt?['over','over','close','low']:n&&n.v>1?['track','track','low']:['close','track','low']).filter(k=>k!==last).sort(()=>Math.random()-.5);for(const k of K){b=plan(u,k,b);if(b.score>.85)break;}if(b&&b.score>.85)break;}}
+   for(const u of L){const n=nodes.get(u),K=(u===car?['track','low','close']:u.tgt?['over','over','close','low']:n&&n.v>1?['track','track','low']:Math.random()<.3?['close','track','low']:['track','low']).filter(k=>k!==last).sort(()=>Math.random()-.5);for(const k of K){b=plan(u,k,b);if(b.score>.85)break;}if(b&&b.score>.85)break;}}
   if(!b||b.score<.35)b=plan(null,'wide',b);if(b.az===undefined)b.az=yaw;
   const q=SHOT[b.kind];shot=b;target=b.subj;if(target){recent.push(target);if(recent.length>4)recent.shift();}
   b.spin=reduce?0:q.spin*b.side;b.push=reduce?0:q.push||0;was_.copy(pos);anchor.copy(b.aim);aim.copy(anchor);arm=1;fov=gf=q.fov;autoStep(0);
@@ -1929,7 +1934,7 @@ const SFX={rifle:{v:.18,gap:70,n:3},carbine:{v:.16,gap:70,n:3},assault:{v:.18,ga
    ปืนกลใช้ไฟล์ยิงรัวทั้งชุด 0 คือรอให้ชุดเดิมจบก่อนจึงเริ่มชุดใหม่ */
 const GUNS={'Rifleman':['rifle','mag',.3],'Veteran Rifleman':['carbine','mag',.3],'Armored Rifleman':['carbine','mag',.3],'Commando':['assault','mag',.3],
  'Aidman':['smg','smg',.4],'Combat Medic':['smg','smg',.4],'Shield Guard':['pistol','pistol',.4],'Grenadier':['pistol','mag',.4],'Marksman':['bolt','bolt',1.8],'Ghost Sniper':['magnum','bolt',1.8],
- 'Gunner':['mg','belt',0],'Exo Gunner':['autogun','belt',0],'Fortress Gunner':['hmg','belt',0]};
+ 'Infiltrator':['smg','smg',.35],'Gunner':['mg','belt',0],'Exo Gunner':['autogun','belt',0],'Fortress Gunner':['hmg','belt',0]};
 /* ความยาวเสียงใส่กระสุนและขึ้นลำ (วิ) เริ่มเล่นก่อนรีโหลดเสร็จเท่านี้ เสียงจึงจบพอดีตอนยิงได้ */
 const LOAD_IN={mag:.5,smg:.82,pistol:.82,bolt:1.27,belt:2.05};
 /* เปิดผ่านเว็บใช้ Web Audio เปิดจากไฟล์ (ดับเบิลคลิก) fetch ไม่ได้ จึงใช้แท็ก audio แทน */
@@ -2026,8 +2031,11 @@ function music(){
 $('mute').onclick=()=>{SET.muted=!SET.muted;save();};
 
 /* ================= สถานะเกมและหน้าจอ ================= */
+let factionPick='mix';
+const BONUS_TEXT={Wolf:'ระยะยิง +5%',Bear:'HP +10%',Falcon:'ความเร็ว +20% ดาเมจ +16%',Cobra:'ดาเมจ +12%',Rhino:'ลดดาเมจ +13 จุด'};
+const pool=()=>factionPick==='mix'?null:factionPick;
 let phase='menu',type='cap',sidePick='rand',me='att',foe='def',army,enemy,G=null,sel=0,toReserve=false,intel=0,prep=60,wager=false,lastSec=99,battleType='cap',filter='all',mapPick='rand';
-const empty=()=>({field:[],reserve:[]});army=empty();enemy=empty();
+const empty=()=>({field:[],reserve:[],cards:[]});army=empty();enemy=empty();
 const nav=['menu'];
 const playing=()=>!nav.length&&(phase==='prep'||phase==='battle');
 function setPhase(p){if(p==='prep'||p==='menu')fx.clear();phase=p;if(p!=='battle')cine.reset(p!=='end');document.body.dataset.phase=p;document.querySelectorAll('[data-in]').forEach(e=>e.hidden=!e.dataset.in.split(' ').includes(p));$('unit').hidden=$('reserve').hidden=true;document.body.classList.remove('has-reserve');closeInfo();$('toast').hidden=true;}
@@ -2059,13 +2067,22 @@ $('pausebtn').onclick=openPause;$('presume').onclick=resume;$('psettings').oncli
 guard($('prestart'),()=>beginPrep(battleType,me,MAP.id));guard($('pmenu'),mainMenu);
 
 /* ---------- เลือกภารกิจ ---------- */
-const HELP={cap:'ฝ่ายบุกต้องยืนคุมจุด A แล้วต่อด้วยจุด B โดยไม่มีฝ่ายป้องกันอยู่ในวง',base:'เหมือนยึดจุด แต่วงกว้างเป็นสองเท่า',destroy:'ฝ่ายบุกต้องยิงเป้าหมายที่จุด A และ B ให้พัง',escort:'ฝ่ายบุกต้องอยู่ใกล้รถโดยไม่มีฝ่ายป้องกันขวาง รถจึงจะเดินหน้า',rand:'สุ่มหนึ่งในสี่ภารกิจ'};
+/* คำอธิบายแยกตามฝ่ายที่ผู้เล่นเลือก ฝ่ายป้องกันเห็นเป้าหมายของตัวเอง */
+const HELP={cap:{att:'ฝ่ายบุกต้องยืนคุมจุด A แล้วต่อด้วยจุด B โดยไม่มีฝ่ายป้องกันอยู่ในวง',def:'ฝ่ายป้องกันต้องมีทหารอยู่ในวงของจุดที่ฝ่ายบุกกำลังยึด ฝ่ายบุกจะคืบหน้าไม่ได้'},
+ base:{att:'ฝ่ายบุกต้องยึดจุด A แล้วต่อด้วยจุด B เหมือนยึดจุด แต่วงกว้างเป็นสองเท่า',def:'ฝ่ายป้องกันต้องมีทหารอยู่ในวงของจุดที่กำลังถูกยึด วงกว้างเป็นสองเท่าของภารกิจยึดจุด'},
+ destroy:{att:'ฝ่ายบุกต้องยิงเป้าหมายที่จุด A และ B ให้พัง',def:'ฝ่ายป้องกันต้องกันไม่ให้ฝ่ายบุกเข้าถึงและยิงเป้าหมายที่จุด A และ B'},
+ escort:{att:'ฝ่ายบุกต้องอยู่ใกล้รถโดยไม่มีฝ่ายป้องกันขวาง รถจึงจะเดินหน้า',def:'ฝ่ายป้องกันต้องมีทหารอยู่ใกล้รถ แค่คนเดียวรถก็หยุด'},
+ rand:'สุ่มหนึ่งในสี่ภารกิจ'};
+const helpText=()=>{const h=HELP[type];if(typeof h==='string')return h;return sidePick==='def'?h.def:sidePick==='att'?h.att:`${h.att} · ${h.def}`;};
 const mapTip=()=>{const m=MAPS.find(a=>a.id===mapPick);return m?`${m.name} ${m.S} × ${m.L} ม. ${m.tip}\nวินาทีที่ 40: ${m.evo.one.n} ${m.evo.one.d} นาน 25 วินาที\nวินาทีที่ 80: ${m.evo.two.n} ${m.evo.two.d}`:'สุ่มหนึ่งในสี่แผนที่ สนามเปลี่ยนที่วินาทีที่ 40 และ 80 ต่างกันตามแผนที่';};
-function choices(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic])=>{const b=el('button',get()===k?'on':'',icon(ic,'big'),n);b.onclick=()=>{set(k);choices(box_,list,get,set);$('mhelp').textContent=HELP[type];$('maphelp').textContent=mapTip();sfx('click');};return b;}));}
+function choices(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic])=>{const b=el('button',get()===k?'on':'',icon(ic,'big'),n);b.onclick=()=>{set(k);choices(box_,list,get,set);$('mhelp').textContent=helpText();$('maphelp').textContent=mapTip();sfx('click');};return b;}));}
 choices($('types'),[...Object.entries(TYPES).map(([k,n])=>[k,n,{cap:'flag',base:'base',destroy:'attack',escort:'truck'}[k]]),['rand','สุ่ม','dice']],()=>type,v=>type=v);
+choices($('factions'),[['mix','ผสม','all'],...Object.keys(ROSTER).map(k=>[k,k,{Wolf:'range',Bear:'heart',Falcon:'speed',Cobra:'attack',Rhino:'shield'}[k]])],()=>factionPick,v=>{factionPick=v;factionTip();});
+function factionTip(){$('factionhelp').textContent=factionPick==='mix'?'ใช้ทหารได้ทุกเผ่า โบนัสจะได้ตามสัดส่วนของแต่ละเผ่า':`ใช้ได้เฉพาะทหาร ${factionPick} ได้โบนัสเต็ม ${BONUS_TEXT[factionPick]}`;}
+factionTip();
 choices($('sides'),[['att','ฝ่ายบุก','swords'],['def','ฝ่ายป้องกัน','shield'],['rand','สุ่ม','dice']],()=>sidePick,v=>sidePick=v);
 choices($('maps'),[...MAPS.map(m=>[m.id,m.th,{desert:'base',city:'grid',forest:'wide',port:'truck'}[m.id]]),['rand','สุ่ม','dice']],()=>mapPick,v=>mapPick=v);
-$('mhelp').textContent=HELP[type];$('maphelp').textContent=mapTip();
+$('mhelp').textContent=helpText();$('maphelp').textContent=mapTip();
 $('start').onclick=()=>beginPrep(type==='rand'?Object.keys(TYPES)[Math.random()*4|0]:type,sidePick==='rand'?(Math.random()<.5?'att':'def'):sidePick,mapPick==='rand'?MAPS[Math.random()*MAPS.length|0].id:mapPick);
 
 /* ---------- เตรียมการรบ ---------- */
@@ -2073,7 +2090,8 @@ const SIDE={att:'ฝ่ายบุก',def:'ฝ่ายป้องกัน'}
 const ICOST=[0,50,150,300];
 const placed=()=>army.field.length;
 const cost=list=>list.reduce((s,i)=>s+UNITS[i].cost,0);
-const spent=()=>cost(army.field)+cost(army.reserve)+ICOST[intel];
+const cardCost=a=>(a.cards||[]).reduce((s,k)=>s+SUPPORT[k].cost,0);
+const spent=()=>cost(army.field)+cost(army.reserve)+cardCost(army)+ICOST[intel];
 /* จำนวนที่ยังซื้อเพิ่มได้ ตามงบหรือเพดานสำรอง */
 const available=id=>{const m=BUDGET-spent(),n=Math.floor((toReserve?Math.min(m,RES_MAX-cost(army.reserve)):m)/UNITS[id].cost);return Math.max(0,n);};
 /* สร้างฉากใช้เวลาครู่หนึ่ง จึงแสดงหน้าโหลดก่อน */
@@ -2083,11 +2101,12 @@ function beginPrep(t,side,map){
  requestAnimationFrame(()=>setTimeout(()=>{useLand(map,t);$('boot').hidden=true;startPrep(t,side);},30));
 }
 function startPrep(t,side){
- me=side;foe=me==='att'?'def':'att';battleType=t;army=empty();enemy=SEED===null?botArmy():botArmy(seeded(SEED));intel=0;prep=60;wager=false;toReserve=false;G=null;picked=null;follow=false;glide=null;lastSec=99;filter='all';$('tsel').value=teamSel='';
- nav.length=0;setPhase('prep');showNav();choose(0);
+ me=side;foe=me==='att'?'def':'att';battleType=t;army=empty();enemy=SEED===null?botArmy():botArmy(seeded(SEED));intel=0;prep=60;wager=false;toReserve=false;G=null;picked=null;follow=false;glide=null;lastSec=99;filter='all';teamSel=pool()||'';$('tsel').value=teamSel;$('tsel').disabled=!!pool();
+ nav.length=0;setPhase('prep');showNav();choose(UNITS.findIndex(u=>!pool()||u.team===pool()));
  const wide=camera.aspect>1;yawGoal=view.yaw=(me==='att'?0:Math.PI)+(wide?Math.PI/6:0);aimSun(me==='att'?0:Math.PI);view.x=(SPAWN[me][0]+SPAWN[me][1])/2;view.y=(SPAWN[me][2]+SPAWN[me][3])/2+(me==='att'?5:-5);view.dist=wide?Math.max(innerHeight<520?150:120,Math.min(170,200/camera.aspect)):Math.min(390,185/camera.aspect);
- $('mside').textContent=$('mside').title=SIDE[me];$('fside').textContent=SIDE[foe];$('obj').textContent=`${TYPES[battleType]} · ${MAP.name}`;
+ $('mside').textContent=$('mside').title=SIDE[me];$('fside').textContent=SIDE[foe];$('mside').textContent+=pool()?` · ${pool()}`:'';$('obj').textContent=`${TYPES[battleType]} · ${MAP.name}`;
  refresh();inset(true);if(!wide)fitZones();
+ if(!load('guided')){store('guided',true);openGuide();}
 }
 function place(id){
  const u=UNITS[id];if(spent()+u.cost>BUDGET)return toast('งบไม่พอ');
@@ -2115,7 +2134,7 @@ UNITS.forEach((u,i)=>{
 let teamSel='';
 $('tsel').append(...['',...Object.keys(ROSTER)].map(k=>{const o=el('option','',k?`ทีม ${k}`:'ทุกทีม');o.value=k;return o;}));$('tsel').onchange=e=>{teamSel=e.target.value;$('cards').scrollTo(0,0);if(teamSel&&UNITS[sel]?.team!==teamSel)choose(UNITS.findIndex(u=>u.team===teamSel&&(filter==='all'||u.role===filter)));refresh();};
 function toggles(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic,cls])=>{const b=el('button',(get()===k?'on ':'')+(cls||''),icon(ic),n&&el('span','',n));b.setAttribute('aria-label',n||ROLE[k]||k);b.title=n||ROLE[k];b.onclick=()=>{set(k);refresh();};return b;}));}
-function intelText(){const all=enemy.field;return intel===0?'ยังไม่ทราบกำลังศัตรู':intel===1?`ศัตรูประมาณ ${Math.round(all.length/5)*5} คน`:intel===2?'ศัตรูมี '+[...new Set(all.map(i=>ROLE[UNITS[i].role]))].join(', '):`ศัตรู ${all.length} คน: `+Object.keys(TIERS).map(t=>`T${t}×${all.filter(i=>UNITS[i].tier==t).length}`).join(' ');}
+function intelText(){const all=enemy.field;return intel===0?'ยังไม่ทราบกำลังศัตรู':(enemy.team?`เผ่า ${enemy.team} · `:'')+(intel===1?`ศัตรูประมาณ ${Math.round(all.length/5)*5} คน`:intel===2?'ศัตรูมี '+[...new Set(all.map(i=>ROLE[UNITS[i].role]))].join(', '):`ศัตรู ${all.length} คน: `+Object.keys(TIERS).map(t=>`T${t}×${all.filter(i=>UNITS[i].tier==t).length}`).join(' '))+(intel>=3&&enemy.cards.length?` · การ์ด: ${enemy.cards.map(k=>SUPPORT[k].n).join(', ')}`:'');}
 function groupChips(list,fn){const m=new Map();for(const id of list)m.set(id,(m.get(id)||0)+1);return[...m].map(([id,n])=>{const c=el(fn?'button':'span','chip',portrait(id),`×${n}`);c.title=`${UNITS[id].name} · ${UNITS[id].kind}`;if(fn){c.setAttribute('aria-label',`นำ ${UNITS[id].name} ออกจากสำรอง`);c.onclick=()=>fn(id);}return c;});}
 function refresh(){
  if(phase!=='prep')return;
@@ -2126,9 +2145,12 @@ function refresh(){
  $('money').textContent=`${spent().toLocaleString()} / ${BUDGET.toLocaleString()}`;$('moneybar').style.width=spent()/BUDGET*100+'%';
  $('fielded').textContent=`ในสนาม ${placed()} คน`;$('resmoney').textContent=`สำรอง ${res} / ${RES_MAX}`;
  $('rchips').replaceChildren(...(army.reserve.length?groupChips(army.reserve,id=>{army.reserve.splice(army.reserve.indexOf(id),1);refresh();}):[el('span','hint','ยังไม่มีหน่วยสำรอง')]));
- $('warn').textContent=!placed()?'แตะการ์ดสองครั้งเพื่อส่งลงสนาม AI จะวางแผนเดินเกมให้เอง':army.reserve.length?'แตะทหารในสนามเพื่อดูข้อมูลหรือถอนออก':'ยังไม่ได้กันหน่วยสำรองไว้ปล่อยกลางศึก';
+ $('warn').textContent=!placed()?'แตะการ์ดสองครั้งเพื่อส่งลงสนาม หรือกด ? ดูสูตรจัดทัพ':advice();
+ {const n=squadCount(army.field);$('squadline').textContent=`หน้า ${n.front} · หลัง ${n.back} · วิ่ง ${n.run}`;}
  $('go').disabled=!placed();$('clear').disabled=!placed()&&!army.reserve.length;
  $('ilv').textContent=intel?'Lv'+intel:'';$('intel').textContent=intelText();const nx=ICOST[intel+1]-ICOST[intel];
+ $('supbuy').replaceChildren(...Object.entries(SUPPORT).map(([k,c])=>{const on=army.cards.includes(k),b=el('button','btn sm'+(on?' on':''),icon(SUPICON[k]),el('span','',String(c.cost)));b.title=`${c.n} (${c.cost}) ${c.d} ใช้ได้ครั้งเดียว`;b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',on);b.classList.toggle('short',!on&&left<c.cost);
+  b.onclick=()=>{if(!on&&left<c.cost)return toast(`งบขาด ${c.cost-left} แตะทหารในสนามเพื่อถอนออก หรือเลือกการ์ดก่อนกดสูตร`);if(on)army.cards.splice(army.cards.indexOf(k),1);else{army.cards.push(k);toast(`${c.n}: ${c.d}`);}sfx('click');refresh();};return b;}));
  $('buyintel').hidden=intel>=3;$('buyintel').textContent=`ซื้อข่าว Lv${intel+1} (${nx})`;$('buyintel').disabled=left<nx;
  $('wagerbox').hidden=me!=='att';$('wager').checked=wager;
  drawLabel(zoneLabel[0],`จุดเกิด ${placed()} คน`,'#8fdcf7');
@@ -2136,10 +2158,50 @@ function refresh(){
 }
 $('buyintel').onclick=()=>{if(spent()+ICOST[intel+1]-ICOST[intel]>BUDGET)return toast('งบไม่พอ');intel++;refresh();};
 $('wager').onchange=e=>{wager=e.target.checked;};
-$('auto').onclick=()=>{army=botArmy();while(spent()>BUDGET)army.field.pop();select(null);closeInfo();refresh();sfx('confirm');};
+$('auto').onclick=()=>preset('even');
 $('clear').onclick=()=>{army=empty();select(null);closeInfo();refresh();sfx('drop');};
 $('go').onclick=()=>placed()?startBattle():toast('ต้องเลือกทหารลงสนามก่อน');
 let preview=null,picked=null;
+/* ---------- คู่มือและสูตรจัดทัพ ---------- */
+const SUPICON={air:'plane',arty:'bomb',tank:'tank'};
+const squadCount=list=>{const n={front:0,back:0,run:0};for(const i of list)n[squadOf({t:UNITS[i]})]++;return n;};
+/* คำแนะนำสั้นๆ จากทัพที่จัดอยู่ */
+function advice(){
+ const all=army.field,has=r=>all.filter(i=>UNITS[i].role===r).length;
+ if(all.length<8)return'ทัพยังเล็ก ควรมีในสนาม 12 คนขึ้นไป';
+ if(!has('med'))return'ยังไม่มีแพทย์ ควรมี 2–3 คน คนล้มจะได้ลุกกลับมา';
+ if(has('inf')+has('hvy')+has('gre')<all.length*.45)return'แนวหน้าบาง ควรมีทหารราบหรือหนักราวครึ่งทัพ';
+ if(!has('run'))return'ลองใส่หน่วยล้วงหลัง 2–3 คน ไว้เก็บซุ่มยิงกับแพทย์ศัตรู';
+ return army.reserve.length?'ทัพครบแล้ว แตะทหารในสนามเพื่อถอนออกได้':'ลองกันหน่วยสำรองไว้ปล่อยกลางศึก';
+}
+/* สูตร: [ชื่อ, คำอธิบาย, ลำดับประเภทที่วนซื้อ] */
+const PRESETS={
+ even:['สมดุล','แนวหน้าแน่น มีแพทย์ ยิงไกล และตัววิ่งอย่างละนิด',['Veteran Rifleman','Shield Guard','Combat Medic','Marksman','Infiltrator','Rifleman','Gunner','Commando','Grenadier','Armored Rifleman','Aidman','Rifleman']],
+ flank:['ล้วงหลัง','หน่วยวิ่งเยอะ แนวหน้าคอยดึงความสนใจ',['Infiltrator','Armored Rifleman','Infiltrator','Rifleman','Aidman','Infiltrator','Shield Guard','Commando']],
+ long:['ตั้งรับยิงไกล','ซุ่มยิงกับปืนหนัก มีโล่บังหน้า',['Marksman','Shield Guard','Gunner','Combat Medic','Marksman','Armored Rifleman','Exo Gunner','Aidman']]
+};
+function preset(key){
+ const t=pool(),cards=army.cards.slice(),next={field:[],reserve:[],cards},seq=PRESETS[key][2],used={};
+ let money=BUDGET-ICOST[intel]-cardCost(next),res=0,miss=0;
+ const take=kind=>{const L=ofKind(kind,t),price=CLASSES[kind][2];if(!L.length||price>money)return null;const n=used[kind]=(used[kind]||0)+1;return L[(n-1)%L.length];};
+ for(const kind of['Veteran Rifleman','Rifleman','Rifleman','Aidman']){const u=res<500&&take(kind);if(u){next.reserve.push(u.id);res+=u.cost;money-=u.cost;}}
+ for(let i=0;miss<seq.length;i++){const u=take(seq[i%seq.length]);if(u){next.field.push(u.id);money-=u.cost;miss=0;}else miss++;}
+ army=next;select(null);closeInfo();refresh();sfx('confirm');
+}
+const ROLE_TIPS=[['inf','แกนของทัพ สลับกันยิงคุ้มกันและรุก','6–10'],['hvy','อึดหรือยิงรัว ยืนหน้ารับกระสุน โล่ (Shield) ถูกและทน','2–4'],['gre','ระเบิดโดนศัตรูที่เกาะกลุ่ม','1–3'],['snp','ยิงไกล ล่าแพทย์ แต่ตัวบาง','1–3'],['med','รักษาและชุบคนล้ม','2–3'],['run','วิ่งอ้อมเข้าหลัง ล่าซุ่มยิงกับแพทย์','2–4']];
+function drawGuide(){
+ const prep_=phase==='prep',head=t=>el('b','ghead',t),row=(ic,n,d,v)=>el('div','grow',icon(ic,'big'),el('div','',el('b','',n),el('div','dim',d)),v?el('span','num',v):null);
+ $('gbody').replaceChildren(
+  el('p','hint',`งบ ${BUDGET.toLocaleString()} ได้ราว 15–20 คน สูตรง่ายๆ: แนวหน้าครึ่งทัพ แพทย์ 2–3 คน ที่เหลือเลือกตามแผน ทหารสู้กันเอง คุณเลือกว่าใครลง แล้วสั่งหมู่กับการ์ดเสริมระหว่างรบ`),
+  ...(prep_?[head('จัดให้ตามสูตร (แก้ต่อเองได้)'),el('div','gpre',...Object.entries(PRESETS).map(([k,[n,d]])=>{const b=el('button','btn',el('b','',n),el('small','',d));b.onclick=()=>{resume();preset(k);};return b;}))]:[]),
+  head('ตัวไหนทำอะไร ควรมีกี่คน'),...ROLE_TIPS.map(([r,d,n])=>row(r,ROLE[r],d,n)),
+  head('หมู่สั่งการ'),el('p','hint','หมู่หน้า (ทหารราบ หนัก ระเบิด) หมู่หลัง (ซุ่มยิง แพทย์) หมู่วิ่ง (ล้วงหลัง) ระหว่างรบแตะปุ่มหมู่แล้วแตะจุดในสนามหรือแผนที่ย่อ แตะปุ่มเดิมอีกครั้งเพื่อคืนให้ AI'),
+  head('การ์ดเสริม (ซื้อด้วยงบ ใช้ครั้งเดียว)'),...Object.entries(SUPPORT).map(([k,c])=>row(SUPICON[k],c.n,c.d,String(c.cost))),
+  head('เผ่า (เลือกในหน้าเลือกภารกิจ)'),el('p','hint',Object.entries(BONUS_TEXT).map(([k,v])=>`${k}: ${v}`).join(' · ')),
+  head('การมองเห็น'),el('p','hint','ก่อนปะทะจะไม่เห็นศัตรู และทุกคนวิ่งเร็วกว่าปกติ เมื่อมีใครเจอกันจะเห็นทั้งสนาม'));
+}
+function openGuide(){drawGuide();open_('guide');$('gbody').scrollTo(0,0);}
+$('mguide').onclick=openGuide;$('pguide').onclick=openGuide;$('phelp').onclick=openGuide;
 /* ย้ายตัวควบคุมท่าไปยังทหารตัวใหม่ที่แทนคนเดิม ท่าและตำแหน่งจึงไม่กระตุก */
 function handNode(a,b){const n=nodes.get(a);if(!n)return;nodes.delete(a);n.u=b;n.hp=b.hp;b.persona=a.persona;nodes.set(b,n);}
 function syncPreview(){
@@ -2160,17 +2222,55 @@ function startBattle(){
  const list=G.reserve[me],has=list.length>0;$('reserve').hidden=!has;document.body.classList.toggle('has-reserve',has);
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
   $('rroles').replaceChildren(...Object.keys(ROLE).map(r=>[r,list.filter(i=>UNITS[i].role===r).length]).filter(a=>a[1]).map(([r,n])=>{const c=el('span','chip',icon(r),el('span','rn',ROLE[r]),`×${n}`);c.title=ROLE[r];return c;}));}
- seenIdx=0;sfx('battle');
+ seenIdx=0;seenBoom=0;seenCall=0;seenContact=false;armed=null;sfx('battle');
+}
+/* ---------- คำสั่งหมู่และการ์ดเสริม: แตะปุ่มให้พร้อม แล้วแตะจุดหมาย ---------- */
+let armed=null,seenBoom=0,seenCall=0,seenContact=false;
+const squadBtns=Object.keys(SQUADS).map((k,i)=>{const b=el('button','btn',el('span','',`${i+5} ${SQUADS[k].n}`),el('small','num'));b.dataset.k=k;b.onclick=()=>armSquad(k);$('squads').append(b);return b;});
+function armSquad(k){
+ if(phase!=='battle'||!G||!playing())return;
+ if(armed&&armed.squad===k){armed=null;return hud();}
+ if(G.post[me][k]){orderSquad(G,me,k,null);armed=null;sfx('switch');toast(`${SQUADS[k].n}กลับไปให้ AI คุม`);return hud();}
+ const why=squadBlocked(G,me,k);if(why)return toast(why);
+ armed={squad:k};sfx('click');toast(`${SQUADS[k].n}: แตะจุดหมายในสนามหรือแผนที่ย่อ`);hud();
+}
+function armCard(k){
+ if(phase!=='battle'||!G||!playing())return;
+ if(armed&&armed.card===k){armed=null;return hud();}
+ const why=supportBlocked(G,me,k);if(why)return toast(why);
+ if(!SUPPORT[k].aim){callSupport(G,me,k);armed=null;return hud();}
+ armed={card:k};sfx('click');toast(`${SUPPORT[k].n}: แตะเป้าในสนามหรือแผนที่ย่อ ระวังพวกเดียวกัน`);hud();
+}
+function fire(at){
+ if(!armed)return;
+ if(armed.card){if(callSupport(G,me,armed.card,at.x,at.y))armed=null;}
+ else if(orderSquad(G,me,armed.squad,at)){sfx('confirm');armed=null;}
+ else{toast(squadBlocked(G,me,armed.squad));armed=null;}
+ hud();
+}
+/* จุดบนพื้นใต้ตำแหน่งที่แตะ คิดความสูงพื้นโดยวนซ้ำ */
+function groundAt(px,py){
+ ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},camera);const o=ray.ray.origin,d=ray.ray.direction;if(d.y>-.02)return null;
+ let h=0,x=0,y=0;for(let i=0;i<4;i++){const t=(h-o.y)/d.y;x=o.x+d.x*t+60;y=90-(o.z+d.z*t);h=groundH(x,y);}
+ return{x,y};
+}
+function supportHud(){
+ const have=Object.keys(SUPPORT).filter(k=>G.cards[me][k]),box=$('support'),key=have.join();
+ if(box.dataset.k!==key){box.dataset.k=key;box.replaceChildren(...have.map((k,i)=>{const b=el('button','btn gold',icon(SUPICON[k]),el('span','',SUPPORT[k].n.split('ทิ้ง')[0].split('ระดม')[0]));b.dataset.k=k;b.title=`${SUPPORT[k].n}: ${SUPPORT[k].d} (ปุ่ม ${[8,9,0][i]})`;b.setAttribute('aria-label',b.title);b.onclick=()=>armCard(k);return b;}));}
+ box.hidden=!have.length;
+ for(const b of box.children){b.classList.toggle('off',!!supportBlocked(G,me,b.dataset.k));b.classList.toggle('armed',!!armed&&armed.card===b.dataset.k);}
+ for(const b of squadBtns){const k=b.dataset.k,n=G.units.filter(u=>!u.dead&&u.side===me&&!u.t.vehicle&&squadOf(u)===k).length;b.hidden=!G.army[me].some(i=>squadOf({t:UNITS[i]})===k);
+  b.classList.toggle('off',!n);b.classList.toggle('armed',!!armed&&armed.squad===k);b.classList.toggle('on',!!G.post[me][k]);const t=G.post[me][k]?'กลับ AI':`${n} คน`;if(b.lastChild.textContent!==t)b.lastChild.textContent=t;}
 }
 /* ปุ่มคำสั่งระดับทีม กติกาอยู่ใน Commander (sim.js) ส่วนนี้แสดงผลและส่งคำสั่งเท่านั้น */
 const ORDER_UI={att:{main:'บุกกลาง',left:'อ้อมซ้าย',right:'อ้อมขวา',both:'บีบสองข้าง'},def:{main:'ตั้งรับ',left:'ดักซ้าย',right:'ดักขวา',both:'ดักสองข้าง'}};
-const orderBtns=Object.keys(ORDER.need).map((cmd,i)=>{const b=el('button','btn',el('span'),el('small','num'));b.dataset.cmd=cmd;b.title=`ปุ่ม ${i+1}`;b.onclick=()=>giveOrder(cmd);$('orders').append(b);return b;});
+const orderBtns=Object.keys(ORDER.need).map((cmd,i)=>{const b=el('button','btn',el('span'),el('small','num'));b.dataset.cmd=cmd;b.title=`สั่งด้วยปุ่ม ${i+1} หรือแตะ`;b.onclick=()=>giveOrder(cmd);$('orders').append(b);return b;});
 function giveOrder(cmd){
  if(phase!=='battle'||!G||!playing())return;
  const C=G.plan[me],why=C.blocked(cmd);if(why)return toast(why);
  C.order(cmd);sfx('switch');hud();
 }
-function ordersInit(){for(const b of orderBtns)b.firstChild.textContent=ORDER_UI[me][b.dataset.cmd];}
+function ordersInit(){for(const b of orderBtns)b.firstChild.textContent=`${orderBtns.indexOf(b)+1} ${ORDER_UI[me][b.dataset.cmd]}`;}
 function ordersHud(){
  const C=G.plan[me],wait=Math.ceil(C.ready-(G.clock||0));
  for(const b of orderBtns){const off=!!C.blocked(b.dataset.cmd);b.classList.toggle('off',off);b.setAttribute('aria-disabled',off);const t=wait>0?String(wait):'';if(b.lastChild.textContent!==t)b.lastChild.textContent=t;}
@@ -2181,7 +2281,9 @@ $('release').addEventListener('pointerdown',e=>{e.preventDefault();hold=performa
 for(const n of['pointerup','pointerleave','pointercancel'])$('release').addEventListener(n,stopHold);
 $('release').addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&hold===null)hold=performance.now();});
 $('release').addEventListener('keyup',stopHold);
-const alive=s=>G.units.filter(u=>!u.dead&&u.side===s);
+const alive=s=>G.units.filter(u=>!u.dead&&u.side===s&&!u.t.vehicle);
+/* ก่อนปะทะ ศัตรูถูกซ่อนจากทุกส่วนของหน้าจอ */
+const hidden=u=>phase==='battle'&&!!G&&!G.contact&&u.side===foe;
 function select(u){picked=u||null;if(!u){follow=false;$('unit').hidden=true;return;}sfx('select');if(phase==='battle'){if(SET.autofollow&&u.side===me)follow=true;if(!$('info').hidden)openInfo(u.t.id,u);}}
 function cycle(k){const L=alive(me);if(!L.length)return;const i=L.indexOf(picked),u=L[(i<0?(k>0?0:L.length-1):(i+k+L.length)%L.length)];select(u);if(!follow)goTo(u.x,u.y,Math.min(view.dist,130));}
 $('cprev').onclick=()=>cycle(-1);$('cnext').onclick=()=>cycle(1);
@@ -2243,7 +2345,7 @@ function drawInfo(){
 /* ---------- จบการรบ ---------- */
 function finish(noTroops){
  const g=G,win=!noTroops&&g.winner===me;
- const pts=noTroops?-20:me==='att'&&wager?(win?(g.overtime?30:20):(g.overtime||g.why==='หมดเวลา'?-40:-20)):(win?20:-20);
+ const pts=noTroops?-20:me==='att'&&wager?(win?(g.wentOT?30:20):(g.wentOT||g.why==='หมดเวลา'?-40:-20)):(win?20:-20);
  const why=noTroops?'หมดเวลาโดยไม่ได้วางทหาร':g.why,idx=noTroops?0:Math.min(g.idx,2),lost=noTroops?0:g.lost[me],kills=noTroops?0:g.lost[foe],left=noTroops?0:alive(me).length,time=noTroops?0:Math.round(g.clock||0);
  setPhase('end');follow=false;picked=null;
  $('report').classList.toggle('lose',!win);putEmblem($('rem'),win?'ally':'foe');$('big').textContent=win?'VICTORY':'DEFEAT';$('sub').textContent=win?'ชัยชนะ ภารกิจสำเร็จ':'พ่ายแพ้ ภารกิจล้มเหลว';$('why').textContent=why;
@@ -2269,7 +2371,7 @@ function drawHistory(){
  $('hbody').replaceChildren(el('p','dim',`ล่าสุด ${hist.length} รอบ ชนะ ${w} แพ้ ${hist.length-w}`),tb);
 }
 guard($('hclear'),()=>{hist=[];store('history',hist);drawHistory();});
-const BONUS={Wolf:'ไม่มีโบนัส',Bear:'เพิ่ม HP',Falcon:'เพิ่มความเร็ว',Cobra:'เพิ่มดาเมจ',Rhino:'เพิ่มการลดดาเมจ'};
+const BONUS={Wolf:'ระยะยิง +5%',Bear:'HP +10%',Falcon:'ความเร็ว +20% ดาเมจ +16%',Cobra:'ดาเมจ +12%',Rhino:'ลดดาเมจ +13 จุด'};
 /* หน้าการ์ดทหาร: ทีม บทบาท และระดับอ่านจาก UNITS ทหารใหม่จึงขึ้นเอง */
 let fsel='',frole='';
 function drawFaction(){
@@ -2278,7 +2380,7 @@ function drawFaction(){
  $('ftabs').replaceChildren(...['',...new Set(UNITS.map(u=>u.team))].map(f=>pickBtn(f===fsel,()=>fsel=f,f||'ทั้งหมด')));
  $('froles').replaceChildren(...['',...Object.keys(ROLE)].map(r=>{const b=pickBtn(r===frole,()=>frole=r,icon(r||'all'));b.title=ROLE[r]||'ทุกบทบาท';b.setAttribute('aria-label',b.title);return b;}));
  const list=UNITS.filter(u=>(!fsel||u.team===fsel)&&(!frole||u.role===frole)).sort((a,b)=>a.tier-b.tier||a.id-b.id);
- $('fnote').textContent=!fsel?`ทหาร ${list.length} คน แตะการ์ดเพื่อดูรายละเอียด`:`โบนัสทีม ${fsel}: ${BONUS[fsel]}`+(fsel==='Wolf'?'':` สูงสุด ${fsel==='Rhino'?'10 จุด':'10%'} ตามสัดส่วนทหารทีมนี้ในกองทัพ`);
+ $('fnote').textContent=!fsel?`ทหาร ${list.length} คน แตะการ์ดเพื่อดูรายละเอียด`:`โบนัสเผ่า ${fsel}: ${BONUS[fsel]} ได้เต็มเมื่อใช้ทหารเผ่านี้ล้วน ถ้าผสมจะลดตามสัดส่วน`;
  $('fbody').replaceChildren(...(list.length?list.map(soldierCard):[el('p','dim','ไม่มีทหารบทบาทนี้ในทีมนี้')]));$('fbody').scrollTop=0;
 }
 
@@ -2300,7 +2402,7 @@ function drawSettings(){
    check('shadows','เงา'),check('bloom','แสงฟุ้ง (Bloom)'),check('ao','เงาตามซอก (Ambient Occlusion)'),check('dof','ระยะชัดตื้น (Depth of Field)'),check('anim','ท่าทางละเอียด (หันหัวและกิจกรรมในฐาน)')],
   snd:()=>[opt('เสียงรวม',slide('master',0,100)),opt('ดนตรี',slide('music',0,100)),opt('เสียงประกอบ',slide('sfx',0,100)),check('muted','ปิดเสียงทั้งหมด')],
   ctl:()=>[opt('ความเร็วเลื่อนกล้อง',slide('pan',40,200)),opt('องศาหมุนต่อครั้ง',slide('spin',50,200)),opt('ความเร็วซูม',slide('zoom',40,200)),check('autofollow','เลือกหน่วยแล้วให้กล้องตาม'),
-   key('เลื่อนกล้อง','W','A','S','D'),key('หมุนกล้อง','Q','E'),key('ซูม','+','-'),key('หน่วยก่อนหน้า / ถัดไป','B','N'),key('ติดตามหน่วย','F'),key('เป้าหมาย / ทั้งสนาม','G','V'),key('แผนที่ / พักเกม','M','Esc'),
+   key('เลื่อนกล้อง','W','A','S','D'),key('หมุนกล้อง','Q','E'),key('ซูม','+','-'),key('หน่วยก่อนหน้า / ถัดไป','B','N'),key('ติดตามหน่วย','F'),key('เป้าหมาย / ทั้งสนาม','G','V'),key('แผนที่','M'),key('พักเกม','P','Esc'),key('สั่งแผนของทีม (ระหว่างรบ)','1','2','3','4'),
    el('b','','กล้องภาพยนตร์ (ระหว่างรบ)'),opt('เปลี่ยนมุมกล้อง',seg('ctrans',[[0,'ตัดทันที'],[.6,'เร็ว'],[1.2,'ปกติ'],[2.5,'ช้า']])),opt('ความไวการหมุน',slide('clook',40,200)),check('csmooth','เร่งและผ่อนความเร็วกล้องอย่างนุ่มนวล'),
    check('cauto','เริ่มโหมดภาพยนตร์ด้วยมุมกล้องอัตโนมัติ'),key('สลับกล้อง','C'),key('มุมกล้องอัตโนมัติ','R'),key('บิน','W','A','S','D'),key('ลง / ขึ้น','Q','E'),key('บินเร็ว','Shift'),key('ความเร็วกล้อง','[',']'),key('หันกล้อง','←','↑','↓','→'),key('โฟกัส / ติดตาม','F','T'),key('มองอิสระขณะติดตาม','L'),key('ซ่อนแผงทั้งหมด','H'),el('p','hint','เมาส์และจอสัมผัส: ลากเพื่อเลื่อน ล้อเมาส์หรือสองนิ้วเพื่อซูม แตะทหารเพื่อเลือก')],
   play:()=>[opt('ขนาดหน้าจอควบคุม',slide('scale',80,120)),opt('แถบเลือด',seg('hpbar',[['hurt','เมื่อบาดเจ็บ'],['all','ตลอด'],['off','ซ่อน']])),opt('บับเบิลสื่อสารตอนรบ',seg('think',[['some','เรื่องสำคัญ'],['all','ทุกคน'],['off','ซ่อน']])),opt('รูปแบบบับเบิล',seg('bubble',[['auto','อัตโนมัติ'],['icon','ไอคอน'],['text','ข้อความสั้น'],['talk','บทสนทนา']])),check('rings','แสดงวงบอกฝ่ายใต้ทหาร'),check('map','แสดงแผนที่ย่อ'),check('mapfoe','แสดงศัตรูบนแผนที่ย่อ')]
@@ -2329,12 +2431,17 @@ function drawMap(){
  const S=G||preview;if(!S)return;const kind=battleType,idx=G?G.idx:0;
  POINTS.forEach((p,i)=>{const[a,b]=toMap(p.x,p.y);mg.strokeStyle=mg.fillStyle=i===idx?'#ffc64d':'#ffc64d77';mg.lineWidth=3;mg.beginPath();mg.arc(a,b,(kind==='base'?20:10)*fitMap().k,0,7);mg.stroke();mg.font='700 24px "Saira Extra Condensed"';mg.textAlign='center';mg.fillText(p.n,a,b+8);});
  if(kind==='escort'){const c=G?G.car:carAt(0),[a,b]=toMap(c.x,c.y);mg.fillStyle='#ffc64d';mg.fillRect(a-7,b-5,14,10);}
- for(const u of S.units){if(u.dead||(u.side===foe&&!SET.mapfoe))continue;const[a,b]=toMap(u.x,u.y),k=u===picked?7:4;mg.fillStyle='#08090b';mg.fillRect(a-k-1,b-k-1,k*2+2,k*2+2);mg.fillStyle=u===picked?'#fff':u.side===me?'#39bdeb':'#ff5a52';mg.fillRect(a-k,b-k,k*2,k*2);}
+ if(G)for(const k in G.post[me]){const[a,b]=toMap(G.post[me][k].x,G.post[me][k].y);mg.strokeStyle='#8fbf3f';mg.lineWidth=3;mg.strokeRect(a-9,b-9,18,18);}
+ if(G)for(const q of G.strikes){const[a,b]=toMap(q.x,q.y);mg.fillStyle='#ffb13daa';mg.beginPath();mg.arc(a,b,q.r*fitMap().k,0,7);mg.fill();}
+ for(const u of S.units){if(u.dead||hidden(u)||(u.side===foe&&!SET.mapfoe))continue;const[a,b]=toMap(u.x,u.y),k=u===picked?7:4;mg.fillStyle='#08090b';mg.fillRect(a-k-1,b-k-1,k*2+2,k*2+2);mg.fillStyle=u===picked?'#fff':u.side===me?'#39bdeb':'#ff5a52';mg.fillRect(a-k,b-k,k*2,k*2);}
  /* กรอบภาพที่กล้องเห็น */
  mg.strokeStyle='#f3ecddb0';mg.lineWidth=2;mg.beginPath();[[-1,-1],[1,-1],[1,.75],[-1,.75]].forEach(([x,y],i)=>{ray.setFromCamera({x,y},camera);const o=ray.ray.origin,d=ray.ray.direction,t=d.y<-.02?-o.y/d.y:900,[a,b]=toMap(o.x+d.x*t+60,90-(o.z+d.z*t));i?mg.lineTo(a,b):mg.moveTo(a,b);});mg.closePath();mg.stroke();
 }
 const mapGo=e=>{if(!playing())return;const r=mini.getBoundingClientRect(),a=(e.clientX-r.left)/r.width,b=(e.clientY-r.top)/r.height;follow=false;glide=null;const f=fitMap(),X=(b*MH-f.t)/f.k,Y=(a*MW-f.l)/f.k;view.x=clamp(me==='att'?FIELD.x0+X:FIELD.x1-X,FIELD.x0,FIELD.x1);view.y=clamp(me==='att'?FIELD.y0+Y:FIELD.y1-Y,FIELD.y0,FIELD.y1);};
-mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mapGo(e);});mini.addEventListener('pointermove',e=>{if(e.buttons)mapGo(e);});
+/* เลือกหมู่หรือการ์ดอยู่: แตะแผนที่ย่อคือเลือกจุดหมาย ไม่ใช่เลื่อนกล้อง */
+const mapAim=e=>{const r=mini.getBoundingClientRect(),a=(e.clientX-r.left)/r.width,b=(e.clientY-r.top)/r.height,f=fitMap(),X=(b*MH-f.t)/f.k,Y=(a*MW-f.l)/f.k;fire({x:clamp(me==='att'?FIELD.x0+X:FIELD.x1-X,FIELD.x0,FIELD.x1),y:clamp(me==='att'?FIELD.y0+Y:FIELD.y1-Y,FIELD.y0,FIELD.y1)});};
+let aimed=false;
+mini.addEventListener('pointerdown',e=>{aimed=phase==='battle'&&!!armed&&playing();if(aimed)return mapAim(e);mini.setPointerCapture(e.pointerId);mapGo(e);});mini.addEventListener('pointermove',e=>{if(e.buttons&&!aimed)mapGo(e);});
 $('maptog').onclick=()=>{SET.map=!SET.map;save();};
 
 /* ---------- วาดแต่ละเฟรม ---------- */
@@ -2719,7 +2826,7 @@ const bubbles=(()=>{
 const seenV=new THREE.Vector3();
 function render(dt){
  if(!reduce)U.uTime.value+=dt;
- const S=G||preview,units=S?S.units:[],seen=new Set(units);
+ const S=G||preview,units=S?S.units.filter(u=>!u.t.vehicle&&!hidden(u)):[],seen=new Set(units);
  for(const[u,n]of nodes)if(!seen.has(u)){n.gone=true;nodes.delete(u);}
  moveCamera(dt);SHEET.tick++;SHEET.left=SET.anim?2.5:1.5;
  const adt=phase==='battle'&&nav.length?0:dt; /* พักเกมแล้วท่าต้องหยุดด้วย */
@@ -2757,7 +2864,7 @@ function render(dt){
  uni.g.instanceCount=k;bars.g.instanceCount=b;for(const o of[A.iPos,A.iF,A.iT,B.iPos,B.iT])o.needsUpdate=true;
  for(let i=tracers.length-1;i>=0;i--)if((tracers[i].t-=dt)<=0)tracers.splice(i,1);
  tracers.forEach((t,i)=>{tr.a.iA.setXYZ(i,...t.a);tr.a.iB.setXYZ(i,...t.b);tr.a.iK.setX(i,1.5-t.t/.09*1.2);});tr.g.instanceCount=tracers.length;for(const q_ in tr.a)tr.a[q_].needsUpdate=true;
- evo.step(adt);fx.step(adt);see.step(dt,G||preview);SCENERY.lod(land,camera.position,SET.quality);
+ war.step(adt);evo.step(adt);fx.step(adt);see.step(dt,S&&{units});SCENERY.lod(land,camera.position,SET.quality);
  const cr=G?G.car:carAt(0),kind=phase==='menu'?type:battleType,idx=G?G.idx:0,inField=phase!=='menu',showZones=phase==='prep',unitPx=innerHeight/2*camera.projectionMatrix.elements[5]/camDist,lh=26/unitPx,ls=Math.max(clamp(view.dist/190,.42,1.3),lh/3.6),now=performance.now()/1000;
  marks.forEach((m,i)=>{m.rings.forEach((r,j)=>{r.visible=inField&&!cine.clean&&(kind==='base')===(j===1);r.material.opacity=i===idx?.95:.3;});m.flag.visible=kind!=='escort'&&kind!=='destroy';m.l.visible=inField&&phase!=='end'&&!(kind==='escort'&&dist(cr,POINTS[i])<12);{const l=cine.label(m.l.position,ls);m.l.scale.set(19.2*l,3.6*l,1);}drawLabel(m.l,`${POINTS[i].n} ${POINTS[i].place}`,i===idx?'#ffc64d':'#a9a79f');});
  sideLabel.forEach(l=>{l.visible=phase==='prep'||phase==='battle'&&!cine.on&&view.dist>150;const k=ls*.72;l.scale.set(19.2*k,3.6*k,1);});
@@ -2775,6 +2882,35 @@ function render(dt){
  pipeline.run(camDist,phase==='menu'?.8:mix(mix(1,.3,smooth(80,250,view.dist)),mix(.7,.04,smooth(14,90,camDist)),cine.k));
  bubbles.draw();
 }
+/* ---------- รถถัง เครื่องบิน และวงเป้าของการ์ดเสริมกับหมู่ สร้างครั้งเดียวแล้วใช้ซ้ำ จึงไม่ต้อง dispose ---------- */
+const war=(()=>{
+ const mat=c=>new THREE.MeshLambertMaterial({color:L3(c)}),boxG=new THREE.BoxGeometry(1,1,1),M_={dark:mat('#2b2d2a'),body:mat('#5d6346'),ally:mat('#2f8fb8'),foe:mat('#b8423f'),sky:mat('#8b9298'),dead:mat('#1c1a18')};
+ const part=(g,m,x,y,z,w,h,d,keep)=>{const q=new THREE.Mesh(boxG,M_[m]);q.position.set(x,y,z);q.scale.set(w,h,d);q.castShadow=true;q.userData.m=m;q.userData.keep=keep;g.add(q);return q;};
+ const tank=flag=>{const g=new THREE.Group(),hull=new THREE.Group(),top=new THREE.Group();for(const x of[-2.3,2.3])part(hull,'dark',x,.8,0,1.4,1.6,7.4);part(hull,'body',0,1.8,0,4.4,1.5,6.6);part(hull,flag,0,2.6,-3,4.4,.3,.7,true);part(top,'body',0,3.4,-.4,3.2,1.5,3.4);part(top,'dark',0,3.5,3.6,.6,.6,5);part(top,flag,0,4.3,-1,1.4,.3,1.4,true);g.add(hull,top);g.scale.setScalar(1.35);g.visible=false;scene.add(g);return{g,hull,top,u:null,x:0,y:0};};
+ const tanks={ally:tank('ally'),foe:tank('foe')};
+ const plane=new THREE.Group();part(plane,'sky',0,0,0,2.2,1.8,13);part(plane,'sky',0,0,1,18,.4,3.4);part(plane,'sky',0,0,-5.6,7,.3,1.8);part(plane,'sky',0,1.8,-5.8,.4,3,1.8);part(plane,'dark',0,.8,4.4,1.6,.8,2);plane.visible=false;scene.add(plane);
+ const ring=color=>{const m=flat(new THREE.RingGeometry(.82,1,40),color,.85);m.visible=false;return m;};
+ const posts=Object.fromEntries(Object.keys(SQUADS).map(k=>[k,ring('#a8e04a')])),marks_=Array.from({length:16},()=>ring('#ffb13d'));
+ const put=(m,x,y,r)=>{m.visible=true;m.position.copy(W(x,y,groundH(x,y)+.35));m.scale.set(r,r,1);};
+ let fly=null;
+ function step(dt){
+  const on=phase==='battle'&&!!G;
+  for(const k in posts){const p=on&&G.post[me][k];posts[k].visible=false;if(p)put(posts[k],p.x,p.y,4);}
+  marks_.forEach((m,i)=>{const q=on&&G.strikes[i];m.visible=false;if(q)put(m,q.x,q.y,q.r);});
+  for(const k in tanks){const t=tanks[k],u=on?G.units.find(m=>m.t.vehicle&&m.side===(k==='ally'?me:foe)):null;t.g.visible=!!u&&!hidden(u);if(!u){t.u=null;continue;}
+   if(t.u!==u){t.u=u;t.x=u.x;t.y=u.y;t.hull.rotation.y=-u.dir+Math.PI;t.dead=false;t.g.traverse(q=>{if(q.isMesh)q.material=M_[q.userData.m];});}
+   const dx=u.x-t.x,dy=u.y-t.y;if(Math.hypot(dx,dy)>.02)t.hull.rotation.y=Math.atan2(dx,-dy);t.x=u.x;t.y=u.y;t.g.position.copy(W(u.x,u.y,groundH(u.x,u.y)));t.top.rotation.y=Math.atan2(Math.sin(u.dir),-Math.cos(u.dir));
+   if(u.flash){const q=u.flash,h=groundH(u.x,u.y)+3.5,dx_=Math.sin(u.dir),dz=-Math.cos(u.dir),gh=groundH(q.x,q.y)+1;fx.shot(u,u.x-60+dx_*3,h,90-u.y+dz*3,dx_,dz);fx.blast(q.x-60,gh,90-q.y,1);sfx('explosion',hear(q.x-60,gh,90-q.y));u.flash=null;}
+   if(u.dead&&!t.dead){t.dead=true;t.g.traverse(q=>{if(q.isMesh&&!q.userData.keep)q.material=M_.dead;});fx.blast(u.x-60,groundH(u.x,u.y)+.5,90-u.y,1.8);fx.burn(u.x-60,groundH(u.x,u.y)+.5,90-u.y,40);sfx('explosion',hear(u.x-60,3,90-u.y));}
+  }
+  if(!on){plane.visible=false;fly=null;return;}
+  for(const c of(G.strikes.called||[]).slice(seenCall)){seenCall++;sfx('reserve');toast(`${c.side===me?'ฝ่ายคุณ':'ศัตรู'}เรียก${SUPPORT[c.key].n}`);if(c.key==='air')fly={x:c.x,y:c.y,t:0,d:c.side===me?1:-1,f:c.side==='att'?1:-1};}
+  for(const b of G.booms.slice(seenBoom)){seenBoom++;const h=groundH(b.x,b.y)+.2;fx.blast(b.x-60,h,90-b.y,b.r/2.6);sfx('explosion',hear(b.x-60,h,90-b.y));}
+  if(fly){fly.t+=dt;const d=(fly.t-3.3)*55*fly.f,x=fly.x+AXIS.x*d,y=fly.y+AXIS.y*d;plane.visible=fly.t>1.6&&fly.t<5.2;plane.position.copy(W(x,y,30));plane.rotation.y=Math.atan2(AXIS.x*fly.f,-AXIS.y*fly.f);if(fly.t>5.2)fly=null;}
+  if(G.contact&&!seenContact){seenContact=true;toast('ปะทะแล้ว! เห็นศัตรูทั้งสนาม');}
+ }
+ return{step};
+})();
 const ZC={ally:L3('#39bdeb').multiplyScalar(1.6),foe:L3('#e8433f').multiplyScalar(1.4),res:L3('#8a8f94')};
 /* ลดคุณภาพเองเมื่อเครื่องไม่ไหว เฉพาะตอนที่ผู้เล่นยังไม่ได้เลือกเอง */
 let lag=0,seenT=0;
@@ -2787,10 +2923,10 @@ function hud(){
  const t=Math.ceil(G.t);setT('clock',G.overtime&&!G.over?'ต่อเวลา':`${t/60|0}:${String(t%60).padStart(2,'0')}`);$('clock').classList.toggle('red',t<=10);
  const p=Math.min(1,G.type==='destroy'?1-Math.max(0,G.obj.hp)/1000:G.type==='escort'?(G.car.s-LEG*G.idx)/LEG:G.prog/10);
  $('barfill').style.width=(G.over&&G.idx>=2?100:p*100)+'%';
- setT('mcount',alive(me).length);setT('fcount',alive(foe).length);
+ setT('mcount',alive(me).length);setT('fcount',G.contact?alive(foe).length:'?');
  setT('obj',`${TYPES[G.type]} · จุด ${POINTS[Math.min(G.idx,1)].n} · ${planText(G.plan[me])}`+(G.back>0?' · จุด A กำลังถูกยึดคืน':''));
  {const n=evo.note(),b=$('evo');b.hidden=!n;if(n){if(b.dataset.i!==n[0]){b.dataset.i=n[0];setIcon(b.firstChild,n[0]);}b.classList.toggle('warn',n[4]);setT('evon',n[1]);setT('evod',n[2]);setT('evot',n[3]>0?Math.ceil(n[3]):'');}}
- ordersHud();$('cfollow').classList.toggle('on',follow);unitHud();cine.hud();
+ ordersHud();supportHud();$('cfollow').classList.toggle('on',follow);unitHud();cine.hud();
 }
 /* ---------- โหมดตรวจ AI: เปิดด้วย ?debug=ai และตรึงผลด้วย &seed=ตัวเลข ผู้เล่นทั่วไปไม่เห็น ---------- */
 const QUERY=new URLSearchParams(location.search),AI_DEBUG=QUERY.get('debug')==='ai',SEED=AI_DEBUG&&/^\d+$/.test(QUERY.get('seed')||'')?+QUERY.get('seed'):null;

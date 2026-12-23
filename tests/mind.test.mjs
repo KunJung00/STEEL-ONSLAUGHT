@@ -61,9 +61,11 @@ test('งานหนึ่งมีเจ้าของคนเดียว �
   const T=G.mind.teams[side],bodies=G.units.filter(u=>u.side===side&&!u.dead&&u.body).map(u=>u.body);
   /* แพทย์ที่เพิ่งถูกชุบยังถือชื่อคนไข้เก่าได้หนึ่งก้าว ก่อนปล่อยเอง */
   const twice=new Set(bodies).size<bodies.length;assert.ok(!(twice&&T.twice));T.twice=twice;
-  for(const k of T.tasks.values()){assert.ok(k.owner&&!k.helpers.includes(k.owner));if(k.kind==='HEAL'){heals++;if(k.helpers.length)shared++;}}
+  for(const k of T.tasks.values()){assert.ok(k.owner&&!k.helpers.includes(k.owner));if(k.kind==='HEAL'){heals++;
+   /* นับว่ารุมก็ต่อเมื่อมีคนเจ็บคนอื่นในระยะที่ยังไม่มีใครดูแล */
+   if(k.helpers.length&&G.units.some(m=>m.side===side&&!m.dead&&m.hp<m.max&&!T.tasks.has('HEAL:'+m.uid)&&X.dist(m,k.owner)<30))shared++;}}
  }},{field:ids('Ridge','Ridge','Ridge','Ember','Ember','Ember','Ember','Delta','Ridge','Delta','Echo'),reserve:[]});
- assert.ok(heals>0);assert.ok(shared<heals*.5,`ช่วยซ้ำ ${shared}/${heals}`);
+ assert.ok(heals>0);assert.ok(shared<heals*.25,`ช่วยซ้ำ ${shared}/${heals}`);
 });
 
 test('คำสั่งผู้บัญชาการเป็นที่สุด และไม่ถูกทับเงียบๆ',()=>{

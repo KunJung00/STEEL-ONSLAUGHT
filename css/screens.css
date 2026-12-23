@@ -275,3 +275,25 @@ kbd{font:700 1rem/1 var(--display);background:#0d0f11;border:1px solid var(--ste
 @keyframes drop{from{opacity:0;translate:0 -30px}}
 @keyframes stamp{from{opacity:0;scale:1.5}}
 @keyframes mote{to{translate:30px -105vh;opacity:0}}
+
+/* คู่มือ การ์ดเสริม และคำสั่งหมู่ */
+#guide>.panel{max-width:40rem}
+#guide .ghead{display:block;margin:.9rem 0 .35rem;color:var(--gold)}
+.grow{display:flex;align-items:center;gap:.6rem;padding:.3rem 0;border-bottom:1px solid #2c3135}
+.grow>div{flex:1;min-width:0}
+.grow>.num{font:700 1.2rem/1 var(--display);color:var(--cream)}
+.gpre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.gpre .btn{flex-direction:column;gap:.2rem;padding:.4rem;text-align:center}
+#supline{align-items:center;margin-top:.3rem;font-size:.9rem}
+#supbuy{display:flex;gap:2px;margin-left:auto}
+#supbuy .btn{gap:.3rem;min-height:2.1rem}
+#squadline{margin:.2rem 0 0}
+#squads,#support{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+#squads[hidden],#support[hidden],#squads .btn[hidden]{display:none}
+#support{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
+#squads .btn,#support .btn{min-width:0;min-height:2.75rem;padding:0 .1rem;font-size:.75rem;gap:.15rem;flex-direction:column;justify-content:center;white-space:nowrap}
+#squads .btn.off,#support .btn.off{opacity:.45}
+#squads .btn.armed,#support .btn.armed{outline:3px solid var(--gold);outline-offset:-3px;opacity:1}
+body.cine #squads,body.cine #support{display:none}
+#supbuy .btn.short{opacity:.45}
+.gpre .btn small{letter-spacing:0;font-size:.75rem;line-height:1.3;white-space:normal;text-transform:none}

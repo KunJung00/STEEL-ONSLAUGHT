@@ -17,7 +17,8 @@ const CLASSES={
  'Grenadier':['gre',3,190,130,11,9,.05, 40,0,.5,1,6,4,2.5],
  'Exo Gunner':['hvy',4,300,260,28,8,.20, 55,0,5,.65,200,6,1.3],
  'Ghost Sniper':['snp',5,420,220,75,12,.10, 95,0,.4,3.2,10,3,4],
- 'Fortress Gunner':['hvy',5,420,420,28,6,.35, 60,0,6,.65,250,7,1.5]
+ 'Fortress Gunner':['hvy',5,420,420,28,6,.35, 60,0,6,.65,250,7,1.5],
+ 'Infiltrator':['run',3,170,120,17,16,0, 32,0,1.8,1.2,25,2.2,.8]
 };
 /* รายชื่อทหาร: ทีม → ประเภท → ชื่อ  รหัสมาจากลำดับในรายการนี้ */
 const ROSTER={
@@ -27,14 +28,34 @@ const ROSTER={
  Cobra:{'Rifleman':'Bruno Dusk','Marksman':'Rex Gage','Gunner':'Flint','Aidman':'Onyx Hex','Veteran Rifleman':'Crow','Armored Rifleman':'Hunter','Shield Guard':'Bandit Diesel Blitz Steel','Grenadier':'Joker Dodge','Combat Medic':'Knox Moss','Commando':'Wade','Exo Gunner':'Kane','Ghost Sniper':'Maverick'},
  Rhino:{'Rifleman':'Wren Cable','Marksman':'Axel Leo','Gunner':'Reef','Aidman':'Drake Ash Lance','Veteran Rifleman':'Fang','Armored Rifleman':'Dash Chief Havoc','Shield Guard':'Nero','Combat Medic':'Iron Kilo','Commando':'Fuse Quake','Exo Gunner':'Atlas Brick','Fortress Gunner':'Forge'}
 };
+/* หน่วยล้วงหลังต่อท้ายรายการ รหัสของทหาร 100 คนเดิมจึงไม่เลื่อน */
+const SCOUTS={Wolf:'Swift',Bear:'Badger',Falcon:'Talon',Cobra:'Viper',Rhino:'Dart'};
 /* nth = ลำดับในกลุ่มทีมและประเภทเดียวกัน ใช้แยกหน้าตา  dmg = ดาเมจต่อนัดที่ทำให้ได้ดาเมจ/วินาทีตามตารางเมื่อยิงเป้านิ่งที่สุดระยะ */
-const UNITS=Object.entries(ROSTER).flatMap(([team,g])=>Object.entries(g).flatMap(([kind,names])=>names.split(' ').map((name,nth)=>({name,team,kind,nth})))).map((u,id)=>{
+const UNITS=Object.entries(ROSTER).flatMap(([team,g])=>Object.entries(g).flatMap(([kind,names])=>names.split(' ').map((name,nth)=>({name,team,kind,nth})))).concat(Object.entries(SCOUTS).map(([team,name])=>({name,team,kind:'Infiltrator',nth:0}))).map((u,id)=>{
  const[role,tier,cost,hp,dps,pace,def,rng,heal,rps,acc,mag,reload,supp]=CLASSES[u.kind];
  return{id,code:'SO-'+String(id+1).padStart(3,'0'),...u,role,tier,cost,hp,dps,def,rng,spd:pace*PACE,heal,rps,dmg:dps/(rps*HIT*acc),acc,mag,reload,supp};});
 /* กระสุนระเบิด: รัศมีและจำนวนเป้าสูงสุดต่อนัด รวมเป้าที่เล็ง */
 const BLAST=3,BLAST_MAX=3;
-const ofKind=k=>UNITS.filter(u=>u.kind===k);
-const ROLE={inf:'ทหารราบ',snp:'ซุ่มยิง',hvy:'หนัก',gre:'ระเบิด',med:'แพทย์'};
+const ofKind=(k,team)=>UNITS.filter(u=>u.kind===k&&(!team||u.team===team));
+/* โบนัสเผ่า: คูณด้วยสัดส่วนทหารทีมนั้นในกองทัพ เลือกเผ่าเดียวจึงได้เต็ม  def บวกเป็นจุดตรงๆ เพราะ T1 มีการลดดาเมจ 0% */
+const TEAM_BONUS={Wolf:{rng:.05},Bear:{hp:.1},Falcon:{spd:.2,dmg:.16},Cobra:{dmg:.12},Rhino:{def:.13}};
+/* หน่วยล้วงหลังยิงแรงขึ้นใส่เป้าที่ไม่ได้หันมาสู้กับตัวเอง */
+const BACKSTAB=1.75,RUSH_MUL=1.6;
+/* รถถังจากการ์ดเสริม ไม่อยู่ในรายชื่อทหาร ชุบและรักษาไม่ได้ */
+const TANK=(()=>{const hp=900,dps=30,rps=.4,acc=2;return{id:-1,code:'TANK',name:'Tank',team:'Support',kind:'Tank',nth:0,role:'hvy',tier:4,cost:0,hp,dps,def:.4,rng:55,spd:7*PACE,heal:0,rps,dmg:dps/(rps*HIT*acc),acc,mag:20,reload:4,supp:3,vehicle:true};})();
+/* การ์ดเสริม: ซื้อด้วยงบกองทัพ ใช้ได้ใบละครั้ง เรียกได้เมื่อปะทะกันแล้ว ระเบิดโดนทั้งสองฝ่าย */
+const SUPPORT={
+ air:{n:'เครื่องบินทิ้งระเบิด',cost:430,aim:true,d:'ระเบิด 5 ลูกเป็นแนวยาว หลังเรียก 3 วินาที โดนทั้งสองฝ่าย'},
+ arty:{n:'ปืนใหญ่ระดม',cost:260,aim:true,d:'กระสุน 10 นัดกระจายเป็นวง 4 วินาที โดนทั้งสองฝ่าย'},
+ tank:{n:'รถถัง',cost:580,aim:false,d:'รถถังเกราะหนาออกจากจุดเกิด ยิงกระสุนระเบิด'}
+};
+/* หมู่สั่งการ แบ่งตามบทบาท */
+const SQUADS={front:{n:'หมู่หน้า',roles:['inf','hvy','gre']},back:{n:'หมู่หลัง',roles:['snp','med']},run:{n:'หมู่วิ่ง',roles:['run']}};
+const SQUAD_COOL=8;
+const squadOf=u=>Object.keys(SQUADS).find(k=>SQUADS[k].roles.includes(u.t.role));
+/* คนที่นับเป็นกำลังของกลุ่ม AI (ซุ่มยิง หน่วยล้วงหลัง และรถถังเดินของตัวเอง) */
+const grouped=u=>u.t.role!=='snp'&&u.t.role!=='run'&&!u.t.vehicle;
+const ROLE={inf:'ทหารราบ',snp:'ซุ่มยิง',hvy:'หนัก',gre:'ระเบิด',med:'แพทย์',run:'ล้วงหลัง'};
 /* บทบาทที่รุกคืบขณะปะทะ */
 const ASSAULT={inf:1,hvy:1,gre:1};
 /* ความสามารถติดตัว: คำอธิบายของพฤติกรรมที่ battle() ทำจริง ค้นด้วยประเภทก่อน ถ้าไม่มีใช้ของบทบาท */
@@ -43,7 +64,8 @@ const PASSIVE={
  snp:{n:'ล่าแพทย์',d:()=>'เล็งแพทย์ศัตรูก่อนเป้าอื่น และถอยห่างเมื่อเป้าเข้ามาใกล้'},
  hvy:{n:'ตรึงแนว',d:()=>'ยิงศัตรูที่ใกล้ที่สุดก่อนเสมอ'},
  gre:{n:'ระเบิดวงกว้าง',d:()=>`เมื่อยิงโดน แรงระเบิดโดนศัตรูอื่นในรัศมี ${BLAST} หน่วยด้วย รวมไม่เกิน ${BLAST_MAX} เป้า`},
- med:{n:'กู้ชีพ',d:t=>`รักษาเพื่อน ${t.heal} HP ต่อวินาที และชุบคนล้มได้คนละหนึ่งครั้ง`}
+ med:{n:'กู้ชีพ',d:t=>`รักษาเพื่อน ${t.heal} HP ต่อวินาที และชุบคนล้มได้คนละหนึ่งครั้ง`},
+ run:{n:'ล้วงหลัง',d:()=>`วิ่งอ้อมสุดขอบสนามเข้าหลังแนว ล่าซุ่มยิงกับแพทย์ ยิงแรง ${BACKSTAB} เท่าใส่คนที่ไม่ได้หันมาสู้`}
 };
 const passiveOf=t=>PASSIVE[t.kind]||PASSIVE[t.role];
 /* ================= แผนที่ =================
@@ -178,7 +200,7 @@ function crosses(a,b,list,p=0){
  return null;
 }
 /* สภาพสนามและควันของการรบที่กำลังคำนวณ battle() ตั้งให้ทุกก้าว */
-let WEATHER=null,SMOKE=null;
+let WEATHER=null,SMOKE=null,RUSH=1; /* RUSH = ตัวคูณความเร็วก่อนปะทะ */
 /* มองผ่านควันไม่ได้ ยกเว้นอยู่ใกล้กันไม่เกิน 6 */
 function smoky(a,b){const dx=b.x-a.x,dy=b.y-a.y,q=dx*dx+dy*dy;if(q<36)return false;const t=Math.max(0,Math.min(1,((SMOKE.x-a.x)*dx+(SMOKE.y-a.y)*dy)/q));return(a.x+dx*t-SMOKE.x)**2+(a.y+dy*t-SMOKE.y)**2<SMOKE.r*SMOKE.r;}
 /* เนินที่สูงบังแนวยิง ยกเว้นฝั่งใดฝั่งหนึ่งขึ้นไปยืนบนเนินนั้นแล้ว นับเฉพาะส่วนที่ลึกจากขอบ CREST เพราะขั้นล่างเตี้ยเกินจะบัง */
@@ -209,28 +231,31 @@ function step(u,tx,ty,dt){
   if(bn>=0&&bn!==goal)({x:gx,y:gy}=mid(bn));
  }
  const dx=gx-u.x,dy=gy-u.y,l=Math.hypot(dx,dy);if(l<.3)return;
- const s=Math.min(l,u.spd*(u.supp>.6?.4:1)*mud(u)*dt);u.moving=true;u.x+=dx/l*s;u.y+=dy/l*s;u.dir=Math.atan2(dx,dy);u.walk+=s;
+ const s=Math.min(l,u.spd*(u.supp>.6?.4:1)*mud(u)*RUSH*dt);let nx=u.x+dx/l*s,ny=u.y+dy/l*s;
+ /* ตัดมุมช่องเฉียงอาจแตะช่องทึบ ให้ไถลตามแกนเดียว หรือกลับเข้ากลางช่องก่อน */
+ if(solid[cell(nx,ny)]&&!solid[cell(u.x,u.y)]){if(!solid[cell(nx,u.y)])ny=u.y;else if(!solid[cell(u.x,ny)])nx=u.x;else{const m=mid(cell(u.x,u.y)),d=Math.hypot(m.x-u.x,m.y-u.y)||1,k=Math.min(d,s)/d;nx=u.x+(m.x-u.x)*k;ny=u.y+(m.y-u.y)*k;}}
+ u.moving=true;u.x=nx;u.y=ny;u.dir=Math.atan2(dx,dy);u.walk+=s;
 }
 
 function makeUnit(army,uid,side,x,y,rand=Math.random){
- const t=UNITS[uid],share=army.filter(a=>UNITS[a].team===t.team).length/army.length,b=1+.1*share;
- const u={t,side,x,y,hp:t.hp,spd:t.spd,dps:t.dps,def:t.def,dir:faceOf(side),walk:0,tgt:null,think:rand()*.3,shot:0,dead:0,dmg:t.dmg,supp:0,ammo:t.mag,cool:0,moving:false,team:0,ox:(rand()-.5)*12,oy:(rand()-.5)*10,seen:[],scan:0};
- if(t.team==='Bear')u.hp*=b;if(t.team==='Falcon')u.spd*=b;if(t.team==='Cobra'){u.dps*=b;u.dmg*=b;}if(t.team==='Rhino')u.def+=.1*share; /* บวกตรงๆ เพราะ T1 มีการลดดาเมจ 0%  Wolf ไม่มีโบนัส */
+ const t=uid<0?TANK:UNITS[uid],share=army.filter(a=>UNITS[a].team===t.team).length/army.length,B=TEAM_BONUS[t.team]||{},up=k=>1+(B[k]||0)*share;
+ const u={t,side,x,y,rng:t.rng*up('rng'),hp:t.hp,spd:t.spd,dps:t.dps,def:t.def,dir:faceOf(side),walk:0,tgt:null,think:rand()*.3,shot:0,dead:0,dmg:t.dmg,supp:0,ammo:t.mag,cool:0,moving:false,team:0,ox:(rand()-.5)*12,oy:(rand()-.5)*10,seen:[],scan:0};
+ u.hp*=up('hp');u.spd*=up('spd');u.dps*=up('dmg');u.dmg*=up('dmg');u.def+=(B.def||0)*share;
  u.max=u.hp;return u;
 }
 /* จุดเกิดเรียงแถวหน้ากระดานแถวละ 7 คน หันไปทางจุดเกิดอีกฝ่าย แถวแรกอยู่หน้าสุด */
 const faceOf=side=>side==='att'?Math.atan2(AXIS.x,AXIS.y):Math.atan2(-AXIS.x,-AXIS.y);
 const slotAt=(side,k)=>{const r=SPAWN[side],n=7,f=side==='att'?1:-1,a=5.2-(k/n|0)*2.6,b=(k%n-3)*7/3,lim=(v,i)=>Math.max(r[i]+.2,Math.min(r[i+1]-.2,v));
  return{x:lim((r[0]+r[1])/2+(AXIS.x*a+AXIS.y*b)*f,0),y:lim((r[2]+r[3])/2+(AXIS.y*a-AXIS.x*b)*f,2)};};
-/* armies: {field:[ids], reserve:[ids]}  แผนที่ seed และกองทัพเดิมได้ผลเดิม */
+/* armies: {field:[ids], reserve:[ids], cards:[รหัสการ์ดเสริม]}  แผนที่ seed และกองทัพเดิมได้ผลเดิม */
 function newBattle(type,att,def,wager,seed=Math.random()*2**32>>>0){
  setMap(MAP.id,type);
- const G={seed,rand:seeded(seed),type,t:180,idx:0,prog:0,back:0,bonus:false,wager,over:false,overtime:false,winner:null,why:'',units:[],
+ const G={seed,rand:seeded(seed),type,t:180,idx:0,prog:0,back:0,bonus:false,wager,over:false,overtime:false,wentOT:false,winner:null,why:'',units:[],
   reserve:{att:att.reserve.slice(),def:def.reserve.slice()},released:{},army:{},lost:{att:0,def:0},
-  obj:{hp:1000},car:carAt(0),map:MAP.id,plan:{},bot:{},evo:{i:0,cond:null,stage:0,hit:null,smoke:null,log:[]},world:new MatchWorldState()};
+  obj:{hp:1000},car:carAt(0),contact:false,cards:{att:{},def:{}},strikes:[],booms:[],post:{att:{},def:{}},postReady:{att:{},def:{}},map:MAP.id,plan:{},bot:{},evo:{i:0,cond:null,stage:0,hit:null,smoke:null,log:[]},world:new MatchWorldState()};
  setStage(0);WEATHER=SMOKE=null;
  for(const[side,a]of[['att',att],['def',def]]){
-  const all=a.field.concat(a.reserve);G.army[side]=all;
+  const all=a.field.concat(a.reserve);G.army[side]=all;for(const k of a.cards||[])if(SUPPORT[k])G.cards[side][k]=true;
   a.field.forEach((id,k)=>{const p=slotAt(side,k),u=makeUnit(all,id,side,p.x,p.y,G.rand);u.zone=0;u.persona=SoldierPersonality.make(side,id,0,k);G.units.push(u);});
  }
  for(const side of['att','def'])G.plan[side]=new Commander(G,side);
@@ -248,9 +273,10 @@ function end(G,w,why){G.over=true;G.winner=w;G.why=why;}
 function advance(G){
  G.prog=0;G.back=0;G.idx++;
  if(G.idx>=2)return end(G,'att','ฝ่ายบุกทำภารกิจครบทั้งสองจุด');
- G.obj.hp=1000;if(!G.bonus){G.bonus=true;G.t+=60;}
+ G.obj.hp=1000;G.overtime=false; /* ผ่านจุด A ในช่วงต่อเวลาแล้วจบช่วงนั้น (G.wentOT ยังจำว่าเคยเข้า) */
+ if(!G.bonus){G.bonus=true;G.t+=60;}
 }
-/* revive: within 10s of falling, 3s of work, back at 30% HP, once per soldier */
+/* revive: within 15s (DOWN) of falling, 4s of work, back at 30% HP, once per soldier */
 const DOWN=15,REVIVE=4,BOUND=5;
 const stats={revive:0,drag:0,retreat:0,cover:0,squad:0,retake:0,shots:0,hits:0,pinned:0};
 /* a spot behind nearby cover, away from the threat, still able to shoot it */
@@ -280,16 +306,23 @@ class Commander{
  label(kind,i){this.name=PLAN[this.side][kind]+(kind==='side'?(SIDES[i].x>SIDES[1-i].x)===(this.side==='att')?'ขวา':'ซ้าย':'');}
  /* จุดผ่านของกลุ่มอ้อม: จุดรองข้างสนาม ถ้าเป้าหมายคือจุด B จะเลื่อนเข้าหาฐานฝ่ายป้องกัน */
  via(i){const p=SIDES[i],k=this.G.idx?.45:0,lim=(v,a,b)=>Math.max(a+3,Math.min(b-3,v));return openNear(lim(p.x+k*(POINTS[1].x-POINTS[0].x),FIELD.x0,FIELD.x1),lim(p.y+k*(POINTS[1].y-POINTS[0].y),FIELD.y0,FIELD.y1));}
- runners(units){return units.filter(u=>!u.dead&&u.t.role!=='snp'&&!u.t.heal).sort((a,b)=>b.spd-a.spd);}
+ runners(units){return units.filter(u=>!u.dead&&grouped(u)&&!u.t.heal).sort((a,b)=>b.spd-a.spd);}
+ /* เส้นทางอ้อมของหน่วยล้วงหลัง: ออกไปสุดขอบข้าง แล้ววกเข้าด้านหลังแนวศัตรู */
+ wide(u,n){
+  const i=n%2,p=SIDES[i],A=POINTS[Math.min(this.G.idx,1)],edge=p.x<(FIELD.x0+FIELD.x1)/2?FIELD.x0+5:FIELD.x1-5,d=this.side==='att'?1:-1,lim=(v,a,b)=>Math.max(a+4,Math.min(b-4,v));
+  return[openNear(edge,lim(p.y,FIELD.y0,FIELD.y1)),openNear(edge,lim(A.y+AXIS.y*22*d,FIELD.y0,FIELD.y1)),openNear(lim(A.x+AXIS.x*14*d,FIELD.x0,FIELD.x1),lim(A.y+AXIS.y*14*d,FIELD.y0,FIELD.y1))];
+ }
+ scout(units){units.filter(u=>!u.dead&&u.t.role==='run').forEach((u,n)=>{u.path=this.wide(u,n);});}
  /* wing: ข้างที่สั่ง (ลำดับใน SIDES) ถ้าไม่ระบุจะสุ่ม */
  pick(units,force,wing){
+  this.scout(units.filter(u=>!u.path));
   const G=this.G,att=this.side==='att',L=units.filter(u=>!u.dead),run=this.runners(units);
   for(const u of L){u.via=null;if(u.zone!==undefined)u.zone=u.t.role==='snp'?2:0;}
   const x=G.rand(),r=G.rand()<.5?0:1,i=wing??r;let kind=force||(x<.34?'main':x<.76||run.length<10?'side':'both');
   if(run.length<5||(!att&&(G.idx===1||G.type==='escort')))kind='main'; /* สกัดรถต้องอยู่รวมกันบนเส้นทางรถ */
   this.kind=kind;this.wing=i;this.label(kind,i);
   if(kind!=='main'){const n=Math.floor(run.length*(kind==='both'?.5:.35)),a=this.via(i),b=this.via(1-i);run.slice(0,n).forEach((u,k)=>{const two=kind==='both'&&k%2;u.via=two?b:a;if(u.zone!==undefined)u.zone=two?3:1;});}
-  this.size={};for(const u of L)if(u.via||u.t.role!=='snp'){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}
+  this.size={};for(const u of L)if(u.via||grouped(u)){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}
  }
  group(u){return u.via?(u.via.x<(SIDES[0].x+SIDES[1].x)/2+(this.G.idx?.45*(POINTS[1].x-POINTS[0].x):0)?'L':'R'):'main';}
  join(L){for(const u of L)u.via=null;this.changes++;this.kind='main';this.label('main');}
@@ -299,7 +332,7 @@ class Commander{
  }
  replan(kind,wing){
   const G=this.G,P=point(G),att=this.side==='att',L=G.units.filter(u=>!u.dead&&u.side===this.side);if(!L.length)return;this.changes++;this.pick(L,kind,wing);this.size={};
-  for(const u of L){if(att&&u.via&&dist(u,P)<dist(u.via,P)+6){u.via=null;if(u.zone!==undefined)u.zone=0;}if(u.via||u.t.role!=='snp'){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}}
+  for(const u of L){if(att&&u.via&&dist(u,P)<dist(u.via,P)+6){u.via=null;if(u.zone!==undefined)u.zone=0;}if(u.via||grouped(u)){const z=this.group(u);this.size[z]=(this.size[z]||0)+1;}}
  }
  /* ---- คำสั่งของผู้บัญชาการ: cmd = main, left, right, both (ซ้ายขวานับจากมุมของฝ่ายนั้น) ---- */
  locked(){return!!this.queued||(this.G.clock||0)<this.until;}
@@ -336,10 +369,10 @@ class Commander{
  }
  step(dt,L){
   const G=this.G;
-  if(G.idx!==this.idx&&G.idx<2){this.changes++;this.pinned=0;const back=G.idx<this.idx;this.idx=G.idx;this.queued=null;this.until=this.ready=0;this.pick(L,back?'main':undefined);} /* เป้าหมายเปลี่ยนจุด: ยกเลิกคำสั่งและรีเซ็ตคูลดาวน์ */
+  if(G.idx!==this.idx&&G.idx<2){this.changes++;this.pinned=0;const back=G.idx<this.idx;this.idx=G.idx;this.queued=null;this.until=this.ready=0;G.post[this.side]={};for(const u of L)u.path=null;this.pick(L,back?'main':undefined);} /* เป้าหมายเปลี่ยนจุด: ยกเลิกคำสั่งและรีเซ็ตคูลดาวน์ */
   if(this.queued&&G.clock>=this.queued.at)this.obey();
   if((this.wait-=dt)>0)return;this.wait=1;
-  const out=L.filter(u=>u.via),main=L.filter(u=>!u.via&&u.t.role!=='snp'),P=POINTS[Math.min(G.idx,1)];
+  const out=L.filter(u=>u.via),main=L.filter(u=>!u.via&&grouped(u)),P=POINTS[Math.min(G.idx,1)];
   this.pace=main.reduce((a,u)=>a+dist(u,P),0)/Math.max(1,main.length);
   if(this.locked())return;
   if(out.length){
@@ -368,10 +401,13 @@ class Commander{
   const G=this.G,att=this.side==='att',esc=G.type==='escort',Q=esc&&!att?POINTS[Math.min(G.idx,1)]:P,role=u.t.role;
   /* ต่อเวลา: ถ้ามีกำแพงคั่นจนไม่เห็นกัน ให้เดินไปหาศัตรูที่อยู่ในจุด การรบจึงจบเสมอ */
   if(G.overtime&&!u.tgt){let n=null,l=1e9;for(const f of G.units)if(!f.dead&&f.side!==u.side&&dist(f,P)<=R&&dist(u,f)<l){l=dist(u,f);n=f;}if(n)return[n.x,n.y];}
+  /* คำสั่งหมู่จากผู้บัญชาการมาก่อนแผนของ AI */
+  const post=G.post[this.side][squadOf(u)];if(post&&!u.t.vehicle){u.path=u.via=null;return[post.x+u.ox*.5,post.y+u.oy*.4];}
+  if(u.path&&u.path.length){if(dist(u,u.path[0])<7)u.path.shift();if(u.path.length)return[u.path[0].x,u.path[0].y];}
   if(u.retake&&G.idx===1)return[POINTS[0].x+u.ox*.6,POINTS[0].y+u.oy*.6];
   if(u.via){if(att&&dist(u,u.via)<7)u.via=null;else return[u.via.x+u.ox*.4,u.via.y+u.oy*.4];}
   /* กลุ่มหลักของฝ่ายบุกเดินเกาะกัน คนที่เร็วหยุดรอ จึงไม่ทยอยไปถึงทีละคน */
-  if(att&&!esc&&role!=='snp'&&G.t>40&&this.pace){const d=dist(u,P);if(d>R+8&&d<this.pace-GAP)return[u.x,u.y];}
+  if(att&&!esc&&grouped(u)&&G.t>40&&this.pace){const d=dist(u,P);if(d>R+8&&d<this.pace-GAP)return[u.x,u.y];}
   /* ซุ่มยิงเข้าจุดเองเมื่อไม่เหลือคนอื่น หรือฝ่ายบุกใกล้หมดเวลา */
   if(role==='snp'&&!(att&&G.t<40)&&G.units.some(m=>!m.dead&&m.side===u.side&&m.t.role!=='snp')){const p=this.nest(u,POINTS[Math.min(G.idx,1)]);if(p)return[p.x,p.y];}
   if(esc&&att)return[Q.x+u.ox*.5,Q.y+u.oy*.4];
@@ -380,6 +416,55 @@ class Commander{
   const k=R/10*(role==='med'?1.2:.8),b=att?0:role==='med'?(G.idx?2:6):G.idx?0:2;
   return[Q.x+u.ox*k+AXIS.x*b,Q.y+u.oy*k+AXIS.y*b];
  }
+}
+/* ---------- การ์ดเสริม ---------- */
+function supportBlocked(G,side,key){
+ if(!G.cards[side][key])return'ไม่มีการ์ดนี้หรือใช้ไปแล้ว';
+ if(G.over)return'การรบจบแล้ว';
+ if(!G.contact)return'เรียกได้เมื่อปะทะกันแล้ว';
+ return'';
+}
+function callSupport(G,side,key,x,y){
+ if(supportBlocked(G,side,key))return false;
+ if(SUPPORT[key].aim&&!(x>=FIELD.x0&&x<=FIELD.x1&&y>=FIELD.y0&&y<=FIELD.y1))return false;
+ delete G.cards[side][key];const t=G.clock;
+ if(key==='air')for(let k=-2;k<=2;k++)G.strikes.push({at:t+3+(k+2)*.15,x:x+AXIS.x*k*5.5,y:y+AXIS.y*k*5.5,r:5,dmg:120,side});
+ else if(key==='arty')for(let k=0;k<10;k++){const a=G.rand()*6.283,d=Math.sqrt(G.rand())*12;G.strikes.push({at:t+3+k*.4,x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,r:4.5,dmg:80,side});}
+ else{const p=slotAt(side,3),u=makeUnit([0],-1,side,p.x,p.y,G.rand);if(solid[cell(u.x,u.y)])Object.assign(u,openNear(u.x,u.y));u.persona=SoldierPersonality.make(side,-1,0,0);u.revived=true;G.units.push(u);mindOf(G).enlist();}
+ G.strikes.called=(G.strikes.called||[]).concat({side,key,x,y,t});
+ return true;
+}
+function strikes(G){
+ for(let i=G.strikes.length-1;i>=0;i--){const s=G.strikes[i];if(G.clock<s.at)continue;G.strikes.splice(i,1);
+  G.booms.push({x:s.x,y:s.y,r:s.r});
+  for(const u of G.units){if(u.dead)continue;const d=dist(u,s);if(d<=s.r){u.hp-=s.dmg*(1-u.def)*(1-.5*d/s.r);u.supp=1;}}
+  for(const r of BLOCK)if(inR(s.x,s.y,r,s.r))G.world.hurt(r,s.dmg,G.clock);
+ }
+}
+/* บอตใช้การ์ดกับกลุ่มศัตรูที่ฝั่งตัวเองมองเห็น และเลี่ยงจุดที่มีพวกเดียวกัน */
+function botSupport(G,side){
+ const have=G.cards[side];if(!G.contact||!Object.keys(have).length)return;
+ if(have.tank)callSupport(G,side,'tank');
+ if(!have.air&&!have.arty)return;
+ const seen=new Set();for(const u of G.units)if(!u.dead&&u.side===side)for(const f of u.seen)if(!f.dead)seen.add(f);
+ let best=null,bn=G.clock>60?1:3;
+ for(const f of seen){let n=0;for(const o of seen)if(dist(o,f)<8)n++;if(n>bn&&!G.units.some(u=>!u.dead&&u.side===side&&dist(u,f)<11)){bn=n;best=f;}}
+ if(best)callSupport(G,side,have.air?'air':'arty',Math.max(FIELD.x0,Math.min(FIELD.x1,best.x)),Math.max(FIELD.y0,Math.min(FIELD.y1,best.y)));
+}
+/* ---------- คำสั่งหมู่: ส่งหมู่ไปยืนที่จุด  at = null คือคืนให้ AI ---------- */
+function squadBlocked(G,side,key){
+ if(!SQUADS[key])return'ไม่มีหมู่นี้';
+ if(G.over)return'การรบจบแล้ว';
+ if(G.overtime)return'ช่วงต่อเวลาสั่งไม่ได้';
+ if(!G.units.some(u=>!u.dead&&u.side===side&&!u.t.vehicle&&squadOf(u)===key))return`${SQUADS[key].n}ไม่มีคนในสนาม`;
+ const wait=(G.postReady[side][key]||0)-(G.clock||0);if(wait>0)return`รออีก ${Math.ceil(wait)} วินาที`;
+ return'';
+}
+function orderSquad(G,side,key,at){
+ if(at===null){if(!G.post[side][key])return false;delete G.post[side][key];return true;}
+ if(squadBlocked(G,side,key))return false;
+ G.post[side][key]=openNear(Math.max(FIELD.x0+2,Math.min(FIELD.x1-2,at.x)),Math.max(FIELD.y0+2,Math.min(FIELD.y1-2,at.y)));
+ G.postReady[side][key]=(G.clock||0)+SQUAD_COOL;return true;
 }
 /* บอตสั่งผ่านคำสั่งชุดเดียวกับผู้เล่น (G.bot = {att:true} หรือ {def:true}) และรู้เฉพาะศัตรูที่ทหารฝั่งตัวเองมองเห็นอยู่ */
 function botOrder(G,side){
@@ -432,7 +517,7 @@ class MatchWorldState{
  hurt(r,v,t){const i=r.i,k=WEAR[PIECES[i].k];if(!k||this.state[i]>1)return;const w=this.wear[i]+=v;this.set(i,w>=k[1]?2:w>=k[0]?1:0,t);}
  /* กระสุนโดนที่กำบังหน้าเป้า ถ้าไม่มีก็โดนของที่อยู่หลังเป้าไม่เกิน 8 หน่วย ระเบิดโดนทุกชิ้นในรัศมี */
  shot(u,f,t){
-  if(u.t.role==='gre'){for(const r of BLOCK)if(inR(f.x,f.y,r,BLAST))this.hurt(r,u.dmg*1.5,t);return;}
+  if(u.t.role==='gre'||u.t.vehicle){for(const r of BLOCK)if(inR(f.x,f.y,r,BLAST))this.hurt(r,u.dmg*1.5,t);return;}
   let r=COVER.find(c=>shields(c,u,f));if(!r){const l=dist(u,f)||1,e={x:f.x+(f.x-u.x)/l*8,y:f.y+(f.y-u.y)/l*8};r=crosses(f,e,BLOCK);}
   if(r)this.hurt(r,u.dmg,t);
  }
@@ -447,24 +532,26 @@ function battle(G,dt){
  G.clock=(G.clock||0)+dt;
  {const c=G.car,w=Math.abs(Math.sin(c.dir))>.7;CAR=G.type==='escort'?[c.x-(w?3.5:2),c.x+(w?3.5:2),c.y-(w?2:3.5),c.y+(w?2:3.5)]:null;}
  evolve(G,live);
- for(const s in G.bot)if(G.bot[s])botOrder(G,s);
+ for(const s in G.bot)if(G.bot[s]){botOrder(G,s);botSupport(G,s);}
+ strikes(G);RUSH=G.contact?1:RUSH_MUL;
  for(const s in G.plan)G.plan[s].step(dt,sides[s]);
  /* movement of the previous step decides this step's accuracy */
- for(const u of live){u.wasMoving=u.moving;u.moving=false;u.supp=Math.max(0,u.supp-.35*dt);const pin=u.supp>.6;if(pin&&!u.pin)stats.pinned++;u.pin=pin;}
+ for(const u of live){u.wasMoving=u.moving;u.moving=false;u.supp=u.t.vehicle?0:Math.max(0,u.supp-.35*dt);const pin=u.supp>.6;if(pin&&!u.pin)stats.pinned++;u.pin=pin;}
  for(const u of live){u.moving=u.wasMoving;}
  let n=0;for(const u of live)u.team=n++%2;
  for(const u of live){
   if(u.hp<=0)continue;
   const foes=sides[u.side==='att'?'def':'att'],mates=sides[u.side];
   const high=HIGHS.some(r=>inR(u.x,u.y,r));
-  const rng=reach(u.t.rng*(high?1.1:1));
+  const rng=reach(u.rng*(high?1.1:1));
   u.think-=dt;u.shot=Math.max(0,u.shot-dt);
   if(u.think<=0||(u.tgt&&(u.tgt.dead||u.tgt.hp<=0))){
    u.think=.3+rand()*.1;const old=u.tgt;u.tgt=null;u.seen.length=0;u.scan++;let best=1e9;
    for(const f of foes){const d=dist(u,f);if(f.hp<=0||d>rng||!los(u,f))continue;u.seen.push(f);
     /* focus fire: prefer wounded and already targeted; Heavy keeps nearest */
     let s=u.t.role==='hvy'?d:d-12*(1-f.hp/f.max)-3*Math.min(4,aim.get(f)||0);
-    if(u.t.role==='snp'&&f.t.role==='med')s-=1000;if(s<best){best=s;u.tgt=f;}}
+    if(u.t.role==='snp'&&f.t.role==='med')s-=1000;if(u.t.role==='run'&&(f.t.role==='med'||f.t.role==='snp'))s-=500;if(s<best){best=s;u.tgt=f;}}
+   if(u.tgt)G.contact=true;
    /* reaction and aiming time on a new target */
    if(u.tgt&&u.tgt!==old)u.ready=u.t.role==='snp'?1.5+rand():.4+rand()*.6;
    u.pat=null;
@@ -472,7 +559,8 @@ function battle(G,dt){
   }
   /* medic: pick up a fallen mate when no enemy is close */
   if(u.t.heal){
-   if(u.body&&(!u.body.dead||u.body.claim!==u)){u.body=null;u.work=0;}
+   /* ศพที่ถูกหามอยู่หมดเวลา 15 วินาทีแล้วจะชุบไม่ได้ ปล่อยการจับจองให้คนอื่นด้วย */
+   if(u.body&&(!u.body.dead||u.body.dead>=DOWN||u.body.claim!==u)){if(u.body.claim===u)u.body.claim=null;u.body=null;u.work=0;}
    const danger=u.supp>.6||foes.some(f=>f.hp>0&&dist(u,f)<8&&los(u,f));
    if(!u.body&&!danger)for(const m of G.units)if(m.side===u.side&&m.dead&&m.dead<DOWN&&!m.revived&&!m.claim&&dist(u,m)<20){u.body=m;m.claim=u;u.work=0;break;}
    if(u.body&&danger){u.body.claim=null;u.body=null;u.work=0;}
@@ -490,7 +578,7 @@ function battle(G,dt){
   }
   /* retreat when badly hurt (once until healed), fight back if cornered */
   if(u.hp>u.max*.6)u.fled=false;
-  if(!u.fled&&!u.t.heal&&u.hp<u.max*.3&&u.tgt){u.fled=true;u.flee=6;stats.retreat++;}
+  if(!u.fled&&!u.t.heal&&!u.t.vehicle&&u.hp<u.max*.3&&u.tgt){u.fled=true;u.flee=6;stats.retreat++;}
   if(u.flee>0){
    u.flee-=dt;
    let near=null,nd=1e9;for(const f of foes){const d=dist(u,f);if(f.hp>0&&d<nd&&los(u,f)){nd=d;near=f;}}
@@ -514,8 +602,9 @@ function battle(G,dt){
     u.cool=(.8+rand()*.4)/u.t.rps;stats.shots++;u.flash=f;
     if(rand()<hitChance(u,f,rng,high)){stats.hits++;
      /* กำแพงกันแรงระเบิดได้ ที่กำบังกันไม่ได้ */
-     const hit=u.t.role!=='gre'?[f]:[f,...foes.filter(o=>o!==f&&o.hp>0&&dist(o,f)<=BLAST&&los(f,o)).sort((a,b)=>dist(a,f)-dist(b,f)).slice(0,BLAST_MAX-1)];
-     for(const o of hit)o.hp-=u.dmg*(1-o.def);}
+     const hit=u.t.role!=='gre'&&!u.t.vehicle?[f]:[f,...foes.filter(o=>o!==f&&o.hp>0&&dist(o,f)<=BLAST&&los(f,o)).sort((a,b)=>dist(a,f)-dist(b,f)).slice(0,BLAST_MAX-1)];
+     const sneak=u.t.role==='run'&&f.tgt!==u?BACKSTAB:1;
+     for(const o of hit)o.hp-=u.dmg*sneak*(1-o.def);}
     G.world.shot(u,f,G.clock);
     /* rounds passing close suppress the target and whoever is beside it */
     for(const o of foes){const d=dist(o,f);if(d<3)o.supp=Math.min(1,o.supp+.07*u.t.supp*(o===f?1:.5));}
@@ -529,9 +618,11 @@ function battle(G,dt){
   const inZone=dist(u,P)<=R*.9;
   /* attackers in contact move by halves: one half covers while the other bounds */
   const bounding=firing&&u.side==='att'&&!inZone&&!u.pin&&ASSAULT[u.t.role]&&((G.clock/BOUND|0)%2===u.team);
-  if(!bounding){
+  /* กำลังอ้อมหรือเดินตามคำสั่งหมู่: ไม่หยุดปะทะ นอกจากศัตรูเข้ามาใกล้ */
+  const post=G.post[u.side][squadOf(u)],marching=!u.pin&&!u.t.vehicle&&(post?dist(u,post)>7:!!(u.path&&u.path.length))&&(!u.tgt||dist(u,u.tgt)>18);
+  if(!bounding&&!marching){
    /* otherwise shoot from cover; pinned soldiers crawl to it */
-   if((firing||u.pin)&&(u.side==='def'||u.pin||u.hp<u.max*.6)&&!(u.tgt&&covered(u.tgt,u))){
+   if((firing||u.pin)&&!u.t.vehicle&&(u.side==='def'||u.pin||u.hp<u.max*.6)&&!(u.tgt&&covered(u.tgt,u))){
     const threat=u.tgt||foes.find(f=>f.hp>0&&los(u,f));
     const q=threat&&coverSpot(u,threat,u.tgt?rng:1e3,P,R);
     if(q){if(!u.hiding){u.hiding=true;stats.cover++;}step(u,q.x,q.y,dt);continue;}
@@ -545,7 +636,7 @@ function battle(G,dt){
   const a=live[i],b=live[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
   if(d2<2.6&&d2>1e-6){const d=Math.sqrt(d2),p=(1.6-d)*.25/d,move=(u,s)=>{const x=u.x+dx*p*s,y=u.y+dy*p*s;if(!solid[cell(x,y)]){u.x=x;u.y=y;}};move(a,-1);move(b,1);}
  }
- for(const u of live)if(u.hp<=0){u.dead=.001;G.lost[u.side]++;}
+ for(const u of live)if(u.hp<=0){u.dead=.001;if(!u.t.vehicle)G.lost[u.side]++;}
  const alive={att:0,def:0},on={att:0,def:0},Q=point(G);
  for(const u of G.units)if(!u.dead){alive[u.side]++;if(dist(u,Q)<=R)on[u.side]++;}
  if(!alive.att)return end(G,'def','กำลังพลฝ่ายบุกในสนามหมด');
@@ -570,7 +661,7 @@ function battle(G,dt){
  }else if(G.squad){G.squad=false;for(const u of G.units)u.retake=false;}
  G.t-=dt;
  if(G.t<=0){G.t=0;
-  if(G.wager&&G.units.some(u=>!u.dead&&u.side==='att'&&dist(u,point(G))<=R))G.overtime=true;
+  if(G.wager&&G.units.some(u=>!u.dead&&u.side==='att'&&dist(u,point(G))<=R))G.overtime=G.wentOT=true;
   else end(G,'def',G.overtime?'ฝ่ายบุกหลุดจากพื้นที่ช่วงต่อเวลา':'หมดเวลา');
  }
 }
@@ -619,6 +710,7 @@ const MIND_ROLE={
  hvy:{name:'Heavy',duty:'ยิงคุ้มกันให้เพื่อน',self:.3,team:.6,gear:.9,task:.7,comm:.4,resource:.8},
  gre:{name:'Grenadier',duty:'ยิงระเบิดใส่ศัตรูที่เกาะกลุ่ม',self:.5,team:.5,gear:.8,task:.8,comm:.6,resource:.7},
  med:{name:'Medic',duty:'ดูแลคนเจ็บ',self:.6,team:1,gear:.3,task:.7,comm:.7,resource:.7},
+ run:{name:'Infiltrator',duty:'อ้อมเข้าหลังแนว',self:.6,team:.3,gear:.5,task:.9,comm:.5,resource:.4},
  shd:{name:'Shield',duty:'ยืนรับหน้าให้ทีม',self:.2,team:.8,gear:.4,task:1,comm:.5,resource:.3}};
 /* กติกานับ Shield Guard เป็นทหารหนัก แยกเฉพาะวิธีคิด */
 const mindRole=t=>t.kind==='Shield Guard'?'shd':t.role;
@@ -727,6 +819,7 @@ class CommunicationManager{
  /** แปลงการตัดสินใจและเหตุผลเป็นรหัสสถานะ @returns {string|null} */
  doing(s){
   const u=s.u,d=s.out,why=d&&d.reason,go=s.moving;
+  if(u.t.vehicle)return null;
   if(u.dead)return u.claim?'AID_HERE':u.revived||u.dead>DOWN-1?null:'DOWN';
   if(!d||d.intent==='DOWN')return null;
   switch(d.intent){
@@ -780,7 +873,7 @@ class TeamCoordinator{
  /* แพทย์เลือกคนเจ็บ: คนที่หนักสุดก่อน เลี่ยงคนที่มีแพทย์ดูแลแล้ว และไม่สลับเพราะ HP ต่างกันเล็กน้อย */
  patient(u,mates){
   let best=null,bs=1e9;const old=u.lastPat;
-  for(const m of mates){if(m===u||m.hp>=m.max||m.hp<=0||dist(u,m)>=30)continue;
+  for(const m of mates){if(m===u||m.t.vehicle||m.hp>=m.max||m.hp<=0||dist(u,m)>=30)continue;
    const k=this.tasks.get('HEAL:'+m.uid),s=m.hp/m.max+(k&&k.owner!==u&&this.works(k)?.35:0)-(m===old?.12:0);if(s<bs){bs=s;best=m;}}
   if(old&&old!==best){const k=this.tasks.get('HEAL:'+old.uid);if(k)k.helpers=k.helpers.filter(m=>m!==u);}
   u.pat=u.lastPat=best;if(best)this.claim('HEAL',best,u,'HIGH');return best;
@@ -898,7 +991,7 @@ class SoldierBehaviorController{
  constructor(s){this.s=s;this.gesture=null;this.n=0;this.next=0;this.look=null;}
  /* พูดหรือทำมือหนึ่งเรื่อง คนรักทีมสื่อสารบ่อยกว่า และไม่พูดพร้อมกันทั้งทีม */
  express(key,force,o={}){
-  const s=this.s,t=s.mind.t;if(!force&&t<this.next||s.u.dead)return null;
+  const s=this.s,t=s.mind.t;if(!force&&t<this.next||s.u.dead||s.u.t.vehicle)return null;
   /* shared: เรื่องของทั้งกลุ่ม คนที่ไม่ได้เป็นคนพูดยังทำท่าตอบรับ */
   const m=s.team.comm.post(key,s.u,o);if(!m&&!o.shared)return null;
   this.next=t+9-4*s.persona.loyalty-2*s.role.comm;if(GESTURE[key])this.gesture={id:++this.n,anim:GESTURE[key],until:t+1.6};return m;
@@ -1032,14 +1125,18 @@ class BattleMind{
 const mindOf=G=>G.mind||(G.mind=new BattleMind(G));
 function tick(G,dt){if(G.over)return;const M=mindOf(G);battle(G,dt);M.step(dt);}
 
-function botArmy(rand=Math.random){
- const field=[],reserve=[];let money=BUDGET,res=0;
+/* team = เผ่าที่บอตเล่น (null = ผสม) ไม่ระบุจะสุ่ม */
+function botArmy(rand=Math.random,team){
+ const field=[],reserve=[],cards=[];let money=BUDGET,res=0;
+ const any=a=>a[rand()*a.length|0];
+ if(team===undefined)team=rand()<.5?any(Object.keys(ROSTER)):null;
+ if(rand()<.6){const k=any(Object.keys(SUPPORT));cards.push(k);money-=SUPPORT[k].cost;}
  /* สุ่มประเภทก่อนแล้วค่อยสุ่มคน สัดส่วนประเภทจึงไม่ขึ้นกับจำนวนรายชื่อ */
- const any=a=>a[rand()*a.length|0],pick=max=>{const c=Object.keys(CLASSES).filter(k=>CLASSES[k][2]<=max);return c.length?any(ofKind(any(c))):null;};
+ const has=k=>ofKind(k,team).length>0,pick=max=>{const c=Object.keys(CLASSES).filter(k=>CLASSES[k][2]<=max&&has(k));return c.length?any(ofKind(any(c),team)):null;};
  while(res<400){const u=pick(Math.min(250,RES_MAX-res,money));if(!u)break;reserve.push(u.id);res+=u.cost;money-=u.cost;}
- for(let k=0;;k++){const u=rand()<.5?any(ofKind(any(['Rifleman','Rifleman','Marksman','Gunner','Aidman']))):pick(money);
+ for(let k=0;;k++){const u=rand()<.5?any(ofKind(any(['Rifleman','Rifleman','Marksman','Gunner','Aidman']),team)):pick(money);
   if(!u||u.cost>money){if(money<100)break;continue;}
   field.push(u.id);money-=u.cost;}
- return {field,reserve};
+ return {field,reserve,cards,team};
 }
 setMap('desert','cap');
