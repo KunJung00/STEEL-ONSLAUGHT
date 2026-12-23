@@ -5,7 +5,8 @@
 !/css
 !/js
 !/assets
-# ใน assets ขึ้นเฉพาะ sfx คลังเสียงต้นฉบับไม่ขึ้นเว็บ
+# ใน assets ขึ้นเฉพาะ sfx กับ logo ต้นฉบับโลโก้และคลังเสียงไม่ขึ้นเว็บ
 /assets/*
 !/assets/sfx
+!/assets/logo
 .DS_Store

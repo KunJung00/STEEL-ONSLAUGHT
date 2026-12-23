@@ -19,7 +19,7 @@ npm run deploy           # ขึ้นเว็บจริง
 
 เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ที่มีแต่ไฟล์ static เปลี่ยนชื่อได้ใน `cloudflare.config.ts`
 
-`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `css/` และ `js/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
+`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
 
 ## โครงสร้าง
 

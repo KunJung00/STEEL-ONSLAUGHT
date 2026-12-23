@@ -53,7 +53,7 @@
  #info{left:50%!important;transform:translate(-50%,-50%)!important}
  #menu .box{display:grid;grid-template-columns:auto 19rem;gap:1.5rem;align-items:center;width:auto;margin-left:1rem}
  #menu .brand{flex-direction:column;margin:0;align-items:flex-start}
- #menu .emblem{width:64px;height:64px}.logo{font-size:3.4rem}
+ #menu .emblem{width:96px;height:96px}.logo{font-size:3.4rem}
  .list .btn{min-height:2.75rem;font-size:1rem}
  #report .emblem{display:none}#big{font-size:3.2rem}#sub{font-size:1rem}
  #report .in{width:min(44rem,100%);gap:.3rem}
@@ -110,7 +110,7 @@
  #info{left:50%!important;transform:translate(-50%,-50%)!important}
  #info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}
  #menu{align-items:flex-end;background:linear-gradient(0deg,#0b0c0ef0 0,#0b0c0ea0 55%,#0000 90%)}
- #menu .box{width:100%;margin:0}#menu .brand{margin-bottom:1rem}#menu .emblem{width:64px;height:64px}.logo{font-size:3.6rem}
+ #menu .box{width:100%;margin:0}#menu .brand{margin-bottom:1rem}#menu .emblem{width:88px;height:88px}.logo{font-size:3.6rem}
  .pick{grid-template-columns:repeat(2,1fr)}.pick.three button{font-size:.875rem}
  .pick:not(.three) button{flex-direction:row;padding:.4rem .6rem}
  .setgrid{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.4rem}

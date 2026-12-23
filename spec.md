@@ -11,6 +11,8 @@
 | `js/sim.js` | กติกา AI ระบบความคิดของทหาร แผนที่ และการหาเส้นทาง ไม่แตะ DOM หรือ Three.js |
 | `js/game.js` | ฉาก 3D กล้อง เสียง การควบคุม HUD ลำดับหน้าจอ การตั้งค่า และประวัติ |
 | `assets/sfx/` | ไฟล์เสียงและดนตรี MP3 ที่มาและใบอนุญาตอยู่ใน `LICENSE.txt` |
+| `assets/logo/` | โลโก้บนเมนูและหน้าโหลด ไอคอนแท็บ ไอคอนมือถือ และภาพตอนแชร์ลิงก์ |
+| `assets/logo-src/` | ต้นฉบับโลโก้ ไม่ขึ้นเว็บ |
 | `css/tokens.css` | สี ฟอนต์ และกรอบโลหะที่ทุกไฟล์ CSS ใช้ร่วมกัน |
 | `css/components.css` | ปุ่ม แผง แถบ ไอคอน และช่องกรอก |
 | `css/screens.css` | เลย์เอาต์ของ HUD และหน้าจอแต่ละหน้า |
@@ -313,5 +315,5 @@ near  = max(0, 1 − ระยะห่าง / ระยะยิง)
 ## การ deploy
 
 - `npm run deploy` ใช้ Cloudflare CLI (`cf`) อัปโหลดเป็น Worker ที่มีแต่ไฟล์ static ชื่อ `steel-onslaught`
-- `.assetsignore` เป็นรายการอนุญาต อัปโหลดเฉพาะ `index.html`, `css/` และ `js/`
+- `.assetsignore` เป็นรายการอนุญาต อัปโหลดเฉพาะ `index.html`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/`
 - เบราว์เซอร์ต้องรองรับ WebGL และเข้าถึง `cdnjs.cloudflare.com` ได้
