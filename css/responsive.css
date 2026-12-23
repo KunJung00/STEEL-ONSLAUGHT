@@ -4,7 +4,7 @@
 @media (max-width:1180px){
  #title{display:none}
  #cammode .btn{width:2.75rem;padding:0}#cammode span{display:none}
- body.cine #reserve{bottom:7rem}
+ body.cine #rdock{bottom:7rem}
  #cine #cauto{width:2.5rem;padding:0}#cauto span{display:none}
  #versus{width:min(30rem,calc(100vw - 31rem));min-width:21rem}
  #roster{top:.75rem;width:14.5rem}
@@ -12,7 +12,7 @@
  body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 15rem);top:5.5rem}
  #deploy{width:19rem}
  #cmd .btn{width:3.5rem;min-height:3.5rem}#cmd .btn span{display:none}
- #unit{width:15rem}#reserve{width:13rem}
+ #unit{width:15rem}#rdock{width:13rem}
  #info{left:calc(max(.75rem,env(safe-area-inset-left)) + 15rem)}
 }
 @media (max-width:1180px) and (min-width:901px){
@@ -50,14 +50,14 @@
  #pausebtn,#cammode{top:.35rem}
  body.cine #cine{bottom:.35rem}#chint{display:none}#cine .strip{gap:.35rem}#cine .tgt>div{width:6.5rem}#cine .dial label{grid-template-columns:3rem 3.6rem 1.9rem;gap:.2rem}#chelp{display:none}
  #cstick{bottom:3.9rem;width:6rem;height:6rem}#clift{bottom:3.9rem}
- body.cine #reserve{bottom:auto;top:.35rem;right:var(--pad)}
+ body.cine #rdock{bottom:auto;top:.35rem;right:var(--pad)}
  body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 12rem);top:4.6rem}
  body[data-phase=prep] #versus{left:calc(50% + 2.2rem)}
  #warn,#intelbox .phead{display:none}
  #info{width:36rem}#info .stats{grid-template-columns:1fr 1fr;gap:0 .8rem}#info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}
  #cmd{bottom:.35rem;gap:.15rem}#cmd .btn{width:2.75rem;min-height:2.75rem}#cmd .ic{width:16px;height:16px}
  #unit{bottom:.35rem;width:12rem}#unit canvas{width:40px;height:40px}
- #reserve{bottom:.35rem;width:11rem}#reserve .phead,#reserve .hint{display:none}#release{margin-top:.25rem;min-height:2.75rem;font-size:.875rem}
+ #rdock{bottom:.35rem;width:11rem;gap:.2rem}#orders .btn{font-size:.75rem;gap:.15rem}#reserve .phead,#reserve .hint{display:none}#release{margin-top:.25rem;min-height:2.75rem;font-size:.875rem}
  #toast{top:5rem}
  #info{left:50%!important;transform:translate(-50%,-50%)!important}
  #menu .box{display:grid;grid-template-columns:auto 19rem;gap:1.5rem;align-items:center;width:auto;margin-left:1rem}
@@ -92,7 +92,7 @@
  body.cine #cine{left:.4rem;right:.4rem;bottom:.4rem;transform:none;max-width:none;justify-items:stretch}
  #cine .strip{flex-wrap:wrap;justify-content:space-between;gap:.35rem}#cine .tgt>div{width:5.2rem}#cine #cauto{width:2.6rem}#cine .btn{width:2.6rem;min-height:2.6rem}#cine .dial{flex:1 0 58%;min-width:0}#cine .dial label{grid-template-columns:3.2rem 1fr 2rem}#cine .dial input{height:24px}
  #cstick,#clift{bottom:9.4rem}
- body.cine #reserve{top:6.4rem;bottom:auto;left:auto;right:.5rem;width:11rem;display:block}
+ body.cine #rdock{top:6.4rem;bottom:auto;left:auto;right:.5rem;width:11rem}body.cine #reserve{display:block}
  #intelbox{position:fixed;left:3.6rem;right:9.9rem;top:6.4rem;font-size:.8rem}
  #intelbox .phead{display:none}#intelbox .btn{font-size:.8rem;margin-top:.2rem}
  #roster{top:auto;left:0;right:0;width:auto;bottom:4.1rem;height:auto;border-width:8px 0;border-image-width:8px 0}
@@ -115,10 +115,12 @@
  #actions #auto small,#actions #clear small{display:none}
  #cmd{bottom:.4rem;left:.4rem;right:.4rem;transform:none}
  #cmd .btn{flex:1;width:auto;min-height:3.25rem}
- #reserve{left:.4rem;right:.4rem;width:auto;bottom:4.1rem;display:grid;grid-template-columns:1fr 11rem;gap:0 .5rem;align-items:center}
+ #rdock{left:.4rem;right:.4rem;width:auto;bottom:4.1rem;gap:.2rem}
+ #orders{grid-template-columns:repeat(4,minmax(0,1fr))}#orders .btn{font-size:.75rem}
+ #reserve{display:grid;grid-template-columns:1fr 11rem;gap:0 .5rem;align-items:center}
  #reserve .phead,#reserve .hint,#rroles .rn{display:none}#release{margin:0;font-size:.95rem;padding:0}#rroles{flex-wrap:nowrap}
- #unit{left:.4rem;right:.4rem;width:auto;bottom:4.1rem}
- body.has-reserve #unit{bottom:8.7rem}
+ #unit{left:.4rem;right:.4rem;width:auto;bottom:8rem}
+ body.has-reserve #unit{bottom:12.6rem}
  #toast{top:9.8rem;font-size:.9rem;white-space:normal;width:max-content;max-width:80vw;text-align:center}
  #info{left:50%!important;transform:translate(-50%,-50%)!important}
  #info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}

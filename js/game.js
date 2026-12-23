@@ -1336,7 +1336,7 @@ addEventListener('keydown',e=>{
  keys.add(k);if(cine.on&&/^(Arrow|Bracket)/.test(k))e.preventDefault();
  if(cine.on&&cine.key(k,e.repeat))return;if(e.repeat)return;if(k==='KeyC')return cine.toggle();
  if(k==='KeyQ')spin(-Math.PI/4);if(k==='KeyE')spin(Math.PI/4);if(k==='KeyP')openPause();if(k==='KeyM')$('map').querySelector('button').click();
- if(phase==='battle'){if(k==='KeyN')cycle(1);if(k==='KeyB')cycle(-1);if(k==='KeyF')$('cfollow').click();if(k==='KeyG')$('cobj').click();if(k==='KeyV')$('cview').click();}
+ if(phase==='battle'){if(k==='KeyN')cycle(1);if(k==='KeyB')cycle(-1);if(k==='KeyF')$('cfollow').click();if(k==='KeyG')$('cobj').click();if(k==='KeyV')$('cview').click();if(/^Digit[1-4]$/.test(k))orderBtns[k.slice(-1)-1].click();}
 });
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();stopHold();});
 function moveCamera(dt){
@@ -1809,11 +1809,25 @@ function syncPreview(){
 function startBattle(){
  G=newBattle(battleType,me==='att'?army:enemy,me==='def'?army:enemy,me==='att'?wager:(SEED===null?Math.random():seeded(SEED)())<.3,SEED===null?undefined:SEED);
  {const mine=preview?preview.units.filter(u=>u.slot):[];director.reset();G.units.filter(u=>u.side===me).forEach((u,i)=>mine[i]&&mine[i].t===u.t&&handNode(mine[i],u));for(const n of nodes.values())n.homeDir=undefined;}
- setPhase('battle');preview=null;picked=null;acc=0;overview();inset();
+ G.bot[foe]=true;
+ setPhase('battle');preview=null;picked=null;acc=0;overview();inset();ordersInit();
  const list=G.reserve[me],has=list.length>0;$('reserve').hidden=!has;document.body.classList.toggle('has-reserve',has);
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
   $('rroles').replaceChildren(...Object.keys(ROLE).map(r=>[r,list.filter(i=>UNITS[i].role===r).length]).filter(a=>a[1]).map(([r,n])=>{const c=el('span','chip',icon(r),el('span','rn',ROLE[r]),`×${n}`);c.title=ROLE[r];return c;}));}
  seenIdx=0;sfx('battle');
+}
+/* ปุ่มคำสั่งระดับทีม กติกาอยู่ใน Commander (sim.js) ส่วนนี้แสดงผลและส่งคำสั่งเท่านั้น */
+const ORDER_UI={att:{main:'บุกกลาง',left:'อ้อมซ้าย',right:'อ้อมขวา',both:'บีบสองข้าง'},def:{main:'ตั้งรับ',left:'ดักซ้าย',right:'ดักขวา',both:'ดักสองข้าง'}};
+const orderBtns=Object.keys(ORDER.need).map((cmd,i)=>{const b=el('button','btn',el('span'),el('small','num'));b.dataset.cmd=cmd;b.title=`ปุ่ม ${i+1}`;b.onclick=()=>giveOrder(cmd);$('orders').append(b);return b;});
+function giveOrder(cmd){
+ if(phase!=='battle'||!G||!playing())return;
+ const C=G.plan[me],why=C.blocked(cmd);if(why)return toast(why);
+ C.order(cmd);sfx('switch');hud();
+}
+function ordersInit(){for(const b of orderBtns)b.firstChild.textContent=ORDER_UI[me][b.dataset.cmd];}
+function ordersHud(){
+ const C=G.plan[me],wait=Math.ceil(C.ready-(G.clock||0));
+ for(const b of orderBtns){const off=!!C.blocked(b.dataset.cmd);b.classList.toggle('off',off);b.setAttribute('aria-disabled',off);const t=wait>0?String(wait):'';if(b.lastChild.textContent!==t)b.lastChild.textContent=t;}
 }
 let hold=null,seenIdx=0; /* seenIdx: เป้าหมายที่ระเบิดไปแล้วในภารกิจทำลายเป้าหมาย */
 function stopHold(){hold=null;$('release').querySelector('.fill').style.width='0';}
@@ -2316,7 +2330,7 @@ const bubbles=(()=>{
  }
  function layout(t){
   /* แผง HUD และป้ายจุดเป็นพื้นที่ห้ามทับ */
-  if((hudT-=.12)<=0){hudT=.5;walls=['versus','side','reserve','unit','cmd','pausebtn','info','toast','cine','cammode'].map($).filter(e=>e&&!e.hidden).map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left*ratio,vh-r.bottom*ratio,r.right*ratio,vh-r.top*ratio]);}
+  if((hudT-=.12)<=0){hudT=.5;walls=['versus','side','orders','reserve','unit','cmd','pausebtn','info','toast','cine','cammode'].map($).filter(e=>e&&!e.hidden).map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left*ratio,vh-r.bottom*ratio,r.right*ratio,vh-r.top*ratio]);}
   const taken=walls.slice();
   for(const l of[carLabel,...marks.map(m=>m.l)])if(l.visible){v.copy(l.position).project(camera);const x=(v.x+1)/2*vw,y=(v.y+1)/2*vh;taken.push([x-34*ratio,y-13*ratio,x+34*ratio,y+13*ratio]);}
   const C=[],all=SET.think==='all',size=H<27?.85:H>95?1.35:1,cap=all?POOL:small?6:10,same=new Map();
@@ -2415,6 +2429,7 @@ const ZC={ally:L3('#39bdeb').multiplyScalar(1.6),foe:L3('#e8433f').multiplyScala
 /* ลดคุณภาพเองเมื่อเครื่องไม่ไหว เฉพาะตอนที่ผู้เล่นยังไม่ได้เลือกเอง */
 let lag=0,seenT=0;
 function watchFps(raw){if(!autoQ||document.hidden||raw>.5)return;seenT+=raw;if(seenT<3)return;lag=mix(lag,raw,.03);if(lag>1/26&&SET.quality!=='low'){SET.quality=SET.quality==='high'?'med':'low';Object.assign(SET,PRESET[SET.quality]);lag=seenT=0;applySettings();}}
+const planText=C=>C.queued?'คำสั่ง: กำลังรับคำสั่ง':C.locked()?`คำสั่ง: ${C.name} (${Math.ceil(C.until-G.clock)} วิ)`:`แผน: ${C.name}`;
 const setT=(id,v)=>{const e=$(id);if(e.textContent!==String(v))e.textContent=v;};
 function hud(){
  if(phase==='prep'){setT('clock',Math.ceil(Math.max(0,prep)));$('clock').classList.toggle('red',prep<=10);return;}
@@ -2423,9 +2438,9 @@ function hud(){
  const p=Math.min(1,G.type==='destroy'?1-Math.max(0,G.obj.hp)/1000:G.type==='escort'?(G.car.s-LEG*G.idx)/LEG:G.prog/10);
  $('barfill').style.width=(G.over&&G.idx>=2?100:p*100)+'%';
  setT('mcount',alive(me).length);setT('fcount',alive(foe).length);
- setT('obj',`${TYPES[G.type]} · จุด ${POINTS[Math.min(G.idx,1)].n} · แผน: ${G.plan[me].name}`+(G.back>0?' · จุด A กำลังถูกยึดคืน':''));
+ setT('obj',`${TYPES[G.type]} · จุด ${POINTS[Math.min(G.idx,1)].n} · ${planText(G.plan[me])}`+(G.back>0?' · จุด A กำลังถูกยึดคืน':''));
  {const n=evo.note(),b=$('evo');b.hidden=!n;if(n){if(b.dataset.i!==n[0]){b.dataset.i=n[0];setIcon(b.firstChild,n[0]);}b.classList.toggle('warn',n[4]);setT('evon',n[1]);setT('evod',n[2]);setT('evot',n[3]>0?Math.ceil(n[3]):'');}}
- $('cfollow').classList.toggle('on',follow);unitHud();cine.hud();
+ ordersHud();$('cfollow').classList.toggle('on',follow);unitHud();cine.hud();
 }
 /* ---------- โหมดตรวจ AI: เปิดด้วย ?debug=ai และตรึงผลด้วย &seed=ตัวเลข ผู้เล่นทั่วไปไม่เห็น ---------- */
 const QUERY=new URLSearchParams(location.search),AI_DEBUG=QUERY.get('debug')==='ai',SEED=AI_DEBUG&&/^\d+$/.test(QUERY.get('seed')||'')?+QUERY.get('seed'):null;
