@@ -1146,6 +1146,11 @@ function botArmy(rand=Math.random,team){
   field.push(u.id);money-=u.cost;}
  return {field,reserve,cards,team};
 }
+/* คู่ซ้อมของรอบฝึกเล่น: T1 ล้วน ไม่มีสำรองหรือการ์ด ทัพสมดุลเต็มงบชนะได้ แต่ไม่จบเร็วกว่าบทสอน */
+function drillArmy(){
+ const n={},field=['Rifleman','Rifleman','Rifleman','Gunner','Rifleman','Aidman','Rifleman','Marksman','Rifleman','Gunner','Rifleman','Rifleman','Aidman','Rifleman'].map(k=>{const L=ofKind(k);n[k]=(n[k]??-1)+1;return L[n[k]%L.length].id;});
+ return{field,reserve:[],cards:[],team:null};
+}
 /* ================= เล่นกับคน =================
    สองเครื่องกับเซิร์ฟเวอร์จำลองการรบเดียวกันจาก seed กองทัพ และรายการคำสั่งที่มีเลขก้าวกำกับ (worker/room.js, js/online.js)
    rules: แก้อะไรที่ทำให้ผลรบเปลี่ยน ต้องเพิ่มเลขนี้ npm test ตรวจให้ เครื่องที่ใช้เกมคนละรุ่นจะเข้าห้องไม่ได้ */

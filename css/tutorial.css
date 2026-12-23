@@ -1,0 +1,17 @@
+/* ฝึกเล่น: กรอบชี้และกล่องสอน (js/tutorial.js) อยู่เหนือ HUD และแผงข้อมูลทหาร แต่ใต้หน้าโหลด */
+#spot{position:fixed;z-index:21;pointer-events:none;border:3px solid var(--gold);box-shadow:0 0 0 200vmax #0a0c0f8c,0 0 18px 2px #d8a441a0;animation:spot 1.2s ease-in-out infinite alternate}
+#spot.soft{border-radius:50%;box-shadow:0 0 0 200vmax #0a0c0f30,0 0 18px 2px #d8a441a0}
+#spot.clear{box-shadow:0 0 18px 2px #d8a441a0}
+#coach{position:fixed;padding:.1rem .35rem .2rem;z-index:22;width:min(22rem,calc(100vw - 1rem));border-image-source:var(--frame-gold);animation:fade var(--slow)}
+#coach .chead{display:flex;align-items:center;gap:.4rem;color:var(--gold);font-size:.8rem;font-weight:700}
+#coach .chead .num{margin-left:auto;font-size:1rem;color:var(--dim)}
+#coach b{display:block;margin:.15rem 0;font-size:1.1rem;color:var(--cream)}
+#coach p{font-size:.95rem;line-height:1.45}
+#coach .row{display:flex;justify-content:flex-end;gap:.4rem;margin-top:.5rem}
+#coach .row:not(:has(>:not([hidden]))){display:none}
+#coach .btn{min-width:6rem}
+#coach.nudge{animation:nudge .3s}
+body.drill #pause .hint{display:none}
+@keyframes spot{to{border-color:#ffe7a6}}
+@keyframes nudge{25%{translate:-6px}75%{translate:6px}}
+@media (max-height:520px){#coach{width:min(19rem,calc(100vw - 1rem))}#coach p{font-size:.8rem;line-height:1.35}#coach b{font-size:.95rem}#coach .row{margin-top:.25rem}}

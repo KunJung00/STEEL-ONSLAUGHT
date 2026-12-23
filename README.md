@@ -37,6 +37,7 @@ npx cf d1 migrations apply <id>
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
 - `js/gacha-core.js`, `js/gacha-scene.js`, `js/gacha.js`, `css/gacha.css` ระบบสุ่มทหาร: กติกา ฉาก 3D หน้าจอ และหน้าตา
 - `js/account.js`, `js/account-ui.js`, `css/account.css` บัญชี เงิน แต้ม สัญญา และตารางอันดับ
+- `js/tutorial.js`, `css/tutorial.css` ฝึกเล่นทีละขั้น
 - `js/online.js`, `worker/room.js` เล่นกับคน: ฝั่งเกม และห้องกับการจับคู่บนเซิร์ฟเวอร์
 - `worker/index.js`, `worker/store.js`, `migrations/` API และฐานข้อมูลของบัญชี
 - `js/three.min.js` Three.js r128

@@ -10,9 +10,9 @@ const SFX=`
  rifle2 rifle3 select smg1 smg2 smg3 smg_in smg_out step1 step2 step3 step4 switch tick whiz1 whiz2 win wood1
  wood2 wood3`.trim().split(/\s+/);
 const FILES=['./',
- ...['tokens','components','screens','responsive','gacha','account'].map(n=>`css/${n}.css`),
+ ...['tokens','components','screens','responsive','gacha','account','tutorial'].map(n=>`css/${n}.css`),
  ...['chakra-500-latin','chakra-500-thai','chakra-700-latin','chakra-700-thai','saira-700-latin'].map(n=>`css/fonts/${n}.woff2`),
- ...['three.min','sim','game','gacha-core','account','gacha-scene','gacha','account-ui','online'].map(n=>`js/${n}.js`),
+ ...['three.min','sim','game','gacha-core','account','gacha-scene','gacha','account-ui','online','tutorial'].map(n=>`js/${n}.js`),
  ...['logo','favicon','apple-touch-icon'].map(n=>`assets/logo/${n}.png`),
  ...SFX.map(n=>`assets/sfx/${n}.mp3`)];
 const KNOWN=new Set(FILES.map(f=>new URL(f,self.location).href));

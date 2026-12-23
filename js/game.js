@@ -2050,6 +2050,8 @@ const pool=()=>factionPick==='mix'?null:factionPick;
 let phase='menu',type='cap',sidePick='rand',me='att',foe='def',army,enemy,G=null,sel=0,toReserve=false,intel=0,prep=60,wager=false,lastSec=99,battleType='cap',filter='all',mapPick='rand';
 /* net = รอบที่เล่นกับคน (js/online.js ตั้งค่า) null คือเล่นกับบอต */
 let net=null;
+/* drill = รอบฝึกเล่น (js/tutorial.js ตั้งค่า) null คือรอบจริง */
+let drill=null;
 const empty=()=>({field:[],reserve:[],cards:[]});army=empty();enemy=empty();
 const nav=['menu'];
 const playing=()=>!nav.length&&(phase==='prep'||phase==='battle');
@@ -2072,7 +2074,7 @@ function guard(b,fn){const s=b.querySelector('span'),t=s.textContent;let k=0;con
 let toastT=0;
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2000);sfx('error');}
 
-function mainMenu(){setNet(null);aimSun(MENU_YAW);useLand(HOME,'cap');G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
+function mainMenu(){setNet(null);if(drill)drill.leave();aimSun(MENU_YAW);useLand(HOME,'cap');G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
 const MENU_CAST=['Delta','Orion','Nitro','Hex','Nero','Boone','Dash','Ridge','Flint','Crow'].map(n=>UNITS.find(u=>u.name===n).id);
 /* ฉากเมนูมองจากด้านตะวันออกเข้ากลางฐาน พิกัดเดิมของกลุ่มจึงหมุนหนึ่งในสี่รอบ */
 const menuAt=(x,y)=>[MENU.x+42-y,MENU.y+(x-64)*.8];
@@ -2121,12 +2123,13 @@ function withLand(t,map,fn){
  requestAnimationFrame(()=>setTimeout(()=>{useLand(map,t);$('boot').hidden=true;fn();},30));
 }
 function startPrep(t,side){
- me=side;foe=me==='att'?'def':'att';battleType=t;army=empty();enemy=net?empty():SEED===null?botArmy():botArmy(seeded(SEED));intel=0;prep=net?net.left():60;wager=false;toReserve=false;G=null;picked=null;follow=false;glide=null;lastSec=99;filter='all';teamSel=pool()||'';$('tsel').value=teamSel;$('tsel').disabled=!!pool();
+ me=side;foe=me==='att'?'def':'att';battleType=t;army=empty();enemy=net?empty():drill?drill.enemy():SEED===null?botArmy():botArmy(seeded(SEED));intel=0;prep=net?net.left():60;wager=false;toReserve=false;G=null;picked=null;follow=false;glide=null;lastSec=99;filter='all';teamSel=pool()||'';$('tsel').value=teamSel;$('tsel').disabled=!!pool();
  nav.length=0;setPhase('prep');showNav();choose(UNITS.findIndex(u=>!pool()||u.team===pool()));
  const wide=camera.aspect>1;yawGoal=view.yaw=(me==='att'?0:Math.PI)+(wide?Math.PI/6:0);aimSun(me==='att'?0:Math.PI);view.x=(SPAWN[me][0]+SPAWN[me][1])/2;view.y=(SPAWN[me][2]+SPAWN[me][3])/2+(me==='att'?5:-5);view.dist=wide?Math.max(innerHeight<520?150:120,Math.min(170,200/camera.aspect)):Math.min(390,185/camera.aspect);
  $('mside').textContent=$('mside').title=SIDE[me];$('fside').textContent=$('fside').title=SIDE[foe]+(net?` · ${net.foe}`:'');$('mside').textContent+=pool()?` · ${pool()}`:'';$('obj').textContent=`${TYPES[battleType]} · ${MAP.name}`;
  refresh();inset(true);if(!wide)fitZones();
- if(!net&&!load('guided')){store('guided',true);openGuide();}
+ if(drill)drill.prep();
+ else if(!net&&!load('guided')){store('guided',true);openGuide();}
 }
 function place(id){
  const u=UNITS[id];if(!Account.matches(u)){openInfo(id,null);return toast(`${u.name} หมดสัญญา จ่ายเงินเดือนก่อนลงรบ`);}
@@ -2212,7 +2215,9 @@ function preset(key){
 const ROLE_TIPS=[['inf','แกนของทัพ สลับกันยิงคุ้มกันและรุก','6–10'],['hvy','อึดหรือยิงรัว ยืนหน้ารับกระสุน โล่ (Shield) ถูกและทน','2–4'],['gre','ระเบิดโดนศัตรูที่เกาะกลุ่ม','1–3'],['snp','ยิงไกล ล่าแพทย์ แต่ตัวบาง','1–3'],['med','รักษาและชุบคนล้ม','2–3'],['run','วิ่งอ้อมเข้าหลัง ล่าซุ่มยิงกับแพทย์','2–4']];
 function drawGuide(){
  const prep_=phase==='prep',head=t=>el('b','ghead',t),row=(ic,n,d,v)=>el('div','grow',icon(ic,'big'),el('div','',el('b','',n),el('div','dim',d)),v?el('span','num',v):null);
+ const train=el('button','btn gold',icon('play'),el('span','','ฝึกเล่นแทนการอ่าน'));train.onclick=()=>Tutorial.start();
  $('gbody').replaceChildren(
+  ...(prep_&&!net&&!drill?[train]:[]),
   el('p','hint',`งบ ${BUDGET.toLocaleString()} ได้ราว 15–20 คน สูตรง่ายๆ: แนวหน้าครึ่งทัพ แพทย์ 2–3 คน ที่เหลือเลือกตามแผน ทหารสู้กันเอง คุณเลือกว่าใครลง แล้วสั่งหมู่กับการ์ดเสริมระหว่างรบ`),
   ...(prep_?[head('จัดให้ตามสูตร (แก้ต่อเองได้)'),el('div','gpre',...Object.entries(PRESETS).map(([k,[n,d]])=>{const b=el('button','btn',el('b','',n),el('small','',d));b.onclick=()=>{resume();preset(k);};return b;}))]:[]),
   head('ตัวไหนทำอะไร ควรมีกี่คน'),...ROLE_TIPS.map(([r,d,n])=>row(r,ROLE[r],d,n)),
@@ -2223,7 +2228,7 @@ function drawGuide(){
   head('การมองเห็น'),el('p','hint','ก่อนปะทะจะไม่เห็นศัตรู และทุกคนวิ่งเร็วกว่าปกติ เมื่อมีใครเจอกันจะเห็นทั้งสนาม'));
 }
 function openGuide(){drawGuide();open_('guide');$('gbody').scrollTo(0,0);}
-$('mguide').onclick=openGuide;$('pguide').onclick=openGuide;$('phelp').onclick=openGuide;
+$('pguide').onclick=openGuide;$('phelp').onclick=openGuide;
 /* ย้ายตัวควบคุมท่าไปยังทหารตัวใหม่ที่แทนคนเดิม ท่าและตำแหน่งจึงไม่กระตุก */
 function handNode(a,b){const n=nodes.get(a);if(!n)return;nodes.delete(a);n.u=b;n.hp=b.hp;b.persona=a.persona;nodes.set(b,n);}
 function syncPreview(){
@@ -2240,12 +2245,12 @@ function startBattle(){
  G=net?net.start():newBattle(battleType,me==='att'?army:enemy,me==='def'?army:enemy,me==='att'?wager:(SEED===null?Math.random():seeded(SEED)())<.3,SEED===null?undefined:SEED);
  {const mine=preview?preview.units.filter(u=>u.slot):[];director.reset();G.units.filter(u=>u.side===me).forEach((u,i)=>mine[i]&&mine[i].t===u.t&&handNode(mine[i],u));for(const n of nodes.values())n.homeDir=undefined;}
  if(!net)G.bot[foe]=true;
- if(!net)Account.begin([...new Set(army.field.concat(army.reserve))].map(i=>UNITS[i].name),me==='att'&&wager).then(r=>{if(r.quit)toast(`รอบก่อนออกกลางคัน เสีย ${-r.quit} แต้ม`);},e=>toast(`รอบนี้ไม่นับแต้ม: ${e.message}`));
+ if(!net&&!drill)Account.begin([...new Set(army.field.concat(army.reserve))].map(i=>UNITS[i].name),me==='att'&&wager).then(r=>{if(r.quit)toast(`รอบก่อนออกกลางคัน เสีย ${-r.quit} แต้ม`);},e=>toast(`รอบนี้ไม่นับแต้ม: ${e.message}`));
  setPhase('battle');preview=null;picked=null;acc=0;overview();inset();ordersInit();
  const list=G.reserve[me],has=list.length>0;$('reserve').hidden=!has;document.body.classList.toggle('has-reserve',has);
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
   $('rroles').replaceChildren(...Object.keys(ROLE).map(r=>[r,list.filter(i=>UNITS[i].role===r).length]).filter(a=>a[1]).map(([r,n])=>{const c=el('span','chip',icon(r),el('span','rn',ROLE[r]),`×${n}`);c.title=ROLE[r];return c;}));}
- seenIdx=0;seenBoom=0;seenCall=0;seenContact=false;armed=null;sfx('battle');
+ seenIdx=0;seenBoom=0;seenCall=0;seenContact=false;armed=null;sfx('battle');if(drill)drill.battle();
 }
 /* คำสั่งทุกอย่างของผู้เล่นผ่านที่นี่ เล่นกับคนคำสั่งไปเซิร์ฟเวอร์ก่อน แล้วมีผลพร้อมกันทั้งสองเครื่อง */
 const command=c=>net?net.order(c):Versus.apply(G,me,c);
@@ -2377,10 +2382,10 @@ function finish(noTroops){
  $('goals').replaceChildren(...goals.map(([n,k])=>el('div','',icon(k?'check':'x',k?'good':'bad'),n)));
  const mmss=`${time/60|0}:${String(time%60).padStart(2,'0')}`;
  $('cells').replaceChildren(...[[left,'ทหารที่เหลือ'],[lost,'ทหารที่เสีย'],[kills,'ศัตรูที่กำจัด'],[mmss,'เวลาที่ใช้']].map(([v,n])=>el('div','',el('b','',String(v)),n)));
- AccountUI.reward(()=>net?net.gain():noTroops?Account.request('forfeit'):Account.settle(win,!!g.wentOT||g.why==='หมดเวลา'));
- setIcon($('again').firstChild,win?'play':'rr');$('again').disabled=false;$('again').lastElementChild.textContent=net?'เล่นอีกครั้ง':win?'เล่นต่อ':'ลองอีกครั้ง';$('again').onclick=net?net.again:win?()=>{mainMenu();open_('mission');}:()=>beginPrep(battleType,me,MAP.id);
+ if(drill)drill.report(win);else AccountUI.reward(()=>net?net.gain():noTroops?Account.request('forfeit'):Account.settle(win,!!g.wentOT||g.why==='หมดเวลา'));
+ setIcon($('again').firstChild,win?'play':'rr');$('again').disabled=false;$('again').lastElementChild.textContent=net?'เล่นอีกครั้ง':drill?win?'เล่นกับบอต':'ฝึกอีกครั้ง':win?'เล่นต่อ':'ลองอีกครั้ง';$('again').onclick=net?net.again:win?()=>{mainMenu();open_('mission');}:()=>beginPrep(battleType,me,MAP.id);
  $('motes').replaceChildren(...Array.from({length:26},()=>{const i=el('i');i.style.cssText=`left:${rr(0,100)}%;animation-duration:${rr(5,12)}s;animation-delay:${-rr(0,12)}s`;return i;}));
- hist.unshift({at:Date.now(),...(net?{foe:net.foe}:{}),map:MAP.id,type:battleType,side:me,win,why,idx,lost,kills,time});hist.length=Math.min(hist.length,30);store('history',hist);
+ if(!drill){hist.unshift({at:Date.now(),...(net?{foe:net.foe}:{}),map:MAP.id,type:battleType,side:me,win,why,idx,lost,kills,time});hist.length=Math.min(hist.length,30);store('history',hist);}
  nav.length=0;nav.push('report');showNav();
  music();sfx(win?'win':'lose');
 }
@@ -2853,7 +2858,7 @@ function render(dt){
  const S=G||preview,units=S?S.units.filter(u=>!u.t.vehicle&&!hidden(u)):[],seen=new Set(units);
  for(const[u,n]of nodes)if(!seen.has(u)){n.gone=true;nodes.delete(u);}
  moveCamera(dt);SHEET.tick++;SHEET.left=SET.anim?2.5:1.5;
- const adt=phase==='battle'&&nav.length?0:dt; /* พักเกมแล้วท่าต้องหยุดด้วย */
+ const adt=phase==='battle'&&(nav.length||drill&&!drill.live)?0:dt; /* พักเกมหรือหยุดสอนแล้วท่าต้องหยุดด้วย */
  director.step(adt);
  /* คนที่เสีย HP ในเฟรมนี้ ใช้แยกนัดที่โดนกับพลาด */
  const struck=new Set();for(const u of units){const n=nodes.get(u);if(n&&u.hp<n.lastHp)struck.add(u);}
@@ -2972,19 +2977,19 @@ function drawAiDebug(){
 let prev=performance.now(),acc=0,slow=0;
 function frame(now){
  const raw=(now-prev)/1000,dt=Math.min(.1,raw);prev=now;watchFps(raw);
- if(phase==='prep'&&(net||playing())){
+ if(phase==='prep'&&!drill&&(net||playing())){
   prep=net?net.left():prep-dt;const s=Math.ceil(prep);if(s<=10&&s!==lastSec){lastSec=s;sfx('tick');}
   if(prep<=0){if(net)net.timeUp();else if(placed())startBattle();else finish(true);}
  }else if(phase==='battle'&&(net||playing())){
   /* บอตตัดสินใจทุกก้าวจำลอง ไม่ใช่ทุกเฟรม ผลจึงซ้ำได้เมื่อ seed เดิม */
   if(net)net.advance(dt);
-  else{acc+=dt;while(acc>=.05&&!G.over){tick(G,.05);acc-=.05;
+  else if(!drill||drill.live){acc+=dt;while(acc>=.05&&!G.over){tick(G,.05);acc-=.05;
    if(!G.released[foe]&&G.reserve[foe].length&&(alive(foe).length<enemy.field.length*.45||(foe==='def'&&G.idx===1)))release(G,foe);}}
   if(hold!==null){const k=(now-hold)/1000;$('release').querySelector('.fill').style.width=Math.min(100,k*100)+'%';if(k>=1){const ok=command(['reserve']);stopHold();if(ok){$('reserve').hidden=true;document.body.classList.remove('has-reserve');sfx('reserve');}}}
   if(G.type==='destroy'&&G.idx>seenIdx){seenIdx=G.idx;const p=POINTS[Math.min(G.idx,2)-1];sfx('explosion',hear(p.x-60,3,90-p.y));const h=groundH(p.x,p.y)+.2;fx.blast(p.x-60,h,90-p.y,2.3);fx.burn(p.x-60,h,90-p.y,40);}
   if(G.over&&(!net||net.done())){hud();finish();}
  }
- if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();}
+ if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();if(drill)drill.step();}
  (GachaScreen.active()?GachaScreen.frame:render)(dt);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);

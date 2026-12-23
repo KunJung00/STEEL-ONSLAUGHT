@@ -1,0 +1,158 @@
+'use strict';
+/* ฝึกเล่น: พาเล่นจริงบนแผนที่แรกทีละขั้น ตั้งแต่จัดทัพจนจบการรบ
+   game.js เรียกผ่านตัวแปร drill ซึ่งมีค่าเฉพาะตอนฝึก เวลาหยุดรอผู้เล่นทุกขั้น ยกเว้นขั้นที่ live
+   รอบฝึกไม่แตะบัญชี ประวัติ เงิน แต้ม หรือสัญญา */
+const Tutorial=(()=>{
+ const rifle=UNITS.findIndex(u=>u.kind==='Rifleman'),q=s=>document.querySelector(s);
+ let i=-1,pop=null,ok=false,quiet=false,seen=new Set(),t0=0,oldPick=null,mark=null,opened=false,key='',tipAt=0;
+
+ /* ---------- ชิ้นส่วนบนจอ ---------- */
+ const spot=el('div'),no=el('span','num'),title=el('b'),text=el('p'),skip=el('button','btn sm',el('span','','ข้ามขั้นนี้')),next=el('button','btn gold sm',el('span','','ถัดไป')),talk=el('div','',title,text),
+  box=el('section','panel',el('div','chead',icon('info'),el('span','','ฝึกเล่น'),no),talk,el('div','row end',skip,next));
+ spot.id='spot';box.id='coach';box.setAttribute('aria-label','ฝึกเล่น');talk.setAttribute('aria-live','polite');spot.hidden=box.hidden=true;document.body.append(spot,box);
+
+ /* ---------- ตำแหน่งที่ชี้ ---------- */
+ const rectOf=e=>{if(!e||e.closest('[hidden]'))return null;const r=e.getBoundingClientRect();return r.width?{l:r.left,t:r.top,r:r.right,b:r.bottom}:null;};
+ /* จุดในสนามเป็นกรอบสี่เหลี่ยมบนจอ */
+ const ground=(p,R)=>{if(!p)return null;const v=W(p.x,p.y,groundH(p.x,p.y)+1).project(camera);if(v.z>1)return null;const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;return{l:x-R,t:y-R,r:x+R,b:y+R,soft:true};};
+ /* กลุ่มศัตรูที่หนาแน่นที่สุดและไม่ติดพวกเรา */
+ function crowd(){
+  const near=(L,u,d)=>L.filter(o=>dist(o,u)<d).length,F=alive(foe),M=alive(me);let best=null,b=-1e9;
+  for(const u of F){const s=near(F,u,9)-2*near(M,u,14);if(s>b){b=s;best=u;}}return best&&{x:best.x,y:best.y};
+ }
+ const look=(p,d)=>{follow=false;if(p)goTo(p.x,p.y,d);};
+ /* มือถือแนวนอนไม่มีปุ่มข้อมูลบนการ์ด */
+ const infoBtn=()=>[...document.querySelectorAll('.card .inf')].find(e=>rectOf(e));
+ const posted=()=>Object.keys(G.post[me]).length>0,after=s=>()=>G.clock>=t0+s;
+
+ /* ---------- บทฝึก ----------
+    at = สิ่งที่ชี้, allow = ปุ่มที่กดได้, keys = คีย์ลัดที่ใช้ได้, click = กดปุ่มนี้แล้วผ่าน, done = เงื่อนไขผ่าน
+    ไม่มี click และ done คือขั้นอ่าน กดถัดไปเอง  live = เวลาเดิน, wait = รอเหตุการณ์ ข้ามไม่ได้
+    when = ข้ามขั้นนี้ถ้าไม่จริง, back = ถอยหนึ่งขั้นเมื่อเป็นจริง, clear = ไม่หรี่ฉาก, skip = ทำแทนผู้เล่นเมื่อกดข้าม */
+ const PREP=[
+  {t:'ยินดีต้อนรับ ผู้บัญชาการ',d:'เราจะเล่นจริงหนึ่งรอบไปด้วยกัน คุณเป็นฝ่ายบุก ต้องยึดจุด A แล้วต่อด้วยจุด B รอบนี้เวลาหยุดรอคุณ และไม่เสียแต้ม เงิน หรือสัญญาทหาร',at:()=>q('#versus')},
+  {t:'ส่งทหารคนแรก',d:'แตะการ์ดทหารสองครั้ง หรือลากการ์ดไปวางในสนาม ทหารจะไปยืนที่จุดเกิด',at:()=>q('#cards'),allow:'#roster',done:()=>army.field.length>0,skip:()=>place(rifle)},
+  {t:'ดูข้อมูลทหาร',d:()=>opened?'ดูบทบาท พลังชีวิต ระยะยิง และความสามารถได้ที่นี่ ดูเสร็จแล้วกดปิดที่มุมแผง':`แตะทหารที่เพิ่งวางในสนาม${infoBtn()?' หรือปุ่ม i บนการ์ด':''} เพื่อเปิดข้อมูล`,
+   at:()=>rectOf($('info'))||rectOf(infoBtn())||ground(preview&&preview.units[0],40),allow:'#roster',in:()=>{opened=false;closeInfo();$('cards').scrollTo(0,0);},done:()=>{if(!$('info').hidden)opened=true;return opened&&$('info').hidden;},skip:()=>closeInfo()},
+  {t:'งบกองทัพ',d:`ทุกอย่างซื้อด้วยงบเดียวกัน ${BUDGET.toLocaleString()} ทั้งทหาร หน่วยสำรอง การ์ดเสริม และข่าวกรอง ได้ทหารราว 15–20 คน`,at:()=>q('#deploy')},
+  {t:'กันหน่วยสำรอง',d:'แตะปุ่ม "สำรอง" แล้วแตะการ์ดทหารสองครั้ง หน่วยสำรองจะรอนอกสนามให้คุณปล่อยกลางศึก',at:()=>q(toReserve?'#cards':'#dest'),allow:'#roster',done:()=>army.reserve.length>0,skip:()=>{toReserve=true;place(rifle);}},
+  {t:'ซื้อการ์ดเสริม',d:`ซื้อ "${SUPPORT.arty.n}" (${SUPPORT.arty.cost}) ใช้ได้ครั้งเดียวระหว่างรบ อีกสองใบคือเครื่องบินทิ้งระเบิดและรถถัง`,in:()=>{toReserve=false;refresh();},at:()=>$('supbuy').children[Object.keys(SUPPORT).indexOf('arty')],allow:'#supbuy,#clear',done:()=>army.cards.includes('arty'),
+   skip:()=>{army={field:[],reserve:[],cards:['arty']};refresh();}},
+  {t:'ซื้อข่าวกรอง',d:'ข่าว Lv1 บอกจำนวนศัตรูโดยประมาณ Lv2 บอกบทบาทและตำแหน่ง Lv3 บอกจำนวนจริง ลองซื้อ Lv1',at:()=>q('#intelbox'),allow:'#buyintel,#clear',done:()=>intel>0},
+  {t:'เดิมพันต่อเวลา',d:'ฝ่ายบุกเดิมพันได้ ถ้าหมดเวลาแต่ยังมีคนในพื้นที่เป้าหมาย การรบจะต่อเวลา ชนะได้แต้มเพิ่ม แต่แพ้ก็เสียมากขึ้น รอบฝึกนี้ไม่ใช้',at:()=>q('#wagerbox')},
+  {t:'ให้เกมจัดทัพให้',d:'กดจัดอัตโนมัติ เกมจะใช้งบที่เหลือจัดใหม่ทั้งทัพแบบสมดุล ในรอบจริงใช้แล้วแก้ต่อเองได้',at:()=>q('#auto'),allow:'#auto',click:'#auto'},
+  {t:'ทัพที่ดีมีอะไรบ้าง',d:'แนวหน้า (ทหารราบ หนัก ระเบิด) ราวครึ่งทัพ แพทย์ 2–3 คนไว้ชุบคนล้ม ซุ่มยิงไว้ยิงไกล และหน่วยล้วงหลังไว้อ้อมไปเก็บซุ่มยิงกับแพทย์ศัตรู แผงนี้คอยบอกว่ายังขาดอะไร',at:()=>q('#deploy')},
+  {t:'พร้อมแล้ว เริ่มรบ',d:'ในรอบจริงมีเวลาจัดทัพ 60 วินาที ครบแล้วรบเอง ตอนนี้กดเริ่มรบได้เลย',at:()=>q('#go'),allow:'#go',click:'#go'}
+ ];
+ const BATTLE=[
+  {t:'ทหารสู้เอง คุณเป็นคนสั่ง',d:'แถบบนบอกเวลาที่เหลือ จำนวนทหารสองฝ่าย และความคืบหน้าของการยึด ก่อนปะทะจะยังไม่เห็นศัตรู จำนวนจึงเป็น ?',at:()=>q('#versus')},
+  {t:'ขยับกล้อง',d:'ลากในสนามเพื่อเลื่อน ล้อเมาส์หรือสองนิ้วเพื่อซูม ลองแล้วกดปุ่มธง "เป้าหมาย" เพื่อพากล้องไปจุดที่ต้องยึด',at:()=>q('#cobj'),click:'#cobj'},
+  {t:'กำลังเดินทัพ',d:`สั่งแผนได้หลังรบไปแล้ว ${ORDER.from} วินาที รอสักครู่`,live:true,wait:true,in:()=>overview(),done:()=>G.clock>=ORDER.from},
+  {t:'สั่งแผนของทั้งทีม',d:`เลือกบุกกลาง อ้อมซ้าย อ้อมขวา หรือบีบสองข้าง สั่งแล้วต้องรอ ${ORDER.cool} วินาทีจึงสั่งใหม่ได้`,at:()=>q('#orders'),allow:'#orders',keys:/^Digit[1-4]$/,done:()=>G.plan[me].ready>G.clock,skip:()=>command(['plan','main'])},
+  {t:'สั่งเฉพาะหมู่',d:'หมู่หน้าคือแนวปะทะ หมู่หลังคือซุ่มยิงกับแพทย์ หมู่วิ่งคือหน่วยล้วงหลัง แตะเลือกหนึ่งหมู่',at:()=>q('#squads'),allow:'#squads',keys:/^Digit[5-7]$/,done:()=>!!armed&&!!armed.squad,skip:()=>armSquad('front')},
+  {t:'แตะจุดหมาย',d:'แตะในสนามหรือแผนที่ย่อ หมู่นั้นจะไปยืนตรงนั้น ลองส่งไปที่จุด A',in:()=>look(POINTS[0],150),at:()=>ground(POINTS[0],60),allow:'#squads',done:posted,back:()=>!armed,skip:()=>fire(POINTS[0])},
+  {t:'หมู่กำลังไป',d:'หมู่ที่สั่งจะอยู่ตรงนั้นจนกว่าคุณจะคืนให้ AI หรือเป้าหมายเปลี่ยนจุด',live:true,wait:true,done:after(3)},
+  {t:'คืนหมู่ให้ AI',d:'แตะปุ่มหมู่เดิมอีกครั้ง AI จะคุมต่อให้เอง',when:posted,at:()=>squadBtns.find(b=>G.post[me][b.dataset.k]),allow:'#squads',keys:/^Digit[5-7]$/,done:()=>!posted(),skip:()=>{for(const k of Object.keys(G.post[me]))command(['squad',k]);}},
+  {t:'เข้าใกล้แนวศัตรู',d:'ก่อนปะทะทุกคนวิ่งเร็วกว่าปกติ เมื่อมีใครเจอกันจะเห็นศัตรูทั้งสนาม',live:true,wait:true,in:()=>overview(),done:()=>G.contact},
+  {t:'ปะทะแล้ว ดูทหารรายคน',d:'แตะทหารในสนาม หรือปุ่มหน่วยถัดไป เพื่อดูพลังชีวิตและสิ่งที่กำลังทำ ปุ่มติดตามจะให้กล้องตามคนนั้น',at:()=>q('#cnext'),in:()=>select(null),done:()=>!!picked,skip:()=>cycle(1)},
+  {t:'เรียกปืนใหญ่',d:'การ์ดเสริมเรียกได้เมื่อปะทะกันแล้ว แตะการ์ดปืนใหญ่ก่อน',when:()=>G.cards[me].arty,at:()=>q('#support'),allow:'#support',keys:/^Digit[890]$/,done:()=>!!armed&&!!armed.card,skip:()=>armCard('arty')},
+  {t:'แตะเป้าหมาย',d:'แตะกลุ่มศัตรู กระสุนจะตกหลังเรียก 3 วินาที และโดนพวกเดียวกันด้วย อย่ายิงใกล้ทหารเรา',when:()=>G.cards[me].arty,in:()=>{mark=crowd();look(mark,130);},at:()=>ground(mark,60),allow:'#support',done:()=>!G.cards[me].arty,back:()=>!armed,skip:()=>mark&&fire(mark)},
+  {t:'ระวังหัว!',d:'กระสุนกำลังจะตก วงในสนามและบนแผนที่ย่อบอกจุดที่จะโดน',live:true,wait:true,done:after(5)},
+  {t:'ปล่อยหน่วยสำรอง',d:'กดปุ่มค้างไว้หนึ่งวินาที หน่วยสำรองจะออกจากจุดเกิด ปล่อยได้ครั้งเดียว รอบจริงควรเก็บไว้ตอนแนวหน้าเริ่มบาง',when:()=>G.reserve[me].length,at:()=>q('#release'),allow:'#release',done:()=>!!G.released[me],skip:()=>{hold=performance.now()-1000;}},
+  {t:'กล้องภาพยนตร์',d:'อยากดูการรบใกล้ๆ กดภาพยนตร์ เกมจะจัดมุมให้เอง',at:()=>q('#mcin'),allow:'#cammode',keys:/^KeyC$/,done:()=>cine.on,skip:()=>{}},
+  {t:'กลับไปบัญชาการ',d:'ดูจนพอใจแล้วกดบัญชาการเพื่อกลับมาสั่งงานต่อ',when:()=>cine.on,live:true,clear:true,at:()=>q('#mtac'),allow:'#cammode',keys:/^KeyC$/,done:()=>!cine.on,skip:()=>cine.on&&cine.toggle()},
+  {t:'ที่เหลือเป็นของคุณ',d:'ยึดจุด A แล้วต่อด้วยจุด B ให้ได้ก่อนหมดเวลา ใช้ทุกปุ่มได้ตามใจ มีเรื่องใหม่เมื่อไรจะหยุดเวลามาบอก',free:true,live:true,ok:'ลุยเลย',in:()=>overview()}
+ ];
+ /* เหตุการณ์ที่สอนเมื่อเกิดจริงช่วงเล่นเอง เรื่องละครั้ง */
+ let hurt=null;
+ const TIPS=[
+  {id:'point',when:()=>G.idx===1,t:'ยึดจุด A ได้แล้ว',d:'ได้เวลาเพิ่ม 60 วินาที เป้าหมายย้ายไปจุด B และคำสั่งเดิมถูกยกเลิก สั่งแผนใหม่ได้ทันที ระวังศัตรูกลับมายึดจุด A คืน',at:()=>q('#versus')},
+  {id:'evo',when:()=>!$('evo').hidden,t:'สนามกำลังเปลี่ยน',d:'ทุกแผนที่เปลี่ยนสองครั้ง ที่วินาทีที่ 40 และ 80 แถบนี้เตือนล่วงหน้าและบอกผล มีผลกับสองฝ่ายเท่ากัน',at:()=>q('#evo')},
+  {id:'down',when:()=>(hurt=G.units.find(u=>u.side===me&&u.dead>0&&u.dead<DOWN-5&&!u.revived&&!u.t.vehicle))&&alive(me).some(u=>u.t.heal),t:'มีคนล้ม',d:`แพทย์ชุบคนล้มได้ภายใน ${DOWN} วินาที คนละครั้งเดียว แพทย์จะไปเองถ้าไม่มีศัตรูอยู่ใกล้`,in:()=>look(hurt,110),at:()=>ground(hurt,45)},
+  {id:'over',when:()=>G.overtime,t:'ต่อเวลา',d:'หมดเวลาแล้วแต่ยังแย่งพื้นที่กันอยู่ ช่วงนี้สั่งแผนและสั่งหมู่ไม่ได้ ต้องลุ้นให้ทหารในจุดชนะ',at:()=>q('#clock')}
+ ];
+
+ /* ---------- เดินบท ---------- */
+ const list=()=>phase==='battle'?BATTLE:PREP,cur=()=>pop||list()[i],acts=s=>!!(s.done||s.click);
+ function show(s){
+  ok=false;key='';$('toast').hidden=true;if(phase==='battle')t0=G.clock;if(s.in)s.in();
+  title.textContent=s.t;no.textContent=pop?'':`${i+1+(phase==='battle'?PREP.length:0)} / ${PREP.length+BATTLE.length}`;
+  skip.hidden=!acts(s)||!!s.wait;next.hidden=acts(s);next.firstChild.textContent=s.ok||(pop?'เข้าใจแล้ว':'ถัดไป');
+  draw();if(!next.hidden)next.focus({preventScroll:true});
+ }
+ function go(n){const L=list();while(L[n]&&L[n].when&&!L[n].when())n++;i=Math.min(n,L.length-1);show(L[i]);}
+ function forward(){
+  const s=cur();if(!s)return;
+  if(pop){pop=null;quiet=true;tipAt=G.clock+3;return draw();}
+  if(s.free){quiet=true;tipAt=G.clock+1;return draw();}
+  if(i+1<list().length)go(i+1);
+ }
+ next.onclick=()=>{sfx('click');forward();};
+ skip.onclick=()=>{const s=cur();sfx('click');if(!s||!acts(s))return;const p=phase;if(s.click){q(s.click).click();ok=true;}else if(s.skip)s.skip();else if(s.allow){const b=q(s.allow);if(b)b.click();}
+  /* การเริ่มรบเปลี่ยนบทเอง และปุ่มค้างต้องรอเฟรมถัดไป */
+  if(phase===p&&!(s.done&&s.done())&&hold===null||s.click&&phase===p)forward();else step();};
+ /* เรียกทุก 0.1 วินาทีจาก game.js */
+ function step(){
+  if(!drill)return;if(phase!=='prep'&&phase!=='battle')return draw();
+  if(nav.length)return draw();
+  const s=cur();if(!s)return;
+  if(quiet){const t=!G.over&&G.clock>=tipAt&&TIPS.find(t=>!seen.has(t.id)&&t.when());if(t){seen.add(t.id);armed=null;pop=t;quiet=false;return show(t);}return draw();}
+  if(s.click?ok:s.done&&s.done())return forward();
+  if(s.back&&s.back()){go(i-1);return;}
+  draw();
+ }
+
+ /* ---------- วางกรอบชี้และกล่องข้อความให้ไม่ทับกัน ---------- */
+ const area=(a,b)=>Math.max(0,Math.min(a.r,b.r)-Math.max(a.l,b.l))*Math.max(0,Math.min(a.b,b.b)-Math.max(a.t,b.t));
+ function draw(){
+  const s=cur(),on=!!drill&&!!s&&!quiet&&!nav.length&&(phase==='prep'||phase==='battle');box.hidden=!on;if(!on){spot.hidden=true;return;}
+  const d=typeof s.d==='function'?s.d():s.d;if(text.textContent!==d)text.textContent=d;
+  let r=s.at?s.at():null;if(r instanceof Element)r=rectOf(r);
+  const w=box.offsetWidth,h=box.offsetHeight,vw=innerWidth,vh=innerHeight;
+  if(r){const g=r.soft?0:4;r={soft:r.soft,l:clamp(r.l-g,2,vw-30),t:clamp(r.t-g,2,vh-30),r:clamp(r.r+g,30,vw-2),b:clamp(r.b+g,30,vh-2)};}
+  spot.hidden=!r;if(r){spot.classList.toggle('soft',!!r.soft);spot.classList.toggle('clear',!!s.clear);spot.style.cssText=`left:${r.l}px;top:${r.t}px;width:${r.r-r.l}px;height:${r.b-r.t}px`;}
+  const k=[i,s.t,w,h,vw,vh,...(r?[r.l,r.t,r.r,r.b].map(v=>Math.round(v/12)):[])].join();if(k===key)return;key=k;
+  const m=8,gap=12,X=x=>clamp(x,m,Math.max(m,vw-w-m)),Y=y=>clamp(y,m,Math.max(m,vh-h-m)),C=[[X((vw-w)/2),Y(vh*.62-h/2)],[X((vw-w)/2),Y(vh*.3)],[X((vw-w)/2),Y(vh)],[X(0),Y((vh-h)/2)],[X(vw),Y((vh-h)/2)],[X(0),Y(vh)],[X(vw),Y(vh)],[X(0),Y(0)],[X(vw),Y(0)]];
+  if(r){const cx=(r.l+r.r-w)/2,cy=(r.t+r.b-h)/2;C.unshift([X(r.r+gap),Y(cy)],[X(r.l-w-gap),Y(cy)],[X(cx),Y(r.b+gap)],[X(cx),Y(r.t-h-gap)]);}
+  const others=['versus','pausebtn','side','roster','deploy','actions','rdock','cmd','cammode','cine','unit'].map(id=>rectOf($(id))).filter(Boolean);
+  const shut=rectOf(q('#info .x'));let best=null,bs=1e18;C.forEach(([x,y],n)=>{const b={l:x,t:y,r:x+w,b:y+h},v=(r?area(b,r)*30:0)+(shut?area(b,shut)*1e5:0)+others.reduce((a,o)=>a+area(b,o),0)+n*50+(r?Math.hypot((b.l+b.r-r.l-r.r)/2,(b.t+b.b-r.t-r.b)/2)*8:0);if(v<bs){bs=v;best=[x,y];}});
+  box.style.left=best[0]+'px';box.style.top=best[1]+'px';
+ }
+
+ /* ---------- กันกดนอกบท ปุ่มกล้อง แผนที่ และเมนูพักใช้ได้เสมอ ---------- */
+ const FREE='#coach,.screen,#info,#pausebtn,#cam,#map,#cmd,#cine,#cstick,#clift,#unit,#view';
+ const busy=()=>!!drill&&!nav.length&&!quiet&&(phase==='prep'||phase==='battle')&&!!cur()&&!cur().free;
+ function nudge(){box.classList.remove('nudge');void box.offsetWidth;box.classList.add('nudge');}
+ function stop(e){e.preventDefault();e.stopImmediatePropagation();if(e.type!=='click')nudge();}
+ const open=t=>{const s=cur();return!(t instanceof Element)||!t.closest('button,input,select,label,[role=button]')||!!t.closest(FREE)||!!s.allow&&!!t.closest(s.allow);};
+ addEventListener('pointerdown',e=>{if(busy()&&!open(e.target))stop(e);},true);
+ addEventListener('click',e=>{if(!busy())return;if(!open(e.target))return stop(e);const s=cur();if(s.click&&e.target.closest(s.click))ok=true;},true);
+ addEventListener('keydown',e=>{
+  if(!busy())return;const k=e.code,s=cur();
+  if(/^(Digit\d|KeyC)$/.test(k)&&!(s.keys&&s.keys.test(k)))return stop(e);
+  if((e.key==='Enter'||e.key===' ')&&!open(e.target))stop(e);
+ },true);
+
+ /* ---------- ให้ game.js เรียก ---------- */
+ const api={
+  /* เวลาในสนามเดินหรือไม่ */
+  get live(){if(quiet)return true;const s=cur();return!!s&&!!s.live;},
+  enemy:drillArmy,step,
+  prep(){i=-1;pop=null;quiet=false;seen=new Set();toReserve=false;go(0);},
+  battle(){pop=null;quiet=false;go(0);},
+  leave(){drill=null;quiet=false;pop=null;i=-1;box.hidden=spot.hidden=true;document.body.classList.remove('drill');if(oldPick!==null)factionPick=oldPick;oldPick=null;},
+  /* หน้าสรุปผล: บอกว่ารอบจริงได้อะไร แทนผลตอบแทน */
+  report(win){
+   const B=GachaConfig.battle,P=GachaConfig.points,C=GachaConfig.contract;box.hidden=spot.hidden=true;
+   $('sub').textContent=win?'ฝึกจบแล้ว พร้อมรบจริง':'ยังไม่ผ่าน ลองฝึกอีกครั้งได้';
+   $('gain').replaceChildren(el('span','dim','รอบฝึกไม่มีผลต่อแต้ม เงิน หรือสัญญา'));
+   $('gainhint').textContent=`รอบจริงชนะได้เงิน ${B.win.cash} กับ ${P.win} แต้ม แพ้ได้เงิน ${B.lose.cash} แต่เสีย ${-P.lose} แต้ม ออกกลางคันนับเป็นแพ้ · เงินใช้ซื้อตั๋วสุ่มทหารและจ่ายเงินเดือน ทหาร T2 ขึ้นไปมีสัญญาคนละ ${C.free} แมตช์`;
+  }
+ };
+ function start(){
+  if(net)return;if(!drill)oldPick=factionPick;drill=api;factionPick='mix';document.body.classList.add('drill');store('guided',true);sfx('confirm');
+  beginPrep('cap','att',MAPS[0].id);
+ }
+ $('mguide').onclick=start;$('mdrill').onclick=start;
+ return{start};
+})();
