@@ -66,6 +66,9 @@
  #side{top:6.4rem;right:.5rem;width:9rem}
  #cam{flex-direction:column;align-items:flex-end}
  #cam .btn{flex:none;width:2.75rem;min-height:2.75rem}
+ /* วัดตำแหน่งแผงเพื่อจัดกล้องทันทีที่เข้าหน้านี้ จึงต้องไม่ขยับ */
+ #hud>#side,#hud>#deploy{animation:none}
+ body[data-phase=prep] #cam{flex-flow:row wrap;justify-content:flex-end}
  #pausebtn,body[data-phase=prep] #pausebtn{top:6.4rem;left:.5rem}
  #intelbox{position:fixed;left:3.6rem;right:9.9rem;top:6.4rem;font-size:.8rem}
  #intelbox .phead{display:none}#intelbox .btn{font-size:.8rem;margin-top:.2rem}

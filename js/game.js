@@ -740,6 +740,8 @@ const targets=POINTS.map(p=>{const g=new THREE.Group(),b=new Build(false),dish=n
  const n=12,P=(i,r,z)=>{const a=i/n*6.283;return[Math.cos(a)*r,Math.sin(a)*r*.72+.6,z];},f=PX/T;for(let i=0;i<n;i++)for(const[r0,z0,r1,z1,k]of[[0,-.5,1.3,-.3,.9],[1.3,-.3,2.6,.35,1.12]]){const Q=[P(i,r0,z0),P(i,r1,z1),P(i+1,r1,z1),P(i+1,r0,z0)],uv=Q.map(q_=>[q_[0]*f,q_[1]*f]),c=lin('#f0e2c4').map(v=>v*k);e.quad('metal',Q,uv,c,[0,.5,.8]);e.quad('metal',Q.slice().reverse(),uv.slice().reverse(),c.map(v=>v*.6),[0,.2,-1]);}
  e.bar([0,.6,-.4],[0,.7,1.9],.08,'metal');e.pbox('dark',0,1.9,.4,.4,.5,.4,{nocon:true});e.bar([0,-.9,-.3],[0,.6,-.5],.16,'metal');b.mesh(g);e.mesh(dish);dish.position.y=5.3;g.add(dish);g.position.copy(W(p.x,p.y));g.userData.dish=dish;scene.add(g);return g;});
 const car=new THREE.Group();{const b=new Build(false);b.at(0,0,0,()=>truck(b,{nocon:true}));b.mesh(car);scene.add(car);}
+/* วงรอบรถเท่ารัศมีคุ้มกันจริงในกติกา ป้ายวาดทับทหารเพื่อให้หารถเจอแม้ถูกล้อม */
+const carRing=flat(new THREE.PlaneGeometry(17,17),'#ffffff',.95,ringTex(radius({type:'escort'}))),carLabel=label();
 /* ---------- ทหารและเอฟเฟกต์: วาดเป็นชุดเดียวด้วย instancing ---------- */
 const MAXU=200,MAXT=96,MAXP=320;
 const sheetTex=new THREE.DataTexture(SHEET.out,SHEET.w,SHEET.h,THREE.RGBAFormat);sheetTex.magFilter=sheetTex.minFilter=THREE.NearestFilter;sheetTex.needsUpdate=true;
@@ -876,7 +878,21 @@ function inset(now){
  if(phase==='menu'){if(innerWidth>innerHeight)l=innerWidth*.34;else b=innerHeight*.5;}
  view.tx=-(l-r)/2;view.ty=-(t-b)/2;if(now){view.ox=view.tx;view.oy=view.ty;}
 }
-const zoom=f=>view.dist=Math.max(45,Math.min(420,view.dist*(1+(f-1)*SET.zoom/100)));
+const farLimit=()=>camera.aspect<1?480:420;
+/* จอแนวตั้ง: จัดกล้องให้โซนวางกำลังทั้งสามอยู่ในช่องว่างระหว่างปุ่มกล้องกับแผงงบ */
+function fitZones(){
+ const cam=$('cam').getBoundingClientRect(),intel_=$('intelbox').getBoundingClientRect(),chips=30;/* แผงงบสูงขึ้นเมื่อมีหน่วยสำรอง */
+ const L=8,R=innerWidth-8,T_=Math.max(cam.bottom,intel_.bottom)+6,B=$('deploy').getBoundingClientRect().top-chips-4,p=new THREE.Vector3();
+ const box=()=>{camera.setViewOffset(innerWidth,innerHeight,view.ox,view.oy,innerWidth,innerHeight);placeCamera();camera.updateMatrixWorld();let l=1e9,r=-1e9,t=1e9,b=-1e9;
+  for(const{r:z}of ZONES[me])for(const x of[z[0],z[1]])for(const y of[z[2],z[3]])for(const h of[0,5]){p.copy(W(x,y,h)).project(camera);const X=(p.x+1)/2*innerWidth,Y=(1-p.y)/2*innerHeight;l=Math.min(l,X);r=Math.max(r,X);t=Math.min(t,Y);b=Math.max(b,Y);}
+  return[l,r,t,b+6];};
+ for(let i=0;i<8;i++){
+  let[l,r,t,b]=box();view.dist=clamp(view.dist*Math.max((r-l)/(R-L),(b-t)/Math.max(60,B-T_)),150,farLimit());
+  [l,r,t,b]=box();const k=view.dist/innerHeight*.612,s=me==='att'?1:-1;view.x+=s*((l+r)-(L+R))/2*k;view.y-=s*((t+b)-(T_+B))/2*k/Math.sin(PITCH);
+ }
+ view.x=clamp(view.x,0,120);view.y=clamp(view.y,0,180);
+}
+const zoom=f=>view.dist=Math.max(45,Math.min(farLimit(),view.dist*(1+(f-1)*SET.zoom/100)));
 function pan(dx,dy){const k=view.dist/innerHeight*.72*SET.pan/100,c=Math.cos(view.yaw),s=Math.sin(view.yaw);dy*=1.25;
  view.x=Math.max(0,Math.min(120,view.x-(dx*c+dy*s)*k));view.y=Math.max(0,Math.min(180,view.y+(dy*c-dx*s)*k));follow=false;glide=null;}
 let follow=false,glide=null;
@@ -1007,7 +1023,7 @@ function beginPrep(t,side){
  nav.length=0;setPhase('prep');showNav();choose(0);
  const wide=camera.aspect>1;yawGoal=view.yaw=(me==='att'?0:Math.PI)+(wide?Math.PI/6:0);aimSun(me==='att'?0:Math.PI);view.x=60;view.y=me==='att'?38:108;view.dist=wide?Math.max(innerHeight<520?180:150,Math.min(210,250/camera.aspect)):Math.min(390,185/camera.aspect);
  $('mside').textContent=$('mside').title=SIDE[me];$('fside').textContent=SIDE[foe];$('obj').textContent=TYPES[battleType];
- refresh();inset(true);
+ refresh();inset(true);if(!wide)fitZones();
 }
 function place(id,z){
  const u=UNITS[id];if(spent()+u.cost>BUDGET)return toast('งบไม่พอ');
@@ -1257,12 +1273,13 @@ function render(dt){
  tracers.forEach((t,i)=>{tr.a.iA.setXYZ(i,...t.a);tr.a.iB.setXYZ(i,...t.b);tr.a.iK.setX(i,1.5-t.t/.09*1.2);});tr.g.instanceCount=tracers.length;for(const q_ in tr.a)tr.a[q_].needsUpdate=true;
  for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];if((p.t-=dt)<=0){puffs.splice(i,1);continue;}p.x+=p.vx*dt;p.h+=p.vy*dt;p.z+=p.vz*dt;}
  puffs.forEach((p,i)=>{const f=1-p.t/p.life;pf.a.iPos.setXYZ(i,p.x,p.h,p.z);pf.a.iF.setXYZW(i,p.size*(1+f*p.grow),p.uv[0],p.uv[1],p.a?(1-f)*p.k:1);pf.a.iT.setXYZW(i,p.c[0],p.c[1],p.c[2],p.a?1:0);});pf.g.instanceCount=puffs.length;for(const q_ in pf.a)pf.a[q_].needsUpdate=true;
- const kind=phase==='menu'?type:battleType,idx=G?G.idx:0,inField=phase!=='menu',showZones=phase==='prep',ls=clamp(view.dist/190,.42,1.3),now=performance.now()/1000;
- marks.forEach((m,i)=>{m.rings.forEach((r,j)=>{r.visible=inField&&(kind==='base')===(j===1);r.material.opacity=i===idx?.95:.3;});m.flag.visible=kind!=='escort'&&kind!=='destroy';m.l.visible=inField&&phase!=='end';m.l.scale.set(19.2*ls,3.6*ls,1);drawLabel(m.l,'จุด '+POINTS[i].n,i===idx?'#ffc64d':'#a9a79f');});
+ const kind=phase==='menu'?type:battleType,idx=G?G.idx:0,inField=phase!=='menu',showZones=phase==='prep',unitPx=innerHeight/2*camera.projectionMatrix.elements[5]/camDist,lh=26/unitPx,ls=Math.max(clamp(view.dist/190,.42,1.3),lh/3.6),now=performance.now()/1000;
+ marks.forEach((m,i)=>{m.rings.forEach((r,j)=>{r.visible=inField&&(kind==='base')===(j===1);r.material.opacity=i===idx?.95:.3;});m.flag.visible=kind!=='escort'&&kind!=='destroy';m.l.visible=inField&&phase!=='end'&&!(kind==='escort'&&Math.abs((G?G.car.y:20)-POINTS[i].y)<12);m.l.scale.set(19.2*ls,3.6*ls,1);drawLabel(m.l,'จุด '+POINTS[i].n,i===idx?'#ffc64d':'#a9a79f');});
  targets.forEach((t,i)=>{t.visible=inField&&kind==='destroy'&&i>=idx;t.userData.dish.rotation.y=U.uTime.value*.8+i;});
  car.visible=kind==='escort';const cy=G?G.car.y:20;if(car.userData.y!==undefined&&cy!==car.userData.y&&Math.random()<dt*14)for(const s of[-1.8,1.8])puff(s,.4,90-cy+3.4,1.3,.7,{a:.8,k:.4,vy:.9});car.userData.y=cy;car.position.copy(W(60,cy));
+ carRing.visible=kind==='escort'&&inField&&phase!=='end';carLabel.visible=carRing.visible&&!showZones;carRing.position.copy(W(60,cy,.12));carLabel.position.copy(W(60,cy,10));carLabel.scale.set(19.2*ls,3.6*ls,1);drawLabel(carLabel,'รถ','#ffc64d');
  for(const s of['att','def'])zoneMesh[s].forEach(m=>{m.visible=showZones;m.material.color.copy(s!==me?ZC.foe:toReserve?ZC.res:ZC.ally);m.material.opacity=s===me?.85:.5;});
- zoneLabel.forEach((l,i)=>{l.visible=showZones;const r=ZONES[me][i].r;l.position.copy(W((r[0]+r[1])/2,me==='att'?r[2]:r[3],2));});
+ zoneLabel.forEach((l,i)=>{l.visible=showZones;const zh=Math.max(4.5,lh);l.scale.set(zh*16/3,zh,1);const r=ZONES[me][i].r;l.position.copy(W((r[0]+r[1])/2,me==='att'?r[2]:r[3],2));});
  for(const f of flags){const m=BAN[f.side===me?'ally':'foe'];f.cl.material.map=m;f.g.rotation.y=camYaw;if(!reduce){const p=f.cl.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(now*3+p.getY(i)*.8+f.g.position.x)*(3.5-p.getY(i))*.07);p.needsUpdate=true;}}
  const ppu=camera.projectionMatrix.elements[5]/camDist;U.uBar.value=Math.max(ppu,16/innerHeight);U.uPix.value=ppu*renderer.domElement.height/2;U.uShadow.value=sun.shadow.map?sun.shadow.map.texture:null;U.uShOn.value=SET.shadows&&sun.shadow.map?1:0;
  /* ซูมออกเพื่อวางแผนจะเบลอน้อยลงจนเห็นทั้งสนาม */
