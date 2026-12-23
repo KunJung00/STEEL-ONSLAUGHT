@@ -108,6 +108,14 @@
  <p class="tag">ฐานทัพกลางทะเลทราย · รบ 1 ต่อ 1 กับบอต</p>
 </div></div>
 
+<div id="mode" class="screen" hidden><div class="panel">
+ <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกคู่ต่อสู้</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <nav class="list">
+  <button class="btn" id="mbot"><i class="ic" data-ic="gear"></i><span>เล่นกับบอต<small>เล่นออฟไลน์ได้</small></span></button>
+  <button class="btn locked" id="mhuman" disabled><i class="ic" data-ic="swords"></i><span>เล่นกับคน<small>ยังไม่เปิดให้เล่น</small></span><i class="ic" data-ic="lock"></i></button>
+ </nav>
+</div></div>
+
 <div id="mission" class="screen" hidden><div class="panel">
  <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกภารกิจ</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
  <div class="scroll">
@@ -163,7 +171,7 @@
 <div id="boot"><img class="bootmark" src="assets/logo/logo.png" alt=""><div class="logo">STEEL<em>ONSLAUGHT</em></div><div class="dim">กำลังเตรียมฐานทัพ…</div></div>
 <div id="fatal" hidden><div class="logo" style="font-size:3rem">STEEL<em>ONSLAUGHT</em></div><p id="fatalmsg"></p><button class="btn gold" onclick="location.reload()">ลองใหม่</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/three.min.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/game.js"></script>
 </body>

@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fatal(msg){$('boot').hidden=true;$('fatalmsg').textContent=msg;$('fatal').hidden=false;throw new Error(msg);}
-if(typeof THREE==='undefined')fatal('โหลดเอนจิน 3D ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+if(typeof THREE==='undefined')fatal('โหลดเอนจิน 3D ไม่สำเร็จ ลองโหลดเกมใหม่');
 function el(tag,cls,...kids){const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids.filter(k=>k!==null&&k!==undefined&&k!==false));return e;}
 
 /* ================= การตั้งค่าและการบันทึก ================= */
@@ -51,6 +51,7 @@ const ICON={
  exit:{f:'M1 1H9V4H7V3H3V13H7V12H9V15H1ZM6 7H11V4L15 8L11 12V9H6Z'},
  home:{f:'M8 1L16 8H14V15H10V10H6V15H2V8H0Z'},
  play:{f:'M4 1L14 8L4 15Z'},prev:{f:'M12 1L2 8L12 15Z'},
+ lock:{f:'M2 7H14V15H2ZM7 9V13H9V9Z',s:'M4.5 8V5A3.5 3.5 0 0 1 11.5 5V8',w:2},
  pause:{f:'M3 2H7V14H3ZM9 2H13V14H9Z'},
  rl:{s:'M4 5A5.5 5.5 0 1 1 3 10',w:2,f:'M1 1V8H8Z'},rr:{s:'M12 5A5.5 5.5 0 1 0 13 10',w:2,f:'M15 1V8H8Z'},
  plus:{f:'M7 2H9V7H14V9H9V14H7V9H2V7H7Z'},minus:{f:'M2 7H14V9H2Z'},
@@ -1433,7 +1434,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout
 function mainMenu(){aimSun(-.42);G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
 function menuTroops(){me='att';foe='def';preview=newBattle(type==='rand'?'cap':type,{zones:[[4,1,0,3,10,4,8,0,2,4],[],[]],reserve:[]},empty(),false);
  [[52,37],[57,42],[62,39],[66,35],[70,43],[61,46],[75,38],[54,48],[68,50],[78,46]].forEach((p,i)=>{const u=preview.units[i];u.x=p[0];u.y=p[1];u.dir=[.3,-.4,2.6,.1,-.2,.5,-2.7,0,.2,-.5][i];});}
-$('mplay').onclick=()=>open_('mission');$('mhistory').onclick=()=>{drawHistory();open_('history');};$('mfaction').onclick=()=>{drawFaction();open_('faction');};
+$('mplay').onclick=()=>open_('mode');$('mbot').onclick=()=>open_('mission');$('mhistory').onclick=()=>{drawHistory();open_('history');};$('mfaction').onclick=()=>{drawFaction();open_('faction');};
 $('msettings').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('mexit').onclick=()=>{open_('bye');window.close();};
 $('pausebtn').onclick=openPause;$('presume').onclick=resume;$('psettings').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('pcontrols').onclick=()=>{setTab='ctl';drawSettings();open_('settings');};
 guard($('prestart'),()=>beginPrep(battleType,me));guard($('pmenu'),mainMenu);
@@ -2152,4 +2153,6 @@ function frame(now){
 addEventListener('resize',resize);
 $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();$('fatalmsg').textContent='การ์ดจอหยุดทำงานชั่วคราว ลองโหลดเกมใหม่';$('fatal').hidden=false;});
 applySettings();mainMenu();
+/* เก็บไฟล์เกมไว้เล่นออฟไลน์ เปิดจากไฟล์โดยตรงไม่ต้องใช้ */
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 (document.fonts?document.fonts.load('700 52px "Chakra Petch"','จุด'):Promise.resolve()).catch(()=>{}).then(()=>{for(const l of[...zoneLabel,...marks.map(m=>m.l)])l.userData.t='';$('boot').hidden=true;requestAnimationFrame(frame);});

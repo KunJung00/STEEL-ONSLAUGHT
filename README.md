@@ -4,7 +4,7 @@
 
 ## เปิดเล่นในเครื่อง
 
-ดับเบิลคลิก `index.html` ไม่ต้องติดตั้งอะไร แต่ต้องต่ออินเทอร์เน็ต เพราะโหลด Three.js r128 จาก cdnjs
+ดับเบิลคลิก `index.html` ไม่ต้องติดตั้งอะไร และไม่ต้องต่ออินเทอร์เน็ต
 
 ## Deploy ขึ้น Cloudflare
 
@@ -19,7 +19,7 @@ npm run deploy           # ขึ้นเว็บจริง
 
 เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ที่มีแต่ไฟล์ static เปลี่ยนชื่อได้ใน `cloudflare.config.ts`
 
-`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
+`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `sw.js`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
 
 ## โครงสร้าง
 
@@ -27,6 +27,8 @@ npm run deploy           # ขึ้นเว็บจริง
 - `css/` หน้าตา: `tokens.css` (สี ฟอนต์ กรอบ), `components.css`, `screens.css`, `responsive.css` และ `fonts/`
 - `js/sim.js` กติกาการรบ ค่าสถานะทหาร AI และแผนที่
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
+- `js/three.min.js` Three.js r128
+- `sw.js` เก็บไฟล์ไว้เล่นออฟไลน์
 - `cloudflare.config.ts`, `.assetsignore` การตั้งค่า deploy
 
 ## เอกสาร
