@@ -1305,7 +1305,8 @@ const SFX={rifle:{v:.18,gap:70,n:3},carbine:{v:.16,gap:70,n:3},assault:{v:.18,ga
  bolt:{v:.24,gap:120,n:3},magnum:{v:.3,gap:120,n:2},mg:{v:.18,gap:110,n:2},autogun:{v:.18,gap:110,n:2},hmg:{v:.24,gap:110,n:2},
  mag_out:{v:.1,gap:180},mag_in:{v:.12,gap:180},smg_out:{v:.1,gap:180},smg_in:{v:.11,gap:180},pistol_out:{v:.1,gap:180},pistol_in:{v:.11,gap:180},
  bolt_out:{v:.12,gap:180},bolt_in:{v:.13,gap:180},belt_out:{v:.13,gap:180},belt_in:{v:.15,gap:180},rack:{v:.1,gap:180},
- explosion:{v:.55},battle:{v:.5},reserve:{v:.55},place:{v:.5,gap:60},
+ explosion:{v:.55},step:{v:.11,gap:80,n:4},dirt:{v:.16,gap:90,n:2},wood:{v:.16,gap:90,n:3},metal:{v:.18,gap:90,n:3},
+ ric:{v:.09,gap:260,n:2},whiz:{v:.13,gap:220,n:2},fall:{v:.3,gap:120,n:2},battle:{v:.5},reserve:{v:.55},place:{v:.5,gap:60},
  win:{v:.55},lose:{v:.55},click:{v:.4},open:{v:.3},back:{v:.35},select:{v:.3},confirm:{v:.3},drop:{v:.4},error:{v:.35},tick:{v:.55},switch:{v:.35}};
 /* ปืนของทหารแต่ละตัว: [เสียงยิง, ชุดเสียงรีโหลด, เวลาขั้นต่ำก่อนยิงเสียงซ้ำ (วิ)]
    ปืนกลใช้ไฟล์ยิงรัวทั้งชุด 0 คือรอให้ชุดเดิมจบก่อนจึงเริ่มชุดใหม่ */
@@ -1326,15 +1327,51 @@ function hear(x,y,z){
  const h=Math.max(1,-ear.z*Math.tan(camera.fov*Math.PI/360)); /* ครึ่งความสูงของภาพที่ระยะนั้น จึงนับทั้งระยะและซูม */
  return{g:clamp(HEAR.ref/Math.hypot(h,Math.hypot(ear.x,ear.y)*HEAR.side),HEAR.min,1),pan:clamp(ear.x/(h*camera.aspect),-1,1)*HEAR.pan};
 }
+/* เสียงไกลทุ้มอู้: ยิ่งความดังตามระยะต่ำ ยิ่งตัดเสียงแหลมออก (Hz) */
+const muffle=g=>600*Math.pow(30,clamp((g-HEAR.min)/(1-HEAR.min),0,1));
+/* เสียงก้องในสนาม: สร้างจากเสียงซ่าที่จางหายใน 1.4 วิ จึงไม่ต้องมีไฟล์เพิ่ม near ส่วนก้องของเสียงใกล้ far ส่วนที่เพิ่มเมื่อไกล */
+const ECHO={sec:1.4,pre:.045,near:.22,far:.6,keys:new Set(['rifle','carbine','assault','smg','pistol','bolt','magnum','mg','autogun','hmg','explosion','ric','metal'])};
+let verb=null,duck=null,wind=null,farAt=0;
+/* เสียงไกลมาช้ากว่าภาพเล็กน้อย (วิ) */
+const travel=g=>Math.max(0,.85-g)*.6;
+/* ลมในสนาม: เสียงซ่าทุ้มวนซ้ำ ต่อหัวท้ายให้กลืนกันเพื่อไม่ให้มีเสียงกึกตอนวน */
+function makeWind(){
+ const sr=ac.sampleRate,len=sr*6,fade=sr,raw=new Float32Array(len+fade);let low=0;
+ for(let i=0;i<raw.length;i++){low+=(Math.random()*2-1-low)*.03;raw[i]=low*(1+.5*Math.sin(i/len*Math.PI*4));}
+ const b=ac.createBuffer(1,len,sr),d=b.getChannelData(0);d.set(raw.subarray(0,len));for(let i=0;i<fade;i++){const t=i/fade;d[i]=raw[i]*t+raw[len+i]*(1-t);}
+ const n=ac.createBufferSource();n.buffer=b;n.loop=true;wind=ac.createGain();wind.gain.value=0;n.connect(wind).connect(sfxOut);n.start();
+}
+/* บรรยากาศ: ลมช่วงเตรียมและรบ กับเสียงปืนแว่วไกลเป็นครั้งคราวช่วงรบ เงียบเมื่อพักเกม */
+function ambience(){
+ if(!ac||!wind)return;const on=playing();wind.gain.setTargetAtTime(on?.14:0,ac.currentTime,.6);
+ const now=performance.now();if(!on||phase!=='battle'||now<farAt)return;farAt=now+2500+Math.random()*5000;
+ sfx(['rifle','carbine','mg','hmg'][Math.random()*4|0],{g:HEAR.min,pan:Math.random()*1.6-.8});
+}
+/* เสียงกระสุนที่ปลายทาง t คือเป้า (ทหารหรือจุดภารกิจ) goal บอกว่าเป็นจุดภารกิจ */
+function impact(u,t,goal){
+ const r=Math.random();if(r>.5)return;
+ const at=hear(t.x-60,groundH(t.x,t.y)+2,90-t.y);
+ if(goal)sfx(G.type==='destroy'?'metal':'dirt',at);
+ else if(r<.07)sfx('ric',at);else if(r<.17)sfx('whiz',at);else sfx(covered(t,u)?'wood':'dirt',at);
+}
+function makeVerb(){
+ const sr=ac.sampleRate,len=sr*ECHO.sec|0,pre=sr*ECHO.pre|0,b=ac.createBuffer(2,len,sr);
+ for(let c=0;c<2;c++){const d=b.getChannelData(c);let low=0;for(let i=pre;i<len;i++){const t=(i-pre)/(len-pre);low+=(Math.random()*2-1-low)*(.5-.4*t);d[i]=low*Math.pow(1-t,3);}}
+ verb=ac.createConvolver();verb.buffer=b;verb.connect(sfxOut);
+}
 /* คืนความยาวเสียงที่เล่น (วิ) หรือ 0 ถ้าไม่ได้เล่น at คือผลจาก hear() ไม่ใส่คือเสียงที่ไม่มีตำแหน่ง */
 function sfx(k,at){
- const s=SFX[k],now=performance.now(),g0=at?at.g:1,last=sfxAt[k];
+ const s=SFX[k],now=performance.now(),g0=at?at.g:1,last=sfxAt[k],echo=ECHO.keys.has(k);
  /* เสียงใกล้ที่ดังกว่ามากแทรกได้ ไม่ให้เสียงไกลกันที่ไว้ */
  if(SET.muted||(last&&now-last.t<(s.gap||0)&&g0<last.g*1.5))return 0;sfxAt[k]={t:now,g:g0};
  if(s.n)k+=1+(Math.random()*s.n|0);
  if(ac&&sfxBuf[k]){const n=ac.createBufferSource(),g=ac.createGain();n.buffer=sfxBuf[k];g.gain.value=s.v*g0;if(s.n)n.playbackRate.value=.96+Math.random()*.08;n.connect(g);
+  let out=g;
+  if(at){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=muffle(g0);f.Q.value=.5;g.connect(f);out=f;}
+  if(k==='explosion'&&duck){const t=ac.currentTime+travel(g0);duck.gain.cancelScheduledValues(ac.currentTime);duck.gain.setTargetAtTime(.25,t,.05);duck.gain.setTargetAtTime(1,t+.8,.5);}
+  if(echo&&verb){const w=ac.createGain();w.gain.value=ECHO.near+(at?(1-g0)*ECHO.far:0);out.connect(w).connect(verb);}
   /* ตัวแยกซ้ายขวาทำให้เสียงตรงกลางเบาลงราว 3dB จึงชดเชยกลับ */
-  if(at&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=at.pan;g.gain.value*=1.4;g.connect(p).connect(sfxOut);}else g.connect(sfxOut);n.start();return n.buffer.duration;}
+  if(at&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=at.pan;g.gain.value*=1.4;out.connect(p).connect(sfxOut);}else out.connect(sfxOut);n.start(at?ac.currentTime+travel(g0):0);return n.buffer.duration;}
  else if(sfxTag[k]){const a=sfxTag[k].cloneNode();a.volume=Math.min(1,s.v*g0*1.5*SET.master/100*SET.sfx/100);a.play().catch(()=>{});return sfxTag[k].duration||1;}
  return 0;
 }
@@ -1354,7 +1391,7 @@ function gunLoad(u,n,dt,near,at){
 function audioOn(){if(ac)return ac.resume();try{ac=new AudioContext();sfxOut=ac.createGain();musOut=ac.createGain();
  /* กันเสียงแตกเมื่อยิงพร้อมกันหลายคน ตัวจำกัดเพิ่มความดังให้เอง จึงลดกลับด้วย trim */
  const lim=ac.createDynamicsCompressor(),trim=ac.createGain();lim.threshold.value=-8;lim.knee.value=6;lim.ratio.value=8;lim.attack.value=.002;lim.release.value=.12;trim.gain.value=.65;sfxOut.connect(lim).connect(trim).connect(ac.destination);
- musOut.connect(ac.destination);wireMusic();volumes();for(const k in sfxRaw)sfxRaw[k].then(d=>d&&ac.decodeAudioData(d)).then(b=>{if(b)sfxBuf[k]=b;}).catch(()=>{});}catch(e){ac=null;}}
+ duck=ac.createGain();musOut.connect(duck).connect(ac.destination);makeVerb();makeWind();wireMusic();volumes();for(const k in sfxRaw)sfxRaw[k].then(d=>d&&ac.decodeAudioData(d)).then(b=>{if(b)sfxBuf[k]=b;}).catch(()=>{});}catch(e){ac=null;}}
 addEventListener('pointerdown',audioOn);addEventListener('keydown',audioOn);
 function volumes(){setIcon($('mute').firstChild,SET.muted?'mute':'sound');if(!ac)return;const m=SET.muted?0:SET.master/100;sfxOut.gain.value=m*SET.sfx/100*1.5;musOut.gain.value=m*SET.music/100*.5;music();}
 /* ดนตรีวนสองเพลง: เมนูกับช่วงเตรียมใช้เพลงมาร์ช ช่วงรบใช้เพลงรบ
@@ -1759,6 +1796,8 @@ class SoldierAnimationController{
   if(a.gait){
    const back=this.mx*Math.sin(this.dir)+this.my*Math.cos(this.dir)<-.35?-1:1,p=this.phase;
    this.phase=((p+back*moved/(strideOf(u.t,a.gait)*this.grow))%1+1)%1;this.frame=this.phase*a.frames|0;
+   /* ฝีเท้า ได้ยินเฉพาะตอนซูมเข้าใกล้ */
+   if(phase==='battle'&&camDist<180&&this.v>.5&&(p<.5)!==(this.phase<.5)){const at=hear(this.x-60,this.h,90-this.y);if(at.g>.75)sfx('step',at);}
    if(this.v>2.2&&(p<.5)!==(this.phase<.5))puff(this.x-60,this.h+.3,90-this.y,.9,.5,{a:.7,k:.32,vy:.6});
   }else if(!(reduce&&a.loop))this.frame=a.loop?(this.t*a.fps|0)%a.frames:Math.min(a.frames-1,this.t*a.fps|0);
   /* มองรอบตัวเมื่อว่าง ความถี่ต่างกันรายคน */
@@ -2031,7 +2070,8 @@ function render(dt){
    if(tracers.length<MAXT)tracers.push({a:[X+dx*2.2,y,Z+dz*2.2],b:[t.x-60+(Math.random()-.5),goal?3:groundH(t.x,t.y)+2.2+Math.random()*.6,90-t.y+(Math.random()-.5)],t:.09});
    puff(X+dx*2.5,y,Z+dz*2.5,u.t.role==='hvy'||u.t.role==='snp'?2.6:1.9,.07,{flash:1,c:[5,3.8,2.2],a:0,k:1,vy:0,grow:.4});puff(X+dx*2.7,y+.2,Z+dz*2.7,1,.45,{vx:dx,vz:dz,a:.6,k:.22,vy:1.6});
    if(Math.random()<.5)puff(t.x-60+(Math.random()-.5)*3,(goal?1:groundH(t.x,t.y))+.4,90-t.y+(Math.random()-.5)*3,1.3,.5,{a:.8,k:.5,vy:2});
-   u.flash=null;gunShot(u,n,hear(X,n.h+2,Z));}
+   u.flash=null;gunShot(u,n,hear(X,n.h+2,Z));impact(u,t,goal);}
+  if(u.dead&&!n.fell&&phase==='battle')sfx('fall',hear(X,n.h+1,Z));n.fell=!!u.dead;
   seenV.set(X,n.h+2,Z).project(camera);const near=seenV.z<1&&Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25;if(phase==='battle')gunLoad(u,n,adt,near,near?hear(X,n.h+2,Z):null);const c=n.pick(near),live=!u.dead;
   A.iPos.setXYZ(k,X,n.h,Z);A.iF.setXYZW(k,c%SHEET.cols,c/SHEET.cols|0,grow,live||u.claim?1:clamp((DOWN-u.dead)/2,0,1));const sel_=u===picked,tm=(u.side===me?0:1)+(sel_?2:0);A.iT.setXYZW(k,tm,n.hurt,live?1:.6,live?((SET.rings||sel_)&&!cine.clean?2:1):0);k++;
   if(live&&(phase==='prep'||phase==='battle')&&(sel_||SET.hpbar==='all'||(SET.hpbar==='hurt'&&u.hp<u.max))){B.iPos.setXYZ(b,X,n.h+6.7*grow,Z);B.iT.setXYZW(b,u.side===me?0:1,Math.max(0,u.hp/u.max),grow,0);b++;}
@@ -2101,7 +2141,7 @@ function frame(now){
   if(G.type==='destroy'&&G.idx>seenIdx){seenIdx=G.idx;const p=POINTS[Math.min(G.idx,2)-1];sfx('explosion',hear(p.x-60,3,90-p.y));}
   if(G.over){hud();finish();}
  }
- if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();drawAiDebug();}
+ if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();}
  render(dt);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);

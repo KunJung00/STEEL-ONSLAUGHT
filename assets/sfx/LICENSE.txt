@@ -28,6 +28,14 @@ OpenGameArt - CC0 1.0 (ปรับความดังและแปลงเ
   win            <- victory-fanfare-short
   lose           <- game-over-short-jingle
 
+OpenGameArt - CC0 1.0 (ตัดช่วงสั้น ปรับความดังและแปลงเป็น MP3)
+  step1-4, dirt1-2    <- different-steps-on-wood-stone-leaves-gravel-and-mud
+  wood1-3, metal1-3,
+  fall1-2             <- 100-cc0-metal-and-wood-sfx
+
+สังเคราะห์ขึ้นเองสำหรับเกมนี้
+  ric1-2 whiz1-2
+
 Mixkit (mixkit.co) - Mixkit Sound Effects Free License
 ใช้เป็นส่วนหนึ่งของเกมได้ ห้ามนำไฟล์เสียงไปแจกจ่ายแยกเดี่ยว
   place        <- mixkit-handgun-movement-1668
