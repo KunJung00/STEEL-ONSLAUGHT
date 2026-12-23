@@ -66,6 +66,9 @@ const ICON={
  wide:{f:'M0 1H5V3H2V6H0ZM11 1H16V6H14V3H11ZM0 10H2V13H5V15H0ZM14 10H16V15H11V13H14ZM4 6H12V10H4Z'},
  trash:{f:'M6 0H10V2H14V4H2V2H6ZM3 5H13L12 16H4Z'},
  star:{f:'M8 0L10.3 5.3L16 5.9L11.7 9.7L13 15.5L8 12.5L3 15.5L4.3 9.7L0 5.9L5.7 5.3Z'},
+ gem:{f:'M4 2H12L16 7L8 15L0 7ZM5 4L3 7H6L7 4ZM8 7L8 12L12 7Z'},ticket:{f:'M0 3H16V6A2 2 0 0 0 16 10V13H0V10A2 2 0 0 0 0 6ZM8 5L7 7H5L6.5 8.5L6 11L8 9.6L10 11L9.5 8.5L11 7H9Z'},
+ token:{f:'M8 0L15 4V12L8 16L1 12V4ZM8 3L4 5.5V10.5L8 13L12 10.5V5.5Z'},box:{f:'M1 1H15V5H1ZM2 6H6V9H10V6H14V15H2Z'},swap:{f:'M4 2V5H14V7H4V10L0 6ZM12 7V9H2V11H12V14L16 10Z'},task:{f:'M2 2H5V0H11V2H14V16H2ZM6 1.5V4H10V1.5ZM4 6V7.5H12V6ZM4 9V10.5H12V9ZM4 12V13.5H9V12Z'},
+ fast:{f:'M0 2L7 8L0 14ZM8 2L15 8L8 14Z'},search:{s:'M7 2A5 5 0 1 0 7 12A5 5 0 1 0 7 2M11 11L15 15',w:2},
  coin:{f:'M8 1A7 7 0 0 1 8 15A7 7 0 0 1 8 1ZM6 4V12H10V4Z'},
  truck:{f:'M0 4H9V11H0ZM10 6H13L16 9V11H10Z',s:'M2 13H5M11 13H14',w:3},
  base:{f:'M1 2H4V4H6V2H10V4H12V2H15V15H10V10H6V15H1Z'},
@@ -158,51 +161,54 @@ const GEAR={'Rifleman':'cap','Marksman':'cap','Gunner':'cap','Aidman':'cap','Vet
 /* หน้าตารายคน: ผ้าพันคอและแถบบนโล่ไม่ซ้ำกันในกลุ่มทีมและประเภทเดียวกัน (ไม่เกิน 5 คน) ส่วนสีผิว ผม และจุดเด่นบนหน้าคละกันทั้งรายชื่อ */
 const SCARF=['gold','teal','orange','white','plum'],SKINS=['skin','tan','dark','pale'],HAIRS=['wood','boot','blond','ash'],MARK=['','beard','glasses','paint','scar'];
 const FACES=UNITS.map((t,i)=>({scarf:RAMP[SCARF[(t.nth+Object.keys(KIT).indexOf(t.team))%5]],skin:RAMP[SKINS[(i*7+(i>>2))%4]],hair:RAMP[HAIRS[(i*5+(i>>3))%4]],mark:MARK[(i*3+(i>>2))%5]}));
-const RBUF={zb:new Float32Array(CELL*CELL),tone:new Int8Array(CELL*CELL),grp:new Int8Array(CELL*CELL),cols:new Array(CELL*CELL)};
-function raster(out,prims,yaw,fall){
- const{zb,tone,grp,cols}=RBUF;
+const RBUF={},rbuf=N=>RBUF[N]||(RBUF[N]={zb:new Float32Array(N*N),tone:new Int8Array(N*N),grp:new Int8Array(N*N),cols:new Array(N*N),cam:new Int8Array(N*N)});
+/* K = ความละเอียดเป็นเท่าของช่องปกติ ในสนามใช้ 1 หน้ากาชาใช้ 2 ซึ่งเพิ่มลายพรางบนผ้าของสีใน camo ด้วย */
+function raster(out,prims,yaw,fall,K=1,camo=null){
+ const N=CELL*K,CX=24*K,FY=FEET*K,MX=N-2,{zb,tone,grp,cols,cam}=rbuf(N);let mark=null;
+ if(K!==1){cam.fill(0);const m=v=>v&&v.map(a=>a*K);prims=prims.map(q=>({...q,a:m(q.a),b:m(q.b),r:Array.isArray(q.r)?m(q.r):q.r*K,s:q.s*K,w:q.w*K,h:q.h*K,cut:q.cut===undefined?undefined:q.cut*K}));}
  zb.fill(-1e9);tone.fill(-1);out.fill(0);
  const ca=Math.cos(yaw),sa=Math.sin(yaw),cp=Math.cos(.3),sp=Math.sin(.3),cf=Math.cos(fall),sf=Math.sin(fall);
- const V=(p,dir)=>{let[x,y,z]=p;if(fall){const y0=y;y=y0*cf+z*sf+(dir?0:3*Math.abs(sf));z=-y0*sf+z*cf+(dir?0:19*sf);}
+ const V=(p,dir)=>{let[x,y,z]=p;if(fall){const y0=y;y=y0*cf+z*sf+(dir?0:3*K*Math.abs(sf));z=-y0*sf+z*cf+(dir?0:19*K*sf);}
   const X=x*ca+z*sa,Z=-x*sa+z*ca;return[X,y*cp-Z*sp,y*sp+Z*cp];};
- const put=(i,z,nx,ny,nz,c,g,b=0)=>{if(z<=zb[i])return;zb[i]=z;grp[i]=g;cols[i]=c;const l=nx*-.52+ny*.66+nz*.54+b;tone[i]=l<.08?0:l<.5?1:l<.86?2:3;};
+ const put=(i,z,nx,ny,nz,c,g,b=0)=>{if(z<=zb[i])return;zb[i]=z;grp[i]=g;cols[i]=c;const l=nx*-.52+ny*.66+nz*.54+b;tone[i]=l<.08?0:l<.5?1:l<.86?2:3;
+  if(mark){const x=(i%N-mark[0])>>2,y=((i/N|0)-mark[1])>>1,v=h2(x+g*31,y)*.45+h2((x>>1)+g*17,(y>>1)+5)*.55;cam[i]=v<.34?-1:v>.7?1:0;}else if(K!==1)cam[i]=0;};
  for(const q of prims){
-  const g=q.g||0;
+  const g=q.g||0;if(camo){mark=null;if(camo.includes(q.c)){const o=V(q.a);mark=[Math.round(CX+o[0])-64*K,Math.round(FY-o[1])-64*K];}}
   if(q.k==='c'){
    const a=V(q.a),b=V(q.b),R=Math.max(q.r,q.s),dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1e-6;
-   const x0=Math.floor(24+Math.min(a[0],b[0])-R),x1=Math.ceil(24+Math.max(a[0],b[0])+R),y0=Math.floor(FEET-Math.max(a[1],b[1])-R),y1=Math.ceil(FEET-Math.min(a[1],b[1])+R);
-   for(let y=Math.max(1,y0);y<=Math.min(46,y1);y++)for(let x=Math.max(1,x0);x<=Math.min(46,x1);x++){
-    const X=x+.5-24,Y=FEET-y-.5,t=clamp(((X-a[0])*dx+(Y-a[1])*dy)/L,0,1),r=mix(q.r,q.s,t),ex=X-a[0]-dx*t,ey=Y-a[1]-dy*t,d=ex*ex+ey*ey;
-    if(d>r*r)continue;const h=Math.sqrt(r*r-d);put(y*CELL+x,mix(a[2],b[2],t)+h,ex/r,ey/r,h/r,q.c,g,q.l);}
+   const x0=Math.floor(CX+Math.min(a[0],b[0])-R),x1=Math.ceil(CX+Math.max(a[0],b[0])+R),y0=Math.floor(FY-Math.max(a[1],b[1])-R),y1=Math.ceil(FY-Math.min(a[1],b[1])+R);
+   for(let y=Math.max(1,y0);y<=Math.min(MX,y1);y++)for(let x=Math.max(1,x0);x<=Math.min(MX,x1);x++){
+    const X=x+.5-CX,Y=FY-y-.5,t=clamp(((X-a[0])*dx+(Y-a[1])*dy)/L,0,1),r=mix(q.r,q.s,t),ex=X-a[0]-dx*t,ey=Y-a[1]-dy*t,d=ex*ex+ey*ey;
+    if(d>r*r)continue;const h=Math.sqrt(r*r-d);put(y*N+x,mix(a[2],b[2],t)+h,ex/r,ey/r,h/r,q.c,g,q.l);}
   }else if(q.k==='d'){ /* จุดรายละเอียด 1–2 พิกเซล เช่น ตา ไฟแว่น */
-   const n=V(q.n,1);if(n[2]<.12)continue;const p=V(q.a),X=Math.round(24+p[0]-q.w/2),Y=Math.round(FEET-p[1]-q.h/2);
-   for(let y=Y;y<Y+q.h;y++)for(let x=X;x<X+q.w;x++)if(x>0&&y>0&&x<47&&y<47){const i=y*CELL+x;if(p[2]>zb[i]-1.6){zb[i]=Math.max(zb[i],p[2]);cols[i]=q.c;tone[i]=q.t;grp[i]=g;}}
+   const n=V(q.n,1);if(n[2]<.12)continue;const p=V(q.a),X=Math.round(CX+p[0]-q.w/2),Y=Math.round(FY-p[1]-q.h/2);
+   for(let y=Y;y<Y+q.h;y++)for(let x=X;x<X+q.w;x++)if(x>0&&y>0&&x<=MX&&y<=MX){const i=y*N+x;if(p[2]>zb[i]-1.6*K){if(camo)cam[i]=0;zb[i]=Math.max(zb[i],p[2]);cols[i]=q.c;tone[i]=q.t;grp[i]=g;}}
   }else{ /* e = ทรงรี, b = กล่อง หมุนตามแกน q.m */
    const c=V(q.a),m=(q.m||[[1,0,0],[0,1,0],[0,0,1]]).map(v=>V(v,1)),h=q.r;
    const ex=q.k==='e'?Math.hypot(m[0][0]*h[0],m[1][0]*h[1],m[2][0]*h[2]):Math.abs(m[0][0]*h[0])+Math.abs(m[1][0]*h[1])+Math.abs(m[2][0]*h[2]);
    const ey=q.k==='e'?Math.hypot(m[0][1]*h[0],m[1][1]*h[1],m[2][1]*h[2]):Math.abs(m[0][1]*h[0])+Math.abs(m[1][1]*h[1])+Math.abs(m[2][1]*h[2]);
-   for(let y=Math.max(1,Math.floor(FEET-c[1]-ey));y<=Math.min(46,Math.ceil(FEET-c[1]+ey));y++)for(let x=Math.max(1,Math.floor(24+c[0]-ex));x<=Math.min(46,Math.ceil(24+c[0]+ex));x++){
-    const X=x+.5-24-c[0],Y=FEET-y-.5-c[1];
+   for(let y=Math.max(1,Math.floor(FY-c[1]-ey));y<=Math.min(MX,Math.ceil(FY-c[1]+ey));y++)for(let x=Math.max(1,Math.floor(CX+c[0]-ex));x<=Math.min(MX,Math.ceil(CX+c[0]+ex));x++){
+    const X=x+.5-CX-c[0],Y=FY-y-.5-c[1];
     if(q.k==='e'){
      let A=0,B_=0,C_=-1;const o=[],d=[];for(let i=0;i<3;i++){o[i]=(m[i][0]*X+m[i][1]*Y)/h[i];d[i]=m[i][2]/h[i];A+=d[i]*d[i];B_+=o[i]*d[i];C_+=o[i]*o[i];}
      const D=B_*B_-A*C_;if(D<0)continue;const t=(-B_+Math.sqrt(D))/A;let n=[0,0,0];
      for(let i=0;i<3;i++){const v=(o[i]+d[i]*t)/h[i];for(let j=0;j<3;j++)n[j]+=m[i][j]*v;}
      if(q.cut!==undefined&&(o[1]+d[1]*t)*h[1]<q.cut)continue;
-     const l=Math.hypot(...n);put(y*CELL+x,c[2]+t,n[0]/l,n[1]/l,n[2]/l,q.c,g,q.l);
+     const l=Math.hypot(...n);put(y*N+x,c[2]+t,n[0]/l,n[1]/l,n[2]/l,q.c,g,q.l);
     }else{
      let lo=-1e9,hi=1e9,ax=0,ok=true;for(let i=0;i<3;i++){const o=m[i][0]*X+m[i][1]*Y,d=m[i][2];if(Math.abs(d)<1e-5){if(Math.abs(o)>h[i]){ok=false;break;}continue;}
       let u=(-h[i]-o)/d,v=(h[i]-o)/d;if(u>v)[u,v]=[v,u];if(v<hi){hi=v;ax=i;}lo=Math.max(lo,u);if(lo>hi){ok=false;break;}}
-     if(!ok)continue;const s=Math.sign(m[ax][2]);put(y*CELL+x,c[2]+hi,m[ax][0]*s,m[ax][1]*s,m[ax][2]*s,q.c,g,q.l);
+     if(!ok)continue;const s=Math.sign(m[ax][2]);put(y*N+x,c[2]+hi,m[ax][0]*s,m[ax][1]*s,m[ax][2]*s,q.c,g,q.l);
     }
    }
   }
  }
  /* เส้นขอบมืดด้านนอก และเส้นคั่นชิ้นส่วนด้านใน */
- for(let y=0;y<CELL;y++)for(let x=0;x<CELL;x++){
-  const i=y*CELL+x,o=i*4,nb=[x>0?i-1:-1,x<47?i+1:-1,y>0?i-CELL:-1,y<47?i+CELL:-1];
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const i=y*N+x,o=i*4,nb=[x>0?i-1:-1,x<N-1?i+1:-1,y>0?i-N:-1,y<N-1?i+N:-1];
   if(tone[i]<0){let c=null;for(const j of nb)if(j>=0&&tone[j]>=0){c=cols[j];break;}
    if(c){out[o]=c[0][0]*.3+6;out[o+1]=c[0][1]*.28+4;out[o+2]=c[0][2]*.34+8;out[o+3]=255;}continue;}
-  let t=tone[i];for(const j of nb)if(j>=0&&tone[j]>=0&&grp[j]!==grp[i]&&zb[j]-zb[i]>1.4){t=Math.max(0,t-2);break;}
+  let t=tone[i];if(camo&&cam[i])t=clamp(t+cam[i],0,3);for(const j of nb)if(j>=0&&tone[j]>=0&&grp[j]!==grp[i]&&zb[j]-zb[i]>1.4*K){t=Math.max(0,t-2);break;}
   const c=cols[i][t];out[o]=c[0];out[o+1]=c[1];out[o+2]=c[2];out[o+3]=255;
  }
 }
@@ -356,6 +362,11 @@ const SP=CELL,cells=new Map(),TILE_=new Uint8Array(CELL*CELL*4);
 function sprite(id,d,an,f=0,look=7){const n=[id,d,an,f,look].join();let c=cells.get(n);if(c)return c;
  const{P,fall}=pose(UNITS[id],an,f,LOOK[look%5],[-.35,0,.4][look/5|0]);raster(TILE_,P,d*Math.PI/4,fall);
  c=document.createElement('canvas');c.width=c.height=CELL;const x=c.getContext('2d'),im=x.createImageData(CELL,CELL);im.data.set(TILE_);x.putImageData(im,0,0);cells.set(n,c);return c;}
+/* ภาพละเอียดสองเท่าสำหรับหน้ากาชา ใช้โครงและสีเดียวกับในสนาม */
+const HD=2,hdCells=new Map(),hdOut=new Uint8Array(CELL*CELL*4*HD*HD);
+function spriteHD(id,d=1,an='idle',f=0){const n=[id,d,an,f].join();let c=hdCells.get(n);if(c)return c;
+ const t=UNITS[id],{P,fall}=pose(t,an,f),S=CELL*HD;raster(hdOut,P,d*Math.PI/4,fall,HD,KIT[t.team].map(k=>RAMP[k]));
+ c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),im=x.createImageData(S,S);im.data.set(hdOut);x.putImageData(im,0,0);if(hdCells.size>240)hdCells.clear();hdCells.set(n,c);return c;}
 function paint(cv,src,sx=0,sy=0,sw=SP,sh=SP){cv.width=sw;cv.height=sh;const g=cv.getContext('2d');g.clearRect(0,0,sw,sh);g.drawImage(src,-sx,-sy);}
 function portrait(id,full){const c=el('canvas','px');if(full)paint(c,sprite(id,1,'idle'));else paint(c,sprite(id,1,'idle'),12,2,24,24);return c;}
 const roleIcon=t=>t.kind==='Shield Guard'?'guard':t.role;
@@ -395,8 +406,8 @@ function soldierCard(t){
   el('span','art',T.laurel&&laurel(),cv,el('small','',t.code)),
   el('strong','',t.name),el('span','who',icon(roleIcon(t)),`${t.kind} · ${t.team}`),
   el('span','nums',...STATS.filter(s=>s[0]!=='heal').map(s=>{const b=el('span',s[0],icon(s[1]),el('b','',statText(s,t[s[0]])));b.title=s[2];return b;})),
-  el('span','pas',icon('star'),passiveOf(t).n),el('span','rar',T.n)),t.tier);
- e.setAttribute('aria-label',`${t.name} ${t.kind} Tier ${t.tier} ${T.n} ${ROLE[t.role]} ทีม ${t.team}`);e.setAttribute('aria-pressed','false');
+  el('span','pas',icon('star'),passiveOf(t).n),el('span','rar',T.n)),t.tier),own=GachaScreen.ownedTag(t);if(own)e.append(own);
+ e.setAttribute('aria-label',`${t.name} ${t.kind} Tier ${t.tier} ${T.n} ${ROLE[t.role]} ทีม ${t.team}${own?' '+own.textContent:''}`);e.setAttribute('aria-pressed','false');
  e.onclick=()=>{openInfo(t.id,null,{e,cv});sfx('select');};return e;
 }
 /* ---------- พื้นผิวพิกเซลวาดมือ ---------- */
@@ -1161,13 +1172,13 @@ function groundMesh(G){
 const mt=new THREE.Matrix4(),mp=new THREE.Vector3(),ms=new THREE.Vector3(),mq=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),mc=new THREE.Color(),FINE=1.3,FWD=new THREE.Vector3(0,0,1),mq2=new THREE.Quaternion();
 const setBox3=(m,n,b,k=1,sink_=0)=>{mp.set(b.x,b.y+b.h/2-sink_,b.z);ms.set(b.w*k,b.h*k,b.d*k);mq.setFromAxisAngle(UP,b.ry);if(b.tilt)mq.multiply(mq2.setFromAxisAngle(FWD,b.tilt));m.setMatrixAt(n,mt.compose(mp,mq,ms));};
 const paint=(m,n,b,k=1)=>{const c=lin(b.c),g=GLOW[b.c]?2.6:k;m.setColorAt(n,mc.setRGB(c[0]*g,c[1]*g,c[2]*g));};
-function voxels(list,parent,CHUNK=64){
+function voxels(list,parent,CHUNK=64,mat=voxelMat){
  const by=new Map(),out=[];
  for(const b of list){const fine=Math.max(b.w,b.h,b.d)<FINE,k=(Math.floor(b.x/CHUNK+.5)*1000+Math.floor(b.z/CHUNK+.5))*64+b.sh*2+(fine?1:0);let a=by.get(k);if(!a)by.set(k,a=[]);a.fine=fine;a.sh=b.sh;a.push(b);}
  for(const a of by.values()){const g=new THREE.BufferGeometry(),G_=SHAPES[a.sh].g,iM=new Float32Array(a.length*3);for(const k in G_.attributes)g.setAttribute(k,G_.attributes[k]);if(G_.index)g.setIndex(G_.index);a.forEach((b,n)=>{iM[n*3]=b.tx;iM[n*3+1]=SHAPES[b.sh].k;iM[n*3+2]=h2(b.x*3.1|0,b.z*2.7+b.y|0);});g.setAttribute('iM',new THREE.InstancedBufferAttribute(iM,3));
   const lo=new THREE.Vector3(1e9,1e9,1e9),hi=lo.clone().negate();for(const b of a){const e=Math.hypot(b.w,b.d)/2,v=b.tilt?b.w/2:0;lo.min(mp.set(b.x-e,b.y-v,b.z-e));hi.max(mp.set(b.x+e,b.y+b.h+v,b.z+e));}
   g.boundingSphere=new THREE.Box3(lo,hi).getBoundingSphere(new THREE.Sphere());g.boundingBox=new THREE.Box3(lo,hi);
-  const m=new THREE.InstancedMesh(g,voxelMat,a.length);a.forEach((b,n)=>{b.m=m;b.n=n;setBox3(m,n,b);paint(m,n,b);});m.castShadow=!a.fine;m.receiveShadow=true;m.userData.fine=a.fine;parent.add(m);out.push(m);}
+  const m=new THREE.InstancedMesh(g,mat,a.length);a.forEach((b,n)=>{b.m=m;b.n=n;setBox3(m,n,b);paint(m,n,b);});m.castShadow=!a.fine;m.receiveShadow=true;m.userData.fine=a.fine;parent.add(m);out.push(m);}
  return out;
 }
 const voxelMat=patch(new THREE.MeshLambertMaterial({color:'#ffffff'}),1,true);
@@ -1260,7 +1271,7 @@ function gallery(id){
 /* ซ่อนชิ้นเล็กเมื่อช่องอยู่ไกลกล้อง */
 const LODD={high:520,med:330,low:190};
 function lod(L,cam,q){const far=LODD[q]||330;for(const m of L.meshes)if(m.userData.fine)m.visible=cam.distanceTo(m.geometry.boundingSphere.center)<far;}
-return{build,sync,lod,heightAt,gallery};
+return{build,sync,lod,heightAt,gallery,voxels};
 })();
 const buildLand=SCENERY.build,groundH=(x,y)=>SCENERY.heightAt(land,x,y);
 /* แผนที่จุดที่ต้องมองทะลุตึก: รอบทหาร รถ และจุดภารกิจ ช่องละ 2 ม. วัสดุของฉากอ่านไปเจาะเฉพาะส่วนที่บัง */
@@ -1573,16 +1584,18 @@ const pipeline=(()=>{
  return{setup(Q,W_,H_){q_=Q;w=W_;h=H_;for(const k in rt)rt[k].dispose();rt={};const D=new THREE.DepthTexture(w,h);D.type=THREE.UnsignedIntType;rt.main=mkRT(w,h,{depthBuffer:true,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});rt.main.depthTexture=D;
    rt.half=mkRT(w/2,h/2);rt.dof=mkRT(w/2,h/2);for(const[k,s]of[['g1',4],['g2',4],['s1',10],['s2',10]])rt[k]=mkRT(w/s,h/s);if(Q.ao){rt.ao=mkRT(w/2,h/2,{type:THREE.UnsignedByteType});rt.ao2=mkRT(w/2,h/2,{type:THREE.UnsignedByteType});}
    const d={};if(Q.dof)d.DOF=1;if(Q.ao)d.AO=1;if(Q.haze)d.HAZE=1;if(Q.bloom)d.BLOOM=1;mats.final.defines=d;mats.dof.defines={TAPS:Q.dof||2};mats.ao.defines={TAPS:Q.ao||2};for(const k in mats)mats[k].needsUpdate=true;},
-  run(focus,dof){
-   renderer.shadowMap.autoUpdate=true;renderer.setRenderTarget(rt.main);renderer.clear();renderer.render(scene,camera);
+  /* stage = ฉากอื่นที่ใช้กล้องเดียวกัน เช่น หน้ากาชา ไม่มีป้าย สภาพอากาศ และไอร้อนของสนาม */
+  run(focus,dof,stage){
+   renderer.shadowMap.autoUpdate=true;renderer.setRenderTarget(rt.main);renderer.clear();renderer.render(stage||scene,camera);
    X.tD.value=rt.main.depthTexture;X.uNF.value.set(camera.near,camera.far);X.uVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);X.uInv.value.copy(X.uVP.value).invert();X.uFocus.value=focus;X.uDof.value=dof;X.uAsp.value=w/h;
    if(q_.ao){draw('ao',rt.ao);X.uDir.value.set(2/w,2/h);draw('aoBlur',rt.ao2,rt.ao.texture);X.tO.value=rt.ao2.texture;}
    X.uRes.value.set(1/w,1/h);draw('down',rt.half,rt.main.texture);
    if(q_.dof){draw('dof',rt.dof,rt.half.texture);X.tB.value=rt.dof.texture;}
    if(q_.bloom){draw('bright',rt.g1,rt.half.texture);X.uDir.value.set(4/w,0);draw('blur',rt.g2,rt.g1.texture);X.uDir.value.set(0,4/h);draw('blur',rt.g1,rt.g2.texture);X.uDir.value.set(10/w,0);draw('blur',rt.s1,rt.g1.texture);X.uDir.value.set(0,10/h);draw('blur',rt.s2,rt.s1.texture);X.tG.value=rt.g1.texture;X.tG2.value=rt.s2.texture;}
    X.uWx.value.copy(weather.c);X.uRain.value=weather.rain;X.uDust.value=weather.dust;
-   if(q_.haze){X.uHaze.value={desert:1,city:.4,port:.4}[MAP.id]||.15;}
-   draw('final',null,rt.main.texture);renderer.render(overlay,camera);}};
+   if(q_.haze){X.uHaze.value=stage?0:{desert:1,city:.4,port:.4}[MAP.id]||.15;}
+   if(stage){X.uWx.value.w=0;X.uRain.value=0;}
+   draw('final',null,rt.main.texture);if(!stage)renderer.render(overlay,camera);}};
 })();
 /* ================= กล้องและการควบคุม ================= */
 const view={x:60,y:80,dist:240,yaw:0,ox:0,oy:0,tx:0,ty:0};
@@ -1677,7 +1690,7 @@ function inSpawn(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeigh
 const keys=new Set();
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key==='Escape'){e.preventDefault();if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
+ if(e.key==='Escape'){e.preventDefault();if(GachaScreen.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
  if(nav.length){/* เลื่อนเลือกเมนูด้วยลูกศร */
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){const L=[...document.querySelectorAll('#'+nav[nav.length-1]+' .list .btn')];if(L.length){e.preventDefault();const i=L.indexOf(document.activeElement);L[(i+(e.key==='ArrowDown'?1:L.length-1)+(i<0&&e.key==='ArrowUp'?1:0))%L.length].focus();}}
   return;}
@@ -2353,7 +2366,7 @@ function finish(noTroops){
  $('goals').replaceChildren(...goals.map(([n,k])=>el('div','',icon(k?'check':'x',k?'good':'bad'),n)));
  const mmss=`${time/60|0}:${String(time%60).padStart(2,'0')}`;
  $('cells').replaceChildren(...[[left,'ทหารที่เหลือ'],[lost,'ทหารที่เสีย'],[kills,'ศัตรูที่กำจัด'],[mmss,'เวลาที่ใช้']].map(([v,n])=>el('div','',el('b','',String(v)),n)));
- $('gain').replaceChildren(el('span','',icon('star'),`Rank ${pts>0?'+':''}${pts}`),noTroops?'':el('span','',icon('coin'),`+${win?500:200}`));
+ $('gain').replaceChildren(el('span','',icon('star'),`Rank ${pts>0?'+':''}${pts}`),noTroops?'':el('span','',icon('coin'),`+${win?500:200}`),noTroops?'':el('span','',icon('gem'),`+${GachaScreen.battle(win)}`));
  setIcon($('again').firstChild,win?'play':'rr');$('again').lastElementChild.textContent=win?'เล่นต่อ':'ลองอีกครั้ง';$('again').onclick=win?()=>{mainMenu();open_('mission');}:()=>beginPrep(battleType,me,MAP.id);
  $('motes').replaceChildren(...Array.from({length:26},()=>{const i=el('i');i.style.cssText=`left:${rr(0,100)}%;animation-duration:${rr(5,12)}s;animation-delay:${-rr(0,12)}s`;return i;}));
  hist.unshift({at:Date.now(),map:MAP.id,type:battleType,side:me,win,why,idx,lost,kills,time});hist.length=Math.min(hist.length,30);store('history',hist);
@@ -2380,7 +2393,7 @@ function drawFaction(){
  $('ftabs').replaceChildren(...['',...new Set(UNITS.map(u=>u.team))].map(f=>pickBtn(f===fsel,()=>fsel=f,f||'ทั้งหมด')));
  $('froles').replaceChildren(...['',...Object.keys(ROLE)].map(r=>{const b=pickBtn(r===frole,()=>frole=r,icon(r||'all'));b.title=ROLE[r]||'ทุกบทบาท';b.setAttribute('aria-label',b.title);return b;}));
  const list=UNITS.filter(u=>(!fsel||u.team===fsel)&&(!frole||u.role===frole)).sort((a,b)=>a.tier-b.tier||a.id-b.id);
- $('fnote').textContent=!fsel?`ทหาร ${list.length} คน แตะการ์ดเพื่อดูรายละเอียด`:`โบนัสเผ่า ${fsel}: ${BONUS[fsel]} ได้เต็มเมื่อใช้ทหารเผ่านี้ล้วน ถ้าผสมจะลดตามสัดส่วน`;
+ $('fnote').textContent=!fsel?`ทหาร ${list.length} คน แตะการ์ดเพื่อดูรายละเอียด · ${GachaScreen.ownedText()}`:`โบนัสเผ่า ${fsel}: ${BONUS[fsel]} ได้เต็มเมื่อใช้ทหารเผ่านี้ล้วน ถ้าผสมจะลดตามสัดส่วน`;
  $('fbody').replaceChildren(...(list.length?list.map(soldierCard):[el('p','dim','ไม่มีทหารบทบาทนี้ในทีมนี้')]));$('fbody').scrollTop=0;
 }
 
@@ -2960,7 +2973,7 @@ function frame(now){
   if(G.over){hud();finish();}
  }
  if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();}
- render(dt);requestAnimationFrame(frame);
+ (GachaScreen.active()?GachaScreen.frame:render)(dt);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);
 $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();$('fatalmsg').textContent='การ์ดจอหยุดทำงานชั่วคราว ลองโหลดเกมใหม่';$('fatal').hidden=false;});
@@ -2982,4 +2995,6 @@ const GALLERY=QUERY.get('gallery');
 applySettings();mainMenu();
 /* เก็บไฟล์เกมไว้เล่นออฟไลน์ เปิดจากไฟล์โดยตรงไม่ต้องใช้ */
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-(document.fonts?document.fonts.load('700 52px "Chakra Petch"','จุด'):Promise.resolve()).catch(()=>{}).then(()=>{for(const l of[...zoneLabel,...marks.map(m=>m.l)])l.userData.t='';$('boot').hidden=true;if(GALLERY!==null)openGallery((MAPS.find(m=>m.id===GALLERY)||MAPS[0]).id);else requestAnimationFrame(frame);});
+/* รอให้สคริปต์ที่โหลดต่อจากไฟล์นี้ (กาชา) พร้อมก่อนเริ่มเฟรมแรก */
+const scriptsReady=new Promise(r=>document.readyState==='loading'?addEventListener('DOMContentLoaded',r):r());
+Promise.all([scriptsReady,document.fonts?document.fonts.load('700 52px "Chakra Petch"','จุด').catch(()=>{}):0]).then(()=>{for(const l of[...zoneLabel,...marks.map(m=>m.l)])l.userData.t='';$('boot').hidden=true;if(GALLERY!==null)openGallery((MAPS.find(m=>m.id===GALLERY)||MAPS[0]).id);else requestAnimationFrame(frame);});

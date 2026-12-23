@@ -1,0 +1,176 @@
+/* หน้ากาชา: แถบบน ตู้ ปุ่มสุ่ม การ์ดรางวัล และหน้าต่างย่อย ขนาดจอเล็กอยู่ท้ายไฟล์ */
+#gacha{--coal:#171b22;--gun:#303943;--gold:#e8ad39;--cy:#42cfff;--sil:#bfc8d2;--red:#d94b4b;--foe:#d94b4b;--top:4.6rem;--px:max(1rem,env(safe-area-inset-left));--pr:max(1rem,env(safe-area-inset-right));--pb:max(1.1rem,env(safe-area-inset-bottom));
+ display:block;padding:0;overflow:hidden;background:linear-gradient(180deg,#0a0d14b0,#0000 22%,#0000 66%,#0a0d1490)}
+#gacha>*{position:absolute}
+/* ปุ่มโลหะตัดเฉียง: --b เส้นขอบ --f พื้น */
+.gcut{--s:14px;--b:#66717f;--f:linear-gradient(180deg,#343d49,#1b2028);position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;font-weight:700;background:var(--b);clip-path:polygon(var(--s) 0,100% 0,calc(100% - var(--s)) 100%,0 100%);transition:filter var(--fast),transform var(--fast)}
+.gcut::before{content:'';position:absolute;inset:2px 3px;z-index:-1;background:var(--f);clip-path:polygon(var(--s) 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
+.gcut:hover{filter:brightness(1.18)}.gcut:active{transform:translateY(2px)}
+.gcut:focus-visible{--b:#fff;outline:none}
+.gcut.gold,.gcut.on{--b:#ffe3a0;--f:linear-gradient(180deg,#ffd87c,#e8ad39 45%,#b97a1b);color:#17130a}
+.gcut.steel{--b:#e3e9f0;--f:linear-gradient(180deg,#b4bfd0,#7d8a9e 48%,#59657a);color:#10141c}
+.cur{display:inline-block;flex:none;width:1.6rem;height:1.6rem;background:center/100% 100% no-repeat;image-rendering:pixelated}
+.gprice{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}.gprice b{font-size:1.2em;margin-right:.3rem}.gprice .cur{width:1.3em;height:1.3em}
+.gdot{position:absolute;right:-.35rem;top:-.35rem;width:1.35rem;height:1.35rem;border-radius:50%;display:grid;place-items:center;background:var(--red,#d94b4b);border:2px solid #ffd9d2;color:#fff;font:700 .95rem/1 var(--display);z-index:2;pointer-events:none}
+.gstars{display:inline-flex;gap:1px;color:#ffc845}.gstars .ic{width:12px;height:12px}
+#mgacha,#mfaction{position:relative}
+
+/* แถบบน */
+.gtop{left:0;right:0;top:0;height:var(--top);display:flex;align-items:center;gap:1rem;padding:0 var(--pr) 0 0;z-index:3;background:linear-gradient(180deg,#0e131cf2,#131a26d0 70%,#131a2600)}
+.gbrand{align-self:stretch;display:flex;align-items:center;gap:.7rem;padding:.3rem 2.6rem .3rem var(--px);background:linear-gradient(180deg,#0b0f17,#171d28);clip-path:polygon(0 0,100% 0,calc(100% - 1.6rem) 100%,0 100%)}
+.gbrand img{height:3.3rem;width:auto}
+.glogo{font:700 1.65rem/.92 var(--display);letter-spacing:.03em;color:#eef2f6;text-shadow:0 2px 0 #000}
+.gnav{display:flex;gap:.25rem;flex:1;min-width:0}.gtabw{position:relative;flex:0 1 11rem;min-width:0}
+.gtab{width:100%;height:3.1rem;padding:0 1.1rem;font-size:1.05rem;white-space:nowrap}.gtab .ic.big{width:24px;height:24px}
+.gwallet{display:flex;gap:.4rem}
+.gwal{display:flex;align-items:center;gap:.45rem;height:2.4rem;padding:0 .55rem;background:#0d1119d9;border:1px solid #485262;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.gwal b{font-size:1.35rem;min-width:2.4rem;text-align:right}.gwal:hover,.gwal:focus-visible{background:#26303d}
+.gplus{font:700 1.5rem/1 var(--display);color:var(--gold)}
+.ghome{--s:10px;flex:none;width:3.4rem;height:2.7rem}.ghome .ic{width:24px;height:24px}
+
+/* ตู้ */
+.gbanners{left:var(--px);top:calc(var(--top) + 1.2rem);width:min(18.5rem,23vw);display:grid;gap:.75rem;z-index:2}
+.gbanner{position:relative;display:block;text-align:left;background:#48536299;padding:2px;transition:transform var(--slow)}
+.gin{display:block;position:relative;height:6.2rem;overflow:hidden;background:#141a24}
+.gin canvas{position:absolute;left:0;top:0;height:100%;width:auto}
+.gin::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0000 26%,#10151ee0 62%)}
+.gname{position:absolute;z-index:1;left:41%;top:.75rem;font:italic 700 1.12rem/1.15 var(--body);text-shadow:0 2px 0 #000,0 0 6px #000}
+.gin small{position:absolute;z-index:1;right:0;bottom:0;left:30%;display:flex;gap:.35rem;align-items:center;justify-content:flex-end;padding:.2rem .5rem;font-size:.82rem;white-space:nowrap;background:linear-gradient(90deg,#0000,#080b11e8 30%)}
+.gin small .ic{width:13px;height:13px}
+.gbanner:hover{background:#8b98a8}.gbanner:not(.on) .gin{filter:brightness(.78)}
+.gbanner.on{background:linear-gradient(180deg,#ffe7a6,#e8ad39);box-shadow:0 0 18px #e8ad3990;transform:translateX(.35rem)}
+.gbanner.on::after{content:'';position:absolute;right:-.75rem;top:50%;border:.5rem solid #0000;border-left-color:#e8ad39;border-right:0;margin-top:-.5rem}
+
+/* พาดหัว */
+.ghead2{left:calc(var(--px) + min(18.5rem,23vw) + 2.4rem);top:calc(var(--top) + 1.1rem);pointer-events:none;text-shadow:0 2px 0 #05070b,0 0 10px #05070bcc}
+.gbn{display:inline-block;font:italic 700 1rem/1 var(--body);letter-spacing:.02em;color:var(--cy)}
+.ghead2 h2{font:italic 700 clamp(1.5rem,2.5vw,2.5rem)/1.12 var(--body);transform:rotate(-3deg);transform-origin:0 100%;margin:.5rem 0 .55rem;padding:.2rem 1.4rem .3rem .4rem;background:linear-gradient(90deg,#0a0e16b0,#0a0e1670 70%,#0000)}
+.ghead2 h2>span{display:block;white-space:nowrap}.ghead2 h2>span+span{padding-left:.5em}
+.ghead2 em{font-style:inherit;color:#ffc53d}.ghead2 em.big{font-size:1.5em;line-height:.9}.ghead2 h2 .ic{width:1.15em;height:1.15em;color:#ffb92e;vertical-align:-.16em;filter:drop-shadow(0 2px 0 #6b4310)}
+.gpity{display:block;font-size:.95rem}.gpity b{font-size:1.35rem;color:#ffc53d}
+.gfeat{margin-top:.5rem}.gfeat>small{color:var(--sil)}
+.gchips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.2rem}
+.gfeat .gchips{max-width:19rem}
+.gchip{display:flex;align-items:center;gap:.4rem;padding:.1rem .55rem .1rem .15rem;background:#0d1119d0;border-left:3px solid var(--t2);font-size:.85rem;font-weight:700;line-height:1.1}
+.gchip canvas{width:32px;height:32px}.gchip small{display:block;font-weight:500;font-size:.75rem;color:var(--t1)}
+
+/* ปุ่มสุ่ม */
+.gact{right:var(--pr);bottom:var(--pb);display:grid;gap:.7rem;justify-items:end;z-index:2}
+.gsub{display:flex;gap:.35rem}.mini{height:2.75rem;padding:0 1.2rem;font-size:.95rem;--s:10px}.mini.sq{width:3.2rem;padding:0}
+.gpulls{display:flex;gap:.9rem}.gpullw{position:relative}
+.pull{width:min(17rem,23vw);height:5.5rem;flex-direction:column;gap:.3rem;--s:18px;font-size:1.45rem;line-height:1.1}
+.pull em{font:700 1.25em/1 var(--display)}.pull.gold{animation:gpulse 2.6s ease-in-out infinite}
+.gcost{display:flex;align-items:center;gap:.4rem;padding:.05rem 1.1rem;background:#1b2028d0;color:#fff;font-size:1.05rem;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.gcost b{font-size:1.4rem}.gcost s{opacity:.65}.pull.short .gcost b{color:#ff9d8f}
+.goff{position:absolute;right:-.2rem;top:-.75rem;z-index:2;padding:.15rem .6rem;background:var(--red);color:#fff;font-size:.9rem;line-height:1.3;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+@keyframes gpulse{50%{filter:brightness(1.13)}}
+
+/* สลับช่วง: idle / play / result และแท็บอื่น */
+#gacha .gtop,#gacha .gbanners,#gacha .ghead2,#gacha .gact{transition:opacity .3s,translate .3s,visibility .3s}
+#gacha:not([data-mode=idle])>:is(.gtop,.gbanners,.ghead2,.gact){opacity:0;visibility:hidden}
+#gacha:not([data-mode=idle])>.gtop{translate:0 -2rem}#gacha:not([data-mode=idle])>.gbanners{translate:-2rem 0}#gacha:not([data-mode=idle])>.gact{translate:0 2rem}
+#gacha:not([data-tab=summon])>:is(.gbanners,.ghead2,.gact){opacity:0;visibility:hidden}
+#gacha:not([data-mode=play])>.gplay{display:none}
+
+/* เปิดการ์ด */
+.gplay{inset:0;cursor:pointer}.greveal{position:absolute;inset:0;display:grid;place-items:center;perspective:1100px}
+.gskip{position:absolute;right:var(--pr);top:max(1rem,env(safe-area-inset-top));height:3rem}
+.gcount{position:absolute;left:50%;top:max(1.2rem,env(safe-area-inset-top));translate:-50%;font-size:1.6rem;text-shadow:0 2px 4px #000}
+.ghint{position:absolute;left:0;right:0;bottom:max(1rem,env(safe-area-inset-bottom));text-align:center;color:var(--sil);text-shadow:0 1px 3px #000}
+.gcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:.1rem;width:100%;min-width:0;padding:11px;text-align:center;background:var(--grain),linear-gradient(180deg,color-mix(in srgb,var(--t3) 75%,#0d1118),#0d1118 75%) padding-box}
+.gcard::before{content:'';position:absolute;inset:0;border:24px solid #0000;border-image:var(--tf) 24/24px;pointer-events:none;z-index:1}
+.gcard .tb{align-self:stretch;margin:0 8px;font-size:1.05rem;line-height:1.35rem}
+.gcard .art{width:100%;height:auto;aspect-ratio:1/.86}
+.gcard .art canvas{width:auto;height:122%;aspect-ratio:1;margin:0;left:50%;top:-6%;translate:-50% 0}
+.gcard .art .laurel{height:104%;top:0;opacity:.75}
+.gcard .feat{left:0;bottom:0;padding:.05rem .4rem;background:#0b0e14d0;color:#ffd36a}
+.gcard strong{font-size:1.02rem;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gk{display:flex;align-items:center;justify-content:center;gap:.3rem;font-size:.78rem;line-height:1.25;max-width:100%;white-space:nowrap}.gk .ic{width:13px;height:13px;color:var(--t1)}
+.gcard .rar{align-self:stretch;font-size:.95rem;line-height:1.2rem}
+.gdup{display:flex;align-items:center;justify-content:center;gap:.35rem;font-size:.8rem;min-height:1.35rem;color:var(--sil)}.gdup.new{color:#8fe06a}
+.gnew{position:absolute;right:-.3rem;top:-.45rem;z-index:3;padding:.1rem .5rem;background:var(--red,#d94b4b);color:#fff;font:italic 700 1.05rem/1.2 var(--display);letter-spacing:.05em;box-shadow:0 2px 0 #5c1717}
+.gcard.t3{box-shadow:0 0 14px -2px var(--t2)}.gcard.t4{box-shadow:0 0 22px 0 var(--t2)}.gcard.t5{box-shadow:0 0 32px 3px var(--t2)}
+.gcard.t5 .tb{background:linear-gradient(180deg,var(--t1),var(--t2));color:var(--ink);text-shadow:0 1px 0 #fff6}
+.gcard.t5 .art::after,.gcard.t4 .art::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,#0000 42%,#fff5cc60 50%,#0000 58%);animation:tshine 3.4s ease-in-out infinite}
+.gcard.big{width:min(19rem,72vw,46vh);padding:16px;gap:.2rem}.gcard.big strong{font-size:1.7rem}.gcard.big .gk{font-size:1rem}.gcard.big .rar{font-size:1.4rem;line-height:1.7rem}.gcard.big .gstars .ic{width:22px;height:22px}.gcard.big .tb{font-size:1.4rem;line-height:1.7rem}.gcard.big .gdup{font-size:1rem}.gcard.big .gnew{font-size:1.6rem}
+/* เงาการ์ดก่อนเผย: เห็นแค่ทรง ไม่บอกระดับ */
+.gcard.sil{animation:grise .55s cubic-bezier(.2,.9,.3,1.2);filter:grayscale(1) brightness(1.15) drop-shadow(0 0 20px #fff);box-shadow:none}
+.gcard.sil>:not(.art):not(.tb){visibility:hidden}.gcard.sil .art canvas{filter:brightness(0)}.gcard.sil .art{background:radial-gradient(circle at 50% 55%,#c9d2dd,#59636f 60%,#1a1f27)}.gcard.sil .laurel,.gcard.sil .feat,.gcard.sil .gnew,.gcard.sil .tb{visibility:hidden}
+.gcard.open{animation:gflip .42s ease-out}.gcard.open.t4{animation-duration:.6s}.gcard.open.t5{animation:gflip5 .85s cubic-bezier(.2,.8,.3,1)}
+.gcard.open .gstars .ic{animation:gstar .3s backwards ease-out}.gcard.open .gstars .ic:nth-child(2){animation-delay:.1s}.gcard.open .gstars .ic:nth-child(3){animation-delay:.2s}.gcard.open .gstars .ic:nth-child(4){animation-delay:.3s}.gcard.open .gstars .ic:nth-child(5){animation-delay:.4s}
+@keyframes grise{from{opacity:0;translate:0 38vh;scale:.35}}
+@keyframes gflip{from{transform:rotateY(-88deg) scale(.94);filter:brightness(2.4)}}
+@keyframes gflip5{0%{transform:rotateY(-180deg) scale(.7);filter:brightness(3.5)}60%{transform:rotateY(0) scale(1.09);filter:brightness(1.7)}}
+@keyframes gstar{from{opacity:0;scale:2.6}}
+
+/* หน้าสรุป */
+.gresult{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;padding:max(.7rem,env(safe-area-inset-top)) var(--pr) var(--pb) var(--px);background:radial-gradient(ellipse at center,#0a0e1690,#05070be0);animation:fade .3s}
+.gresult[hidden]{display:none}
+.gresult h2{font:italic 700 1.7rem/1 var(--body);color:var(--cream);text-shadow:0 2px 0 #000}
+.gcards{display:grid;grid-template-columns:repeat(5,minmax(0,11.2rem));gap:.8rem .9rem;padding:.7rem .8rem;min-height:0;max-width:100%;justify-content:center}
+.gcards.one{grid-template-columns:auto;padding:1.6rem 2rem;overflow:visible}
+.gcards .gcard{animation:gdeal .34s calc(var(--n)*.05s) backwards ease-out}
+.gcards .gcard .art{aspect-ratio:1/.62}.gcards .gcard .art canvas{height:150%;top:-8%}.gcards .gcard .art .laurel{height:112%;top:-4%}
+.gcards.one .gcard .art{aspect-ratio:1/.86}.gcards.one .gcard .art canvas{height:122%;top:-6%}
+.gcard.best{z-index:1;outline:3px solid var(--t1);outline-offset:2px;box-shadow:0 0 34px 6px var(--t2)}
+@keyframes gdeal{from{opacity:0;translate:0 -34px;scale:.8}}
+.gsum{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:center}
+.grow2{display:flex;gap:.8rem}.grow2 .gcut{min-width:12rem;height:3.4rem;font-size:1.2rem;padding:0 1.6rem}
+
+/* แพ็คเกจ แลกเปลี่ยน ภารกิจ */
+.gpage{inset:var(--top) 0 0;background:linear-gradient(180deg,#0c1119d8,#0c1119f0);padding:1.4rem var(--pr) var(--pb) var(--px)}
+.gin2{max-width:66rem;margin:0 auto}.gin2 h2{font:italic 700 1.7rem/1.2 var(--body);color:var(--cream)}.gin2>.goldt{display:block;margin:1rem 0 .3rem}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:1rem;margin-top:1.1rem}.ggrid.units{grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.7rem;margin-top:0}
+.gitem{position:relative;display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:1.1rem .8rem .8rem;text-align:center;background:linear-gradient(180deg,#2a333f,#171b22);border:1px solid #566172;border-top:3px solid var(--t2,var(--gold))}
+.gitem .cur{width:4.5rem;height:4.5rem}.gitem .btn .cur{width:1.3rem;height:1.3rem}.gitem .btn{width:100%;margin-top:.4rem}.gbig{font-size:2rem;line-height:1}
+.gitem.off{opacity:.62}.gitem.unit{padding:.4rem .4rem .5rem}.gitem .art{width:100%;height:6rem}.gitem .art canvas{width:96px;height:96px;margin:-48px 0 0 -48px}.gitem small{font-size:.75rem}
+.grow3{display:flex;align-items:center;gap:.7rem;margin:1rem 0;padding:.5rem .8rem;background:#1c232d;border:1px solid #485262}.grow3 span{flex:1}.grow3 .btn span{flex:none}
+.gmis{display:grid;grid-template-columns:minmax(0,1fr) 3.6rem 8rem 8rem;align-items:center;gap:.8rem;padding:.5rem .8rem;margin-bottom:.35rem;background:#1c232dd8;border-left:3px solid var(--gold)}.gmis .seg{margin-top:.25rem}.gmis>.num{text-align:right;font-size:1.15rem}.gmis.off{opacity:.5}
+
+/* หน้าต่างย่อย */
+.gdlg{inset:0;z-index:6;display:grid;place-items:center;padding:1rem;background:#05070bb8;animation:fade .15s}
+.gbox{width:min(38rem,100%);max-height:min(44rem,calc(100dvh - 2rem));display:flex;flex-direction:column}.gbox>.scroll{min-height:0;padding:.2rem .4rem}.gbox p{margin:.2rem 0 .5rem}.gbox .btn{padding:0 1rem}
+.gtog{padding:.4rem 0;border-bottom:1px solid #ffffff14}.gtog small{display:block;color:var(--dim);font-size:.85rem}
+.grate{margin:.4rem 0 .8rem}.grate small,.ghist small{display:block;color:var(--t1);font-size:.8rem}.ghist td:first-child{border-left:3px solid var(--t2)}
+.grules{margin:.9rem 0 .2rem;padding-left:1.2rem;font-size:.92rem;color:#d8d5cc}.grules li{margin:.25rem 0}
+.gnote{left:50%;bottom:9rem;translate:-50%;z-index:7;padding:.6rem 1.4rem;background:#10151eee;border:1px solid var(--gold);font-weight:700;max-width:88vw;text-align:center}
+/* ป้ายสะสมในหน้าการ์ดทหาร */
+.gown{position:absolute;right:16px;top:2.6rem;z-index:2;padding:.05rem .4rem;font-size:.75rem;background:#0b0e14d8;color:#9fe07a;border:1px solid #4d7a38}.gown.new{background:#d94b4b;border-color:#ffd9d2;color:#fff}
+
+/* ---------- แท็บเล็ต ---------- */
+@media (max-width:1240px){
+ .glogo{display:none}.gbrand{padding-right:2rem}.gtab{font-size:.95rem;padding:0 .8rem;gap:.35rem}.gwal{padding:0 .4rem}.gwal b{min-width:0;font-size:1.2rem}.gtop{gap:.6rem}
+}
+@media (max-width:980px){
+ .gtab .ic{display:none}.gname{font-size:.95rem;left:36%}.gin{height:5.2rem}.gin small{font-size:.72rem;left:8%}.gfeat{display:none}
+ .gcards{gap:.5rem}.gk{font-size:.7rem}
+}
+/* ---------- มือถือแนวนอน ---------- */
+@media (max-height:520px) and (min-width:560px){
+ #gacha{--top:3rem;--pb:max(.6rem,env(safe-area-inset-bottom))}
+ .gbrand img{height:2.3rem}.gtab{height:2.75rem;font-size:.875rem;padding:0 .7rem}.gwal{height:2.4rem}.cur{width:1.2rem;height:1.2rem}.gwal b{font-size:1.05rem}.ghome{height:2.75rem;width:3rem}
+ .gbanners{top:calc(var(--top) + .5rem);width:12rem;gap:.35rem}.gin{height:4.2rem}.gname{font-size:.85rem;top:.4rem;left:40%}.gin small{font-size:.7rem;padding:.1rem .35rem}
+ .ghead2{left:calc(var(--px) + 13.6rem);top:calc(var(--top) + .3rem)}.ghead2 h2{font-size:1.3rem;margin:.3rem 0 .2rem}.gbn{display:none}.gpity{font-size:.8rem}.gfeat{display:none}
+ .mini{height:2.75rem;font-size:.85rem;padding:0 1rem}.pull{width:10.5rem;height:3.7rem;font-size:1.05rem;gap:.1rem;--s:12px}.gcost{font-size:.8rem}.gcost b{font-size:1.1rem}.gact{gap:.5rem}.gpulls{gap:.5rem}
+ .gresult{gap:.3rem}.gresult h2{display:none}.gcards{grid-template-columns:repeat(5,minmax(0,8.6rem));align-content:start;width:100%}.grow2 .gcut{height:2.75rem;font-size:1rem}
+ .gcard.big{width:15rem;display:grid;grid-template-columns:auto;padding:12px;gap:0}.greveal .gcard.big,.gcards.one .gcard.big{width:min(26rem,70vw);grid-template-columns:10.5rem 1fr;column-gap:.7rem;align-items:center;justify-items:center}.gcard.big .tb{grid-column:1/3;justify-self:stretch}.gcard.big .art{grid-row:2/9}.gcard.big strong{font-size:1.4rem}.gcard.big .rar{justify-self:stretch}.gcards.one{padding:.6rem 1rem;width:auto}
+ .gpage{padding-top:.7rem}.gnote{bottom:1rem}.gtop .gdot{top:0;right:.1rem}
+}
+/* ---------- มือถือและแท็บเล็ตแนวตั้ง ---------- */
+@media (max-width:900px) and (orientation:portrait){
+ #gacha{--top:7rem;--px:max(.6rem,env(safe-area-inset-left));--pr:max(.6rem,env(safe-area-inset-right));background:linear-gradient(180deg,#0a0d14b0,#0000 34%,#0000 60%,#0a0d14d0)}
+ .gtop{flex-wrap:wrap;align-content:flex-start;gap:0 .4rem;padding:0 var(--pr) 0 0;height:var(--top);background:linear-gradient(180deg,#0e131cf5,#131a26e8)}
+ .gbrand{height:3.4rem;flex:none;padding-right:1.7rem}.gbrand img{height:2.4rem}.gwallet{flex:1;justify-content:flex-end;gap:.2rem;align-self:center}.gwal{height:2.75rem;gap:.25rem;padding:0 .35rem}.gwal .cur{width:1.2rem;height:1.2rem}.gwal b{font-size:1.1rem}.gplus{display:none}.ghome{width:3rem;height:2.75rem;align-self:center}
+ .gnav{order:5;flex:0 0 100%;padding-left:var(--px);gap:.1rem}.gtabw{flex:1}.gtab{height:2.9rem;padding:0 .3rem;font-size:.92rem;--s:9px}
+ .gbanners{top:calc(var(--top) + .6rem);left:var(--px);right:var(--pr);width:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+ .gin{height:5.4rem}.gin::after{background:linear-gradient(180deg,#0000 20%,#10151ee8 74%)}.gin canvas{left:50%;translate:-50%;height:4.4rem}.gname{left:.3rem;right:.2rem;top:auto;bottom:1.25rem;font-size:.76rem;line-height:1.1}.gin small{left:0;font-size:.66rem;padding:.1rem .25rem;justify-content:flex-start}.gin small .ic{display:none}
+ .gbanner.on{transform:none}.gbanner.on::after{display:none}
+ .ghead2{left:var(--px);right:var(--pr);top:calc(var(--top) + 7rem)}.ghead2 h2{font-size:clamp(1.4rem,7vw,2.4rem)}.gfeat{display:none}
+ .gact{left:var(--px);right:var(--pr);justify-items:stretch;gap:.6rem}.gsub{justify-content:flex-end}.mini{padding:0 .9rem;font-size:.88rem}
+ .gpulls{gap:.4rem}.gpullw{flex:1}.pull{width:100%;height:4.9rem;font-size:1.25rem;--s:13px}
+ .gcards{grid-template-columns:repeat(auto-fit,minmax(6.6rem,9.5rem));gap:.6rem;padding:.6rem .5rem;width:100%}.gcards.one{width:auto}.grow2{width:100%}.grow2 .gcut{flex:1;min-width:0;padding:0 .4rem;font-size:1.05rem}
+ .gmis{grid-template-columns:minmax(0,1fr) auto auto;gap:.3rem .6rem}.gmis>div:first-child{grid-column:1/4}.gmis>.num{text-align:left}
+ .ggrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.ggrid.units{grid-template-columns:repeat(auto-fill,minmax(8rem,1fr))}.gnote{bottom:12rem}
+}
+/* ลดการเคลื่อนไหวจากตัวเลือกในหน้านี้ (ค่าของระบบอยู่ใน responsive.css) */
+#gacha.calm *,#gacha.calm *::before,#gacha.calm *::after{animation:none!important;transition:none!important}

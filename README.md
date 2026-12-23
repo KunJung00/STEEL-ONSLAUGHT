@@ -27,6 +27,7 @@ npm run deploy           # ขึ้นเว็บจริง
 - `css/` หน้าตา: `tokens.css` (สี ฟอนต์ กรอบ), `components.css`, `screens.css`, `responsive.css` และ `fonts/`
 - `js/sim.js` กติกาการรบ ค่าสถานะทหาร AI และแผนที่
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
+- `js/gacha-core.js`, `js/gacha-scene.js`, `js/gacha.js`, `css/gacha.css` ระบบสุ่มทหาร: กติกา ฉาก 3D หน้าจอ และหน้าตา
 - `js/three.min.js` Three.js r128
 - `sw.js` เก็บไฟล์ไว้เล่นออฟไลน์
 - `steel_onslaught_maps/` ต้นฉบับผัง 16 แบบ `node tools/import-maps.mjs` นำเข้า `js/sim.js` (ไม่ขึ้นเว็บ)
