@@ -1319,26 +1319,37 @@ const sfxRaw={},sfxBuf={},sfxTag={},sfxAt={};
 for(const k of Object.entries(SFX).flatMap(([k,s])=>s.n?Array.from({length:s.n},(_,i)=>k+(i+1)):[k])){const url=`assets/sfx/${k}.mp3`;
  if(location.protocol==='file:'){sfxTag[k]=new Audio(url);sfxTag[k].preload='auto';}
  else sfxRaw[k]=fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);}
-/* คืนความยาวเสียงที่เล่น (วิ) หรือ 0 ถ้าไม่ได้เล่น */
-function sfx(k){
- const s=SFX[k],now=performance.now();if(SET.muted||now-(sfxAt[k]||-1e9)<(s.gap||0))return 0;sfxAt[k]=now;
+/* เสียงในสนามตามกล้อง: g ความดัง .15-1 ตามระยะและการซูม pan -1 ซ้าย ถึง 1 ขวา */
+const HEAR={ref:55,min:.15,side:1,pan:.8},ear=new THREE.Vector3();
+function hear(x,y,z){
+ ear.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+ const h=Math.max(1,-ear.z*Math.tan(camera.fov*Math.PI/360)); /* ครึ่งความสูงของภาพที่ระยะนั้น จึงนับทั้งระยะและซูม */
+ return{g:clamp(HEAR.ref/Math.hypot(h,Math.hypot(ear.x,ear.y)*HEAR.side),HEAR.min,1),pan:clamp(ear.x/(h*camera.aspect),-1,1)*HEAR.pan};
+}
+/* คืนความยาวเสียงที่เล่น (วิ) หรือ 0 ถ้าไม่ได้เล่น at คือผลจาก hear() ไม่ใส่คือเสียงที่ไม่มีตำแหน่ง */
+function sfx(k,at){
+ const s=SFX[k],now=performance.now(),g0=at?at.g:1,last=sfxAt[k];
+ /* เสียงใกล้ที่ดังกว่ามากแทรกได้ ไม่ให้เสียงไกลกันที่ไว้ */
+ if(SET.muted||(last&&now-last.t<(s.gap||0)&&g0<last.g*1.5))return 0;sfxAt[k]={t:now,g:g0};
  if(s.n)k+=1+(Math.random()*s.n|0);
- if(ac&&sfxBuf[k]){const n=ac.createBufferSource(),g=ac.createGain();n.buffer=sfxBuf[k];g.gain.value=s.v;if(s.n)n.playbackRate.value=.96+Math.random()*.08;n.connect(g).connect(sfxOut);n.start();return n.buffer.duration;}
- else if(sfxTag[k]){const a=sfxTag[k].cloneNode();a.volume=Math.min(1,s.v*1.5*SET.master/100*SET.sfx/100);a.play().catch(()=>{});return sfxTag[k].duration||1;}
+ if(ac&&sfxBuf[k]){const n=ac.createBufferSource(),g=ac.createGain();n.buffer=sfxBuf[k];g.gain.value=s.v*g0;if(s.n)n.playbackRate.value=.96+Math.random()*.08;n.connect(g);
+  /* ตัวแยกซ้ายขวาทำให้เสียงตรงกลางเบาลงราว 3dB จึงชดเชยกลับ */
+  if(at&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=at.pan;g.gain.value*=1.4;g.connect(p).connect(sfxOut);}else g.connect(sfxOut);n.start();return n.buffer.duration;}
+ else if(sfxTag[k]){const a=sfxTag[k].cloneNode();a.volume=Math.min(1,s.v*g0*1.5*SET.master/100*SET.sfx/100);a.play().catch(()=>{});return sfxTag[k].duration||1;}
  return 0;
 }
 /* เสียงยิง: n คือตัวควบคุมท่าของทหาร เก็บเวลาเสียงแยกรายคน */
-function gunShot(u,n){
- if(n.hush>0)return;const[k,,wait]=GUNS[u.t.name],d=sfx(k);if(!d)return;n.hush=wait||d+.12;
+function gunShot(u,n,at){
+ if(n.hush>0)return;const[k,,wait]=GUNS[u.t.name],d=sfx(k,at);if(!d)return;n.hush=wait||d+.12;
  if(u.t.role==='snp'&&!(u.reloading>0))n.rack=.75; /* ปืนลูกเลื่อนชักลำหลังยิงทุกนัด */
 }
 /* เสียงรีโหลดเดินตามตัวนับเวลาของการจำลอง พักเกมหรือตายกลางคันเสียงจึงหยุดตาม near คืออยู่ในจอ */
-function gunLoad(u,n,dt,near){
+function gunLoad(u,n,dt,near,at){
  n.hush=(n.hush||0)-dt;if(u.dead){n.rack=n.load=0;return;}
- if(n.rack>0&&(n.rack-=dt)<=0&&near)sfx('rack');
+ if(n.rack>0&&(n.rack-=dt)<=0&&near)sfx('rack',at);
  const r=u.reloading,k=GUNS[u.t.name][1];if(!(r>0)){n.load=0;return;}
- if(!n.load&&r<=u.t.reload-.3){n.load=1;n.rack=0;if(near)sfx(k+'_out');}
- if(n.load===1&&r<=LOAD_IN[k]){n.load=2;if(near)sfx(k+'_in');}
+ if(!n.load&&r<=u.t.reload-.3){n.load=1;n.rack=0;if(near)sfx(k+'_out',at);}
+ if(n.load===1&&r<=LOAD_IN[k]){n.load=2;if(near)sfx(k+'_in',at);}
 }
 function audioOn(){if(ac)return ac.resume();try{ac=new AudioContext();sfxOut=ac.createGain();musOut=ac.createGain();
  /* กันเสียงแตกเมื่อยิงพร้อมกันหลายคน ตัวจำกัดเพิ่มความดังให้เอง จึงลดกลับด้วย trim */
@@ -2020,8 +2031,8 @@ function render(dt){
    if(tracers.length<MAXT)tracers.push({a:[X+dx*2.2,y,Z+dz*2.2],b:[t.x-60+(Math.random()-.5),goal?3:groundH(t.x,t.y)+2.2+Math.random()*.6,90-t.y+(Math.random()-.5)],t:.09});
    puff(X+dx*2.5,y,Z+dz*2.5,u.t.role==='hvy'||u.t.role==='snp'?2.6:1.9,.07,{flash:1,c:[5,3.8,2.2],a:0,k:1,vy:0,grow:.4});puff(X+dx*2.7,y+.2,Z+dz*2.7,1,.45,{vx:dx,vz:dz,a:.6,k:.22,vy:1.6});
    if(Math.random()<.5)puff(t.x-60+(Math.random()-.5)*3,(goal?1:groundH(t.x,t.y))+.4,90-t.y+(Math.random()-.5)*3,1.3,.5,{a:.8,k:.5,vy:2});
-   u.flash=null;gunShot(u,n);}
-  seenV.set(X,n.h+2,Z).project(camera);const near=seenV.z<1&&Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25;if(phase==='battle')gunLoad(u,n,adt,near);const c=n.pick(near),live=!u.dead;
+   u.flash=null;gunShot(u,n,hear(X,n.h+2,Z));}
+  seenV.set(X,n.h+2,Z).project(camera);const near=seenV.z<1&&Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25;if(phase==='battle')gunLoad(u,n,adt,near,near?hear(X,n.h+2,Z):null);const c=n.pick(near),live=!u.dead;
   A.iPos.setXYZ(k,X,n.h,Z);A.iF.setXYZW(k,c%SHEET.cols,c/SHEET.cols|0,grow,live||u.claim?1:clamp((DOWN-u.dead)/2,0,1));const sel_=u===picked,tm=(u.side===me?0:1)+(sel_?2:0);A.iT.setXYZW(k,tm,n.hurt,live?1:.6,live?((SET.rings||sel_)&&!cine.clean?2:1):0);k++;
   if(live&&(phase==='prep'||phase==='battle')&&(sel_||SET.hpbar==='all'||(SET.hpbar==='hurt'&&u.hp<u.max))){B.iPos.setXYZ(b,X,n.h+6.7*grow,Z);B.iT.setXYZW(b,u.side===me?0:1,Math.max(0,u.hp/u.max),grow,0);b++;}
  }
@@ -2087,7 +2098,7 @@ function frame(now){
   acc+=dt;while(acc>=.05&&!G.over){tick(G,.05);acc-=.05;
    if(!G.released[foe]&&G.reserve[foe].length&&(alive(foe).length<enemy.zones.flat().length*.45||(foe==='def'&&G.idx===1)))release(G,foe);}
   if(hold!==null){const k=(now-hold)/1000;$('release').querySelector('.fill').style.width=Math.min(100,k*100)+'%';if(k>=1){release(G,me);stopHold();$('reserve').hidden=true;document.body.classList.remove('has-reserve');sfx('reserve');}}
-  if(G.type==='destroy'&&G.idx>seenIdx){seenIdx=G.idx;sfx('explosion');}
+  if(G.type==='destroy'&&G.idx>seenIdx){seenIdx=G.idx;const p=POINTS[Math.min(G.idx,2)-1];sfx('explosion',hear(p.x-60,3,90-p.y));}
   if(G.over){hud();finish();}
  }
  if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();drawAiDebug();}
