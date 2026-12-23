@@ -1,0 +1,36 @@
+ที่มาของไฟล์เสียง (ตัดช่วงเงียบและแปลงเป็น MP3 โมโน)
+
+Kenney "Interface Sounds 1.0" (www.kenney.nl) - CC0 1.0
+  click open back select confirm error drop tick switch
+
+The Free Firearm Sound Library (opengameart.org/content/the-free-firearm-sound-library) - CC0 1.0
+  rifle1-3       <- SKS U_14P
+  carbine1-2, 3  <- AR-15 D_32P, D_24P
+  assault1-3     <- AK-47 C_28P
+  smg1-3         <- Carl Gustav M45 G_31P
+  pistol1-3      <- Walther PPQ X_39P
+  bolt1-3        <- Mosin Nagant M_21P
+  magnum1-2      <- Tikka W_29P (ลดระดับเสียงให้ทุ้มลง)
+  mg1-2          <- AK-47 C_29P ยิงชุดสั้น (ลดระดับเสียงเล็กน้อย)
+  autogun1, 2    <- PPSh P_32P, P_34P ยิงชุด (ลดระดับเสียง)
+  hmg1-2         <- AK-47 C_27P ยิงชุดยาว (ลดระดับเสียง)
+
+เสียงรีโหลดจาก OpenGameArt - CC0 1.0 (ตัดและผสมใหม่)
+  mag_*          <- gun-reload-sounds (assaultriflereload1)
+  smg_*          <- gun-reload-sounds (gunreload1)
+  pistol_*       <- handgun-reload-sound-effect
+  rack, bolt_*   <- gun-reload-sounds (shotguncock), gun-reload-sound-effects (singlebullet1)
+  belt_*         <- gun-reload-sounds, gun-reload-sound-effects (clipload1, clipload2)
+
+OpenGameArt - CC0 1.0 (ปรับความดังและแปลงเป็น MP3)
+  music_menu     <- some-militaristic-tune
+  music_battle   <- heavy-battle-music
+  win            <- victory-fanfare-short
+  lose           <- game-over-short-jingle
+
+Mixkit (mixkit.co) - Mixkit Sound Effects Free License
+ใช้เป็นส่วนหนึ่งของเกมได้ ห้ามนำไฟล์เสียงไปแจกจ่ายแยกเดี่ยว
+  place        <- mixkit-handgun-movement-1668
+  battle       <- mixkit-shotgun-pump-1659
+  reserve      <- mixkit-shotgun-long-pump-1666
+  explosion    <- mixkit-masive-explosion-in-battle-2777

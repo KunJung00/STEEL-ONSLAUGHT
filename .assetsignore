@@ -4,4 +4,8 @@
 !/index.html
 !/css
 !/js
+!/assets
+# ใน assets ขึ้นเฉพาะ sfx คลังเสียงต้นฉบับไม่ขึ้นเว็บ
+/assets/*
+!/assets/sfx
 .DS_Store

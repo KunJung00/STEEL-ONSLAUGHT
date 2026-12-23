@@ -1057,21 +1057,65 @@ function moveCamera(dt){
  const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,view.ox,view.oy,w,h);placeCamera();
 }
 
-/* ================= เสียงสังเคราะห์ ================= */
-let ac=null,sfxOut,musOut,lastShot=0,beat=0,nextBeat=0;
-function audioOn(){if(ac)return ac.resume();try{ac=new AudioContext();sfxOut=ac.createGain();musOut=ac.createGain();sfxOut.connect(ac.destination);musOut.connect(ac.destination);volumes();}catch(e){ac=null;}}
+/* ================= เสียง: ไฟล์ทั้งหมดอยู่ใน assets/sfx ================= */
+let ac=null,sfxOut,musOut;
+/* v ความดังของไฟล์ gap ระยะห่างขั้นต่ำ (ms) ระหว่างเสียงชนิดเดียวกัน n จำนวนแบบที่สุ่มสลับ (ไฟล์ลงท้าย 1..n) */
+const SFX={rifle:{v:.18,gap:70,n:3},carbine:{v:.16,gap:70,n:3},assault:{v:.18,gap:70,n:3},smg:{v:.14,gap:70,n:3},pistol:{v:.15,gap:70,n:3},
+ bolt:{v:.24,gap:120,n:3},magnum:{v:.3,gap:120,n:2},mg:{v:.18,gap:110,n:2},autogun:{v:.18,gap:110,n:2},hmg:{v:.24,gap:110,n:2},
+ mag_out:{v:.1,gap:180},mag_in:{v:.12,gap:180},smg_out:{v:.1,gap:180},smg_in:{v:.11,gap:180},pistol_out:{v:.1,gap:180},pistol_in:{v:.11,gap:180},
+ bolt_out:{v:.12,gap:180},bolt_in:{v:.13,gap:180},belt_out:{v:.13,gap:180},belt_in:{v:.15,gap:180},rack:{v:.1,gap:180},
+ explosion:{v:.55},battle:{v:.5},reserve:{v:.55},place:{v:.5,gap:60},
+ win:{v:.55},lose:{v:.55},click:{v:.4},open:{v:.3},back:{v:.35},select:{v:.3},confirm:{v:.3},drop:{v:.4},error:{v:.35},tick:{v:.55},switch:{v:.35}};
+/* ปืนของทหารแต่ละตัว: [เสียงยิง, ชุดเสียงรีโหลด, เวลาขั้นต่ำก่อนยิงเสียงซ้ำ (วิ)]
+   ปืนกลใช้ไฟล์ยิงรัวทั้งชุด 0 คือรอให้ชุดเดิมจบก่อนจึงเริ่มชุดใหม่ */
+const GUNS={'Rifleman':['rifle','mag',.3],'Veteran Rifleman':['carbine','mag',.3],'Armored Rifleman':['carbine','mag',.3],'Commando':['assault','mag',.3],
+ 'Aidman':['smg','smg',.4],'Combat Medic':['smg','smg',.4],'Shield Guard':['pistol','pistol',.4],'Marksman':['bolt','bolt',1.8],'Ghost Sniper':['magnum','bolt',1.8],
+ 'Gunner':['mg','belt',0],'Exo Gunner':['autogun','belt',0],'Fortress Gunner':['hmg','belt',0]};
+/* ความยาวเสียงใส่กระสุนและขึ้นลำ (วิ) เริ่มเล่นก่อนรีโหลดเสร็จเท่านี้ เสียงจึงจบพอดีตอนยิงได้ */
+const LOAD_IN={mag:.5,smg:.82,pistol:.82,bolt:1.27,belt:2.05};
+/* เปิดผ่านเว็บใช้ Web Audio เปิดจากไฟล์ (ดับเบิลคลิก) fetch ไม่ได้ จึงใช้แท็ก audio แทน */
+const sfxRaw={},sfxBuf={},sfxTag={},sfxAt={};
+for(const k of Object.entries(SFX).flatMap(([k,s])=>s.n?Array.from({length:s.n},(_,i)=>k+(i+1)):[k])){const url=`assets/sfx/${k}.mp3`;
+ if(location.protocol==='file:'){sfxTag[k]=new Audio(url);sfxTag[k].preload='auto';}
+ else sfxRaw[k]=fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);}
+/* คืนความยาวเสียงที่เล่น (วิ) หรือ 0 ถ้าไม่ได้เล่น */
+function sfx(k){
+ const s=SFX[k],now=performance.now();if(SET.muted||now-(sfxAt[k]||-1e9)<(s.gap||0))return 0;sfxAt[k]=now;
+ if(s.n)k+=1+(Math.random()*s.n|0);
+ if(ac&&sfxBuf[k]){const n=ac.createBufferSource(),g=ac.createGain();n.buffer=sfxBuf[k];g.gain.value=s.v;if(s.n)n.playbackRate.value=.96+Math.random()*.08;n.connect(g).connect(sfxOut);n.start();return n.buffer.duration;}
+ else if(sfxTag[k]){const a=sfxTag[k].cloneNode();a.volume=Math.min(1,s.v*1.5*SET.master/100*SET.sfx/100);a.play().catch(()=>{});return sfxTag[k].duration||1;}
+ return 0;
+}
+/* เสียงยิง: n คือตัวควบคุมท่าของทหาร เก็บเวลาเสียงแยกรายคน */
+function gunShot(u,n){
+ if(n.hush>0)return;const[k,,wait]=GUNS[u.t.name],d=sfx(k);if(!d)return;n.hush=wait||d+.12;
+ if(u.t.role==='snp'&&!(u.reloading>0))n.rack=.75; /* ปืนลูกเลื่อนชักลำหลังยิงทุกนัด */
+}
+/* เสียงรีโหลดเดินตามตัวนับเวลาของการจำลอง พักเกมหรือตายกลางคันเสียงจึงหยุดตาม near คืออยู่ในจอ */
+function gunLoad(u,n,dt,near){
+ n.hush=(n.hush||0)-dt;if(u.dead){n.rack=n.load=0;return;}
+ if(n.rack>0&&(n.rack-=dt)<=0&&near)sfx('rack');
+ const r=u.reloading,k=GUNS[u.t.name][1];if(!(r>0)){n.load=0;return;}
+ if(!n.load&&r<=u.t.reload-.3){n.load=1;n.rack=0;if(near)sfx(k+'_out');}
+ if(n.load===1&&r<=LOAD_IN[k]){n.load=2;if(near)sfx(k+'_in');}
+}
+function audioOn(){if(ac)return ac.resume();try{ac=new AudioContext();sfxOut=ac.createGain();musOut=ac.createGain();
+ /* กันเสียงแตกเมื่อยิงพร้อมกันหลายคน ตัวจำกัดเพิ่มความดังให้เอง จึงลดกลับด้วย trim */
+ const lim=ac.createDynamicsCompressor(),trim=ac.createGain();lim.threshold.value=-8;lim.knee.value=6;lim.ratio.value=8;lim.attack.value=.002;lim.release.value=.12;trim.gain.value=.65;sfxOut.connect(lim).connect(trim).connect(ac.destination);
+ musOut.connect(ac.destination);wireMusic();volumes();for(const k in sfxRaw)sfxRaw[k].then(d=>d&&ac.decodeAudioData(d)).then(b=>{if(b)sfxBuf[k]=b;}).catch(()=>{});}catch(e){ac=null;}}
 addEventListener('pointerdown',audioOn);addEventListener('keydown',audioOn);
-function volumes(){setIcon($('mute').firstChild,SET.muted?'mute':'sound');if(!ac)return;const m=SET.muted?0:SET.master/100;sfxOut.gain.value=m*SET.sfx/100*1.5;musOut.gain.value=m*SET.music/100;}
-function tone(out,f,dur,type,vol,at=ac.currentTime){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+dur);o.connect(g).connect(out);o.start(at);o.stop(at+dur);}
-function beep(f,dur,type='square',vol=.04){if(ac&&!SET.muted)tone(sfxOut,f,dur,type,vol);}
-/* ดนตรีคลอ: เบสและกลองทหารแบบเรียบง่าย เร็วขึ้นตอนรบ */
+function volumes(){setIcon($('mute').firstChild,SET.muted?'mute':'sound');if(!ac)return;const m=SET.muted?0:SET.master/100;sfxOut.gain.value=m*SET.sfx/100*1.5;musOut.gain.value=m*SET.music/100*.5;music();}
+/* ดนตรีวนสองเพลง: เมนูกับช่วงเตรียมใช้เพลงมาร์ช ช่วงรบใช้เพลงรบ
+   ใช้แท็ก audio เพราะเพลงยาว และเล่นได้ทั้งผ่านเว็บและจากไฟล์ */
+const BGM={menu:new Audio(),battle:new Audio()},bgmGain={};
+for(const k in BGM){const a=BGM[k];a.loop=true;a.preload='none';a.src=`assets/sfx/music_${k}.mp3`;}
+/* ผ่านเว็บต่อเข้า Web Audio เพื่อให้ปรับความดังได้บน iOS ด้วย จากไฟล์ตั้ง volume ของแท็กแทน */
+function wireMusic(){if(location.protocol!=='file:')for(const k in BGM)ac.createMediaElementSource(BGM[k]).connect(musOut);}
 function music(){
- if(!ac||ac.state!=='running'||SET.muted||!SET.music)return;
- if(nextBeat<ac.currentTime)nextBeat=ac.currentTime+.05;
- while(nextBeat<ac.currentTime+.3){const b=beat%16,root=[55,55,65.4,49][(beat/16|0)%4];
-  if(b%4===0)tone(musOut,root,.7,'triangle',.22,nextBeat);if(b===6||b===14)tone(musOut,root*1.5,.4,'triangle',.12,nextBeat);
-  if(b===0)tone(musOut,root*4,2.2,'sine',.05,nextBeat);if(phase==='battle'&&[2,4,5,10,12,13,14].includes(b))tone(musOut,170+b*3,.05,'sawtooth',.05,nextBeat);
-  beat++;nextBeat+=phase==='battle'?.17:.27;}
+ if(!ac)return;const want=SET.muted||!SET.music||!SET.master||phase==='end'?null:phase==='battle'?'battle':'menu';
+ for(const k in BGM){const a=BGM[k];
+  if(k!==want){if(!a.paused)a.pause();if(phase!=='battle'&&k==='battle'&&a.currentTime)a.currentTime=0;continue;}
+  a.volume=location.protocol==='file:'?SET.master/100*SET.music/100*.5:1;if(a.paused)a.play().catch(()=>{});}
 }
 $('mute').onclick=()=>{SET.muted=!SET.muted;save();};
 
@@ -1086,8 +1130,8 @@ function showNav(){
  $('hud').style.visibility=nav.length&&top_!=='pause'?'hidden':'';stopHold();ptr.clear();keys.clear();
  if(top_){const f=document.querySelector(`#${top_} .list .btn, #${top_} .btn.gold`);if(f)f.focus({preventScroll:true});}
 }
-const open_=id=>{closeInfo();nav.push(id);showNav();beep(420,.04);};
-const back=()=>{closeInfo();nav.pop();showNav();};
+const open_=id=>{closeInfo();nav.push(id);showNav();sfx('open');};
+const back=()=>{closeInfo();nav.pop();showNav();sfx('back');};
 const resume=()=>{nav.length=0;showNav();};
 /* คู่ต่อสู้เป็นบอตในเครื่องเดียวกัน การพักจึงหยุดการจำลองได้ */
 function openPause(){open_('pause');}
@@ -1095,7 +1139,7 @@ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=back);
 /* ปุ่มที่ย้อนไม่ได้ต้องกดซ้ำเพื่อยืนยัน */
 function guard(b,fn){const s=b.querySelector('span'),t=s.textContent;let k=0;const off=()=>{clearTimeout(k);k=0;s.textContent=t;b.classList.remove('armed');};b.onclick=()=>{if(k){off();fn();}else{s.textContent='กดอีกครั้งเพื่อยืนยัน';b.classList.add('armed');k=setTimeout(off,2500);}};b.addEventListener('blur',()=>k&&off());}
 let toastT=0;
-function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2000);beep(150,.12,'square',.05);}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2000);sfx('error');}
 
 function mainMenu(){aimSun(-.42);G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
 function menuTroops(){me='att';foe='def';preview=newBattle(type==='rand'?'cap':type,{zones:[[4,1,0,3,10,4,8,0,2,4],[],[]],reserve:[]},empty(),false);
@@ -1107,7 +1151,7 @@ guard($('prestart'),()=>beginPrep(battleType,me));guard($('pmenu'),mainMenu);
 
 /* ---------- เลือกภารกิจ ---------- */
 const HELP={cap:'ฝ่ายบุกต้องยืนคุมจุด A แล้วต่อด้วยจุด B โดยไม่มีฝ่ายป้องกันอยู่ในวง',base:'เหมือนยึดจุด แต่วงกว้างเป็นสองเท่า',destroy:'ฝ่ายบุกต้องยิงเป้าหมายที่จุด A และ B ให้พัง',escort:'ฝ่ายบุกต้องอยู่ใกล้รถโดยไม่มีฝ่ายป้องกันขวาง รถจึงจะเดินหน้า',rand:'สุ่มหนึ่งในสี่ภารกิจ'};
-function choices(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic])=>{const b=el('button',get()===k?'on':'',icon(ic,'big'),n);b.onclick=()=>{set(k);choices(box_,list,get,set);$('mhelp').textContent=HELP[type];beep(520,.04);};return b;}));}
+function choices(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic])=>{const b=el('button',get()===k?'on':'',icon(ic,'big'),n);b.onclick=()=>{set(k);choices(box_,list,get,set);$('mhelp').textContent=HELP[type];sfx('click');};return b;}));}
 choices($('types'),[...Object.entries(TYPES).map(([k,n])=>[k,n,{cap:'flag',base:'base',destroy:'attack',escort:'truck'}[k]]),['rand','สุ่ม','dice']],()=>type,v=>type=v);
 choices($('sides'),[['att','ฝ่ายบุก','swords'],['def','ฝ่ายป้องกัน','shield'],['rand','สุ่ม','dice']],()=>sidePick,v=>sidePick=v);
 $('mhelp').textContent=HELP[type];
@@ -1132,7 +1176,7 @@ function place(id,z){
  const u=UNITS[id];if(spent()+u.cost>BUDGET)return toast('งบไม่พอ');
  if(toReserve){if(cost(army.reserve)+u.cost>RES_MAX)return toast(`สำรองได้ไม่เกิน ${RES_MAX}`);army.reserve.push(id);}
  else{if(army.zones[z].length>=ZONE_CAP)return toast(`โซนเต็ม (${ZONE_CAP} คน)`);army.zones[z].push(id);}
- beep(520,.05);refresh();
+ sfx('place');refresh();
 }
 function autoPlace(id){
  const u=UNITS[id],order=u.role==='snp'?[2,0,1]:[0,1,2];
@@ -1177,8 +1221,8 @@ function refresh(){
 }
 $('buyintel').onclick=()=>{if(spent()+ICOST[intel+1]-ICOST[intel]>BUDGET)return toast('งบไม่พอ');intel++;refresh();};
 $('wager').onchange=e=>{wager=e.target.checked;};
-$('auto').onclick=()=>{army=botArmy();while(spent()>BUDGET){const z=army.zones.slice().sort((a,b)=>b.length-a.length)[0];z.pop();}select(null);closeInfo();refresh();beep(520,.08);};
-$('clear').onclick=()=>{army=empty();select(null);closeInfo();refresh();beep(260,.08);};
+$('auto').onclick=()=>{army=botArmy();while(spent()>BUDGET){const z=army.zones.slice().sort((a,b)=>b.length-a.length)[0];z.pop();}select(null);closeInfo();refresh();sfx('confirm');};
+$('clear').onclick=()=>{army=empty();select(null);closeInfo();refresh();sfx('drop');};
 $('go').onclick=()=>placed()?startBattle():toast('ต้องวางทหารก่อน');
 let preview=null,picked=null;
 /* ย้ายตัวควบคุมท่าไปยังทหารตัวใหม่ที่แทนคนเดิม ท่าและตำแหน่งจึงไม่กระตุก */
@@ -1200,16 +1244,16 @@ function startBattle(){
  const list=G.reserve[me],has=list.length>0;$('reserve').hidden=!has;document.body.classList.toggle('has-reserve',has);
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
   $('rroles').replaceChildren(...Object.keys(ROLE).map(r=>[r,list.filter(i=>UNITS[i].role===r).length]).filter(a=>a[1]).map(([r,n])=>{const c=el('span','chip',icon(r),el('span','rn',ROLE[r]),`×${n}`);c.title=ROLE[r];return c;}));}
- beep(220,.4,'sawtooth',.08);
+ seenIdx=0;sfx('battle');
 }
-let hold=null;
+let hold=null,seenIdx=0; /* seenIdx: เป้าหมายที่ระเบิดไปแล้วในภารกิจทำลายเป้าหมาย */
 function stopHold(){hold=null;$('release').querySelector('.fill').style.width='0';}
 $('release').addEventListener('pointerdown',e=>{e.preventDefault();hold=performance.now();});
 for(const n of['pointerup','pointerleave','pointercancel'])$('release').addEventListener(n,stopHold);
 $('release').addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&hold===null)hold=performance.now();});
 $('release').addEventListener('keyup',stopHold);
 const alive=s=>G.units.filter(u=>!u.dead&&u.side===s);
-function select(u){picked=u||null;if(!u){follow=false;$('unit').hidden=true;return;}beep(640,.04);if(phase==='battle'){if(SET.autofollow&&u.side===me)follow=true;if(!$('info').hidden)openInfo(u.t.id,u);}}
+function select(u){picked=u||null;if(!u){follow=false;$('unit').hidden=true;return;}sfx('select');if(phase==='battle'){if(SET.autofollow&&u.side===me)follow=true;if(!$('info').hidden)openInfo(u.t.id,u);}}
 function cycle(k){const L=alive(me);if(!L.length)return;const i=L.indexOf(picked),u=L[(i<0?(k>0?0:L.length-1):(i+k+L.length)%L.length)];select(u);if(!follow)goTo(u.x,u.y,Math.min(view.dist,130));}
 $('cprev').onclick=()=>cycle(-1);$('cnext').onclick=()=>cycle(1);
 $('cfollow').onclick=()=>{if(!picked)cycle(1);if(!picked)return;follow=!follow;if(follow)goTo(picked.x,picked.y,view.dist=Math.min(view.dist,130));};
@@ -1242,7 +1286,7 @@ function openInfo(id,u){
  const x=el('button','x',icon('x'));x.setAttribute('aria-label','ปิด');x.onclick=closeInfo;
  const v=u||t,rows=el('div','stats',row('heart','พลังชีวิต',hp,'hp'),row('attack','ดาเมจต่อนัด',+(u?u.dmg:t.dmg).toFixed(1)),row('rate','นัด/วินาที',t.rps),row('range','ระยะยิง',t.rng),row('speed','ความเร็ว',+v.spd.toFixed(2)),row('shield','ลดดาเมจ',PCT(v.def)),row('ammo','กระสุน',am),t.heal?row('med','รักษา/วินาที',t.heal):null,u?row('info','สถานะ',st):row('coin','ราคา',t.cost));
  const foot=el('div','foot');
- if(phase==='prep'&&u&&u.slot){const b=el('button','btn sm',icon('trash'),'ถอนออกจากสนาม');b.onclick=()=>{const[z,k]=u.slot;army.zones[z].splice(k,1);select(null);closeInfo();refresh();beep(260,.06);};foot.append(b);}
+ if(phase==='prep'&&u&&u.slot){const b=el('button','btn sm',icon('trash'),'ถอนออกจากสนาม');b.onclick=()=>{const[z,k]=u.slot;army.zones[z].splice(k,1);select(null);closeInfo();refresh();sfx('drop');};foot.append(b);}
  else if(phase==='prep'&&!u){const b=el('button','btn gold sm',icon('deploy'),toReserve?'ใส่สำรอง':'วางอัตโนมัติ');b.onclick=()=>{choose(id);autoPlace(id);};foot.append(b);}
  $('info').className='panel scroll'+(shield?' foe':'');
  $('info').replaceChildren(el('div','phead',icon(roleIcon(t)),el('span','','ข้อมูลหน่วย'),x),el('div','cols',el('div','stand',big),el('div','',el('h3','',t.name),el('div','dim',`${t.fac} · ${ROLE[t.role]} · T${t.tier}`),rows)),an,foot);
@@ -1274,7 +1318,7 @@ function finish(noTroops){
  $('motes').replaceChildren(...Array.from({length:26},()=>{const i=el('i');i.style.cssText=`left:${rr(0,100)}%;animation-duration:${rr(5,12)}s;animation-delay:${-rr(0,12)}s`;return i;}));
  hist.unshift({at:Date.now(),type:battleType,side:me,win,why,idx,lost,kills,time});hist.length=Math.min(hist.length,30);store('history',hist);
  nav.length=0;nav.push('report');showNav();
- (win?[392,494,587,784]:[294,277,247,196]).forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.1),i*150));
+ music();sfx(win?'win':'lose');
 }
 $('tomenu').onclick=mainMenu;
 
@@ -1301,8 +1345,8 @@ function applySettings(){sun.castShadow=SET.shadows;volumes();resize();mapShown(
 function mapShown(){$('map').classList.toggle('off',!SET.map);}
 function save(full){store('settings',SET);if(full)applySettings();else{volumes();mapShown();}}
 const seg=(k,list,fn)=>el('div','opts',...list.map(([v,n])=>{const b=el('button','btn sm'+(SET[k]===v?' on':''),n);b.onclick=()=>{SET[k]=v;if(fn)fn(v);save(true);drawSettings();};return b;}));
-const slide=(k,min,max,unit='%')=>{const i=el('input'),o=el('span','num',SET[k]+unit);i.type='range';i.min=min;i.max=max;i.step=5;i.value=SET[k];i.setAttribute('aria-label',k);i.oninput=()=>{SET[k]=+i.value;o.textContent=i.value+unit;if(k!=='scale')save();};i.onchange=()=>{save(k==='scale');if(k==='sfx'||k==='master')beep(520,.08);};return[i,o];};
-const check=(k,n,fn)=>{const i=el('input');i.type='checkbox';i.checked=SET[k];i.onchange=()=>{SET[k]=i.checked;save(true);if(fn)fn();};return el('label','tog',i,n);};
+const slide=(k,min,max,unit='%')=>{const i=el('input'),o=el('span','num',SET[k]+unit);i.type='range';i.min=min;i.max=max;i.step=5;i.value=SET[k];i.setAttribute('aria-label',k);i.oninput=()=>{SET[k]=+i.value;o.textContent=i.value+unit;if(k!=='scale')save();};i.onchange=()=>{save(k==='scale');if(k==='sfx'||k==='master')sfx('switch');};return[i,o];};
+const check=(k,n,fn)=>{const i=el('input');i.type='checkbox';i.checked=SET[k];i.onchange=()=>{SET[k]=i.checked;save(true);sfx('switch');if(fn)fn();};return el('label','tog',i,n);};
 const opt=(n,...c)=>el('div','opt',el('span','',n),...c.flat());
 function drawSettings(){
  $('stabs').replaceChildren(...[['gfx','กราฟิก','eye'],['snd','เสียง','sound'],['ctl','ควบคุม','camera'],['play','การเล่น','swords']].map(([k,n,ic])=>{const b=el('button','btn'+(k===setTab?' on':''),icon(ic),n);b.onclick=()=>{setTab=k;drawSettings();};return b;}));
@@ -1733,8 +1777,8 @@ function render(dt){
    if(tracers.length<MAXT)tracers.push({a:[X+dx*2.2,y,Z+dz*2.2],b:[t.x-60+(Math.random()-.5),goal?3:groundH(t.x,t.y)+2.2+Math.random()*.6,90-t.y+(Math.random()-.5)],t:.09});
    puff(X+dx*2.5,y,Z+dz*2.5,u.t.role==='hvy'||u.t.role==='snp'?2.6:1.9,.07,{flash:1,c:[5,3.8,2.2],a:0,k:1,vy:0,grow:.4});puff(X+dx*2.7,y+.2,Z+dz*2.7,1,.45,{vx:dx,vz:dz,a:.6,k:.22,vy:1.6});
    if(Math.random()<.5)puff(t.x-60+(Math.random()-.5)*3,(goal?1:groundH(t.x,t.y))+.4,90-t.y+(Math.random()-.5)*3,1.3,.5,{a:.8,k:.5,vy:2});
-   u.flash=null;if(performance.now()-lastShot>90){lastShot=performance.now();beep(90+Math.random()*60,.07,'sawtooth',.025);}}
-  seenV.set(X,n.h+2,Z).project(camera);const c=n.pick(Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25),live=!u.dead;
+   u.flash=null;gunShot(u,n);}
+  seenV.set(X,n.h+2,Z).project(camera);const near=Math.abs(seenV.x)<1.15&&Math.abs(seenV.y)<1.25;if(phase==='battle')gunLoad(u,n,adt,near);const c=n.pick(near),live=!u.dead;
   A.iPos.setXYZ(k,X,n.h,Z);A.iF.setXYZW(k,c%SHEET.cols,c/SHEET.cols|0,grow,live||u.claim?1:clamp((DOWN-u.dead)/2,0,1));const sel_=u===picked,tm=(u.side===me?0:1)+(sel_?2:0);A.iT.setXYZW(k,tm,n.hurt,live?1:.6,live?(SET.rings||sel_?2:1):0);k++;
   if(live&&(phase==='prep'||phase==='battle')&&(sel_||SET.hpbar==='all'||(SET.hpbar==='hurt'&&u.hp<u.max))){B.iPos.setXYZ(b,X,n.h+6.7*grow,Z);B.iT.setXYZW(b,u.side===me?0:1,Math.max(0,u.hp/u.max),grow,0);b++;}
  }
@@ -1793,13 +1837,14 @@ let prev=performance.now(),acc=0,slow=0;
 function frame(now){
  const raw=(now-prev)/1000,dt=Math.min(.1,raw);prev=now;watchFps(raw);
  if(phase==='prep'&&playing()){
-  prep-=dt;const s=Math.ceil(prep);if(s<=10&&s!==lastSec){lastSec=s;beep(880,.12);}
+  prep-=dt;const s=Math.ceil(prep);if(s<=10&&s!==lastSec){lastSec=s;sfx('tick');}
   if(prep<=0){if(placed())startBattle();else finish(true);}
  }else if(phase==='battle'&&playing()){
   /* บอตตัดสินใจทุกก้าวจำลอง ไม่ใช่ทุกเฟรม ผลจึงซ้ำได้เมื่อ seed เดิม */
   acc+=dt;while(acc>=.05&&!G.over){tick(G,.05);acc-=.05;
    if(!G.released[foe]&&G.reserve[foe].length&&(alive(foe).length<enemy.zones.flat().length*.45||(foe==='def'&&G.idx===1)))release(G,foe);}
-  if(hold!==null){const k=(now-hold)/1000;$('release').querySelector('.fill').style.width=Math.min(100,k*100)+'%';if(k>=1){release(G,me);stopHold();$('reserve').hidden=true;document.body.classList.remove('has-reserve');beep(330,.3,'triangle',.1);}}
+  if(hold!==null){const k=(now-hold)/1000;$('release').querySelector('.fill').style.width=Math.min(100,k*100)+'%';if(k>=1){release(G,me);stopHold();$('reserve').hidden=true;document.body.classList.remove('has-reserve');sfx('reserve');}}
+  if(G.type==='destroy'&&G.idx>seenIdx){seenIdx=G.idx;sfx('explosion');}
   if(G.over){hud();finish();}
  }
  if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();drawAiDebug();}
