@@ -1133,7 +1133,7 @@ const cine=(()=>{
     d ระยะ el มุมสูงต่ำ (เรเดียน) t วินาที spin โคจรต่อวินาที push เข้าใกล้ต่อวินาที */
  const SHOT={wide:{n:'มุมกว้าง',d:[60,82],el:[.42,.6],fov:50,t:[5,7],spin:.05},track:{n:'เคลื่อนตาม',d:[18,23],el:[.18,.3],fov:42,t:[4.5,7],spin:.05},close:{n:'ระยะใกล้',d:[13,16],el:[.06,.14],fov:36,t:[3.5,5],spin:.04,push:.035},
   over:{n:'ข้ามไหล่',d:[19,23],el:[.2,.28],fov:42,t:[4,6],spin:0},low:{n:'ติดพื้น',d:[19,25],el:[-.1,-.04],fov:38,t:[4,6],spin:.07}};
- const want=new V(),try_=new V(),any=(a,b)=>a+(b-a)*Math.random();
+ const want=new V(),try_=new V(),was_=new V(),any=(a,b)=>a+(b-a)*Math.random();
  function interest(u){const n=nodes.get(u);if(u.dead||!n)return -99;let near=0;for(const o of G.units)if(o!==u&&!o.dead&&Math.abs(o.x-u.x)+Math.abs(o.y-u.y)<16)near++;
   return(u.body?5:0)+(u.pat?2.5:0)+(u.tgt?3:0)+(u.hp<u.max*.35?1.5:0)+(u.pin?1:0)+(u.flee>0?1:0)+(n.v>1?1:0)+(u.side===me?1:0)+Math.min(1.5,near*.25)-(recent.includes(u)?5:0)+Math.random()*2;}
  /* จุดที่กล้องเล็ง: มุมกว้างใช้กลางวงปะทะ ข้ามไหล่เลื่อนไปทางศัตรูเล็กน้อย */
@@ -1142,15 +1142,26 @@ const cine=(()=>{
   where(o,v);if(kind==='over'&&o.tgt){const x=o.tgt.x-60-v.x,z=90-o.tgt.y-v.z,l=Math.hypot(x,z)||1,k=Math.min(3.5,l*.2)/l;v.x+=x*k;v.z+=z*k;}return v;
  }
  const overAz=o=>{const n=nodes.get(o);return Math.atan2(n.x-o.tgt.x,o.tgt.y-n.y);};
+ /* คนที่บังเป้าหมายหรือชิดหน้ากล้องจนเต็มจอ รวมคนล้ม คิดจากขนาดที่เห็นบนภาพ 0 = โล่ง
+    a คือจุดเล็ง v คือเส้นจากจุดเล็งถึงกล้อง */
+ const eye=new V(),fw=new V(),rt=new V(),up=new V(),rel=new V();
+ function crowd(o,a,v,f){
+  if(!o)return 0;eye.copy(a).add(v);fw.copy(v).normalize().negate();rt.set(-fw.z,0,fw.x).normalize();up.crossVectors(rt,fw);where(o,rel).sub(eye);
+  const D=rel.dot(fw),ox=rel.dot(rt)/D,oy=rel.dot(up)/D,H=Math.tan(f*Math.PI/360),w0=(o===car?2.6:1.5)/D,h0=(o===car?2.2:2.8)/D;let sum=0;
+  for(const[u,n]of nodes){if(u===o)continue;const hw=u.dead?3:1.8,hh=u.dead?1.3:3.1;rel.set(n.x-60,n.h+hh,90-n.y).sub(eye);const d=rel.dot(fw);if(d<.3||d>D-.8)continue;
+   const x=rel.dot(rt)/d,y=rel.dot(up)/d,W_=hw/d,H_=hh/d,cx=Math.min(x+W_,ox+w0)-Math.max(x-W_,ox-w0),cy=Math.min(y+H_,oy+h0)-Math.max(y-H_,oy-h0);
+   if(cx>0&&cy>0)sum+=Math.min(1,cx/w0/2)*Math.min(1,cy/h0/2)*1.2;
+   if(d<9&&Math.abs(x)<H*camera.aspect+W_*.5&&Math.abs(y)<H+H_*.5)sum+=Math.min(.5,Math.min(W_,H_)/H*.5);}
+  return sum;
+ }
  function plan(o,kind,best){
   const q=SHOT[kind],s={kind,subj:o,r:any(...q.d)*Math.max(1,.8/camera.aspect),el:any(...q.el),left:any(...q.t),age:0,blocked:0,side:Math.random()<.5?1:-1,score:-1};aimFor(o,kind,aim);s.aim=aim.clone();
   const a0=kind==='over'?overAz(o)+s.side*.42:kind==='track'&&o!==car?Math.atan2(-Math.sin(o.dir),Math.cos(o.dir))+s.side*.6:kind==='track'?s.side*.6+(Math.random()<.5?Math.PI:0):any(-Math.PI,Math.PI);
-  for(const da of kind==='over'?[0,-s.side*.84,s.side*.4]:[0,.5,-.5,1,-1,1.7,-1.7,2.6]){
-   const az=a0+da;try_.set(Math.sin(az)*Math.cos(s.el),Math.sin(s.el),Math.cos(az)*Math.cos(s.el)).multiplyScalar(s.r);
+  /* มุมต่ำก่อน ถ้าคนแน่นจึงยกกล้องข้ามหัว */
+  const el0=s.el;out:for(const lift_ of o?[0,.2,.42]:[0])for(const da of kind==='over'?[0,-s.side*.84,s.side*.4]:[0,.5,-.5,1,-1,1.7,-1.7,2.6]){
+   const az=a0+da,el=el0+lift_;try_.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(s.r);
    if(Math.abs(aim.x+try_.x)>LIM.x||Math.abs(aim.z+try_.z)>LIM.z)continue;let c=clearArm(try_);
-   /* คนที่ยืนขวางระหว่างกล้องกับเป้าหมาย */
-   if(o)for(const[u,n]of nodes){if(u===o||u.dead)continue;const x=n.x-60-aim.x,z=90-n.y-aim.z,l=try_.x*try_.x+try_.z*try_.z,k=(x*try_.x+z*try_.z)/l;if(k>.12&&k<1.15&&Math.hypot(x-try_.x*k,z-try_.z*k)<2.6)c-=.22;}
-   c-=Math.abs(da)*.02;if(c>s.score){s.score=c;s.az=az;}if(c>.95)break;}
+   const m=c>.3?crowd(o,aim,try_.multiplyScalar(c),SHOT[kind].fov):0;c-=m+Math.abs(da)*.02+lift_*.25;if(c>s.score){s.score=c;s.az=az;s.el=el;s.crowd=m;}if(c>.92)break out;}
   return best&&best.score>=s.score?best:s;
  }
  /* o = เป้าหมายที่ผู้เล่นเจาะจง, first = ช็อตแรกหลังสลับกล้อง ซึ่งเริ่มเลื่อนมุมไว้แล้ว */
@@ -1160,17 +1171,17 @@ const cine=(()=>{
    for(const u of L){const n=nodes.get(u),K=(u===car?['track','low','close']:u.tgt?['over','over','close','low']:n&&n.v>1?['track','track','low']:['close','track','low']).filter(k=>k!==last).sort(()=>Math.random()-.5);for(const k of K){b=plan(u,k,b);if(b.score>.85)break;}if(b&&b.score>.85)break;}}
   if(!b||b.score<.35)b=plan(null,'wide',b);if(b.az===undefined)b.az=yaw;
   const q=SHOT[b.kind];shot=b;target=b.subj;if(target){recent.push(target);if(recent.length>4)recent.shift();}
-  b.spin=reduce?0:q.spin*b.side;b.push=reduce?0:q.push||0;try_.copy(pos);anchor.copy(b.aim);aim.copy(anchor);arm=1;fov=gf=q.fov;autoStep(0);
+  b.spin=reduce?0:q.spin*b.side;b.push=reduce?0:q.push||0;was_.copy(pos);anchor.copy(b.aim);aim.copy(anchor);arm=1;fov=gf=q.fov;autoStep(0);
   /* ใกล้กันเลื่อนต่อเนื่อง ไกลกันตัดภาพ */
-  if(!first){glide_(try_.distanceTo(pos)<38?SET.ctrans:0);if(!T)focus=clamp(pos.distanceTo(aim),4,220);}hud();
+  if(!first){glide_(was_.distanceTo(pos)<38?SET.ctrans:0);if(!T)focus=clamp(pos.distanceTo(aim),4,220);}hud();
  }
  function autoStep(dt){
   const s=shot;if(!playing())dt=0;aimFor(s.subj,s.kind,want);anchor.lerp(want,damp(s.subj?5:.8,dt));aim.copy(anchor);
   if(s.kind==='over'&&s.subj.tgt)s.az+=wrap(overAz(s.subj)+s.side*.42-s.az)*damp(.7,dt);s.az+=s.spin*dt;s.r*=Math.exp(-s.push*dt);s.age+=dt;s.left-=dt;
   off.set(Math.sin(s.az)*Math.cos(s.el),Math.sin(s.el),Math.cos(s.az)*Math.cos(s.el)).multiplyScalar(s.r);off.x=clamp(aim.x+off.x,-LIM.x,LIM.x)-aim.x;off.z=clamp(aim.z+off.z,-LIM.z,LIM.z)-aim.z;off.y=Math.max(LOW+.4,aim.y+off.y)-aim.y;
-  const c=clearArm(off);arm=c<arm?c:arm+(c-arm)*damp(3,dt);pos.copy(aim).addScaledVector(off,arm);s.blocked=arm<.6?s.blocked+dt:0;face();
+  const c=clearArm(off);arm=c<arm?c:arm+(c-arm)*damp(3,dt);pos.copy(aim).addScaledVector(off,arm);const m=s.subj?crowd(s.subj,aim,try_.copy(off).multiplyScalar(arm),fov):0;s.blocked=arm<.6||m>Math.max(.4,(s.crowd||0)+.25)?s.blocked+dt:0;face();
  }
- function direct(dt){const s=shot,o=s.subj;if(o&&!valid(o)||s.left<=0||s.age>2.5&&(s.blocked>.7||o&&o!==car&&o.dead>1.5))return nextShot();autoStep(dt);}
+ function direct(dt){const s=shot,o=s.subj;if(o&&!valid(o)||s.left<=0||s.age>1.8&&(s.blocked>.5||o&&o!==car&&o.dead>1.5))return nextShot();autoStep(dt);}
  function startAuto(first,o){auto=true;follow_=look=false;vel.set(0,0,0);disp.set(0,0,0);ob=oe=bump=0;nextShot(o,first);}
  /* ผู้เล่นขยับกล้องเมื่อไร ให้คุมต่อจากมุมนั้นทันที */
  function manual(){if(!auto)return;auto=false;shot=null;vel.set(0,0,0);ob=oe=bump=0;gy=yaw;gp=pitch;hud();}
