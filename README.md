@@ -4,7 +4,9 @@
 
 ## เปิดเล่นในเครื่อง
 
-ดับเบิลคลิก `index.html` ไม่ต้องติดตั้งอะไร และไม่ต้องต่ออินเทอร์เน็ต
+ดับเบิลคลิก `index.html` ไม่ต้องติดตั้งอะไร และไม่ต้องต่ออินเทอร์เน็ต (เล่นแบบแขก)
+
+ถ้าจะลองระบบบัญชี ให้รัน `npm install` แล้ว `npm run dev` และเปิด http://localhost:8788 ฐานข้อมูลเป็นของจำลองในเครื่อง
 
 ## Deploy ขึ้น Cloudflare
 
@@ -17,7 +19,13 @@ npm run check            # ตรวจโดยไม่อัปโหลด
 npm run deploy           # ขึ้นเว็บจริง
 ```
 
-เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ที่มีแต่ไฟล์ static เปลี่ยนชื่อได้ใน `cloudflare.config.ts`
+ฐานข้อมูลบัญชีคือ D1 ชื่อ `steel-onslaught` สร้างไว้แล้ว id อยู่ใน `cloudflare.config.ts` ถ้าเพิ่มไฟล์ใน `migrations/` ให้รันคำสั่งนี้ก่อน deploy
+
+```sh
+npx cf d1 migrations apply <id>
+```
+
+เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ตั้งค่าใน `cloudflare.config.ts`
 
 `.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `sw.js`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
 
@@ -28,10 +36,12 @@ npm run deploy           # ขึ้นเว็บจริง
 - `js/sim.js` กติกาการรบ ค่าสถานะทหาร AI และแผนที่
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
 - `js/gacha-core.js`, `js/gacha-scene.js`, `js/gacha.js`, `css/gacha.css` ระบบสุ่มทหาร: กติกา ฉาก 3D หน้าจอ และหน้าตา
+- `js/account.js`, `js/account-ui.js`, `css/account.css` บัญชี เงิน แต้ม สัญญา และตารางอันดับ
+- `worker/index.js`, `migrations/` API และฐานข้อมูลของบัญชี
 - `js/three.min.js` Three.js r128
 - `sw.js` เก็บไฟล์ไว้เล่นออฟไลน์
 - `steel_onslaught_maps/` ต้นฉบับผัง 16 แบบ `node tools/import-maps.mjs` นำเข้า `js/sim.js` (ไม่ขึ้นเว็บ)
-- `tools/` สคริปต์นำเข้าผัง และ `balance.mjs` จำลองบอตสู้บอต (ไม่ขึ้นเว็บ)
+- `tools/` สคริปต์นำเข้าผัง `balance.mjs` จำลองบอตสู้บอต `build.mjs` เตรียมไฟล์ deploy และ `dev.mjs` เซิร์ฟเวอร์ในเครื่อง (ไม่ขึ้นเว็บ)
 - `tests/` ชุดทดสอบ รันด้วย `npm test`
 - `cloudflare.config.ts`, `.assetsignore` การตั้งค่า deploy
 

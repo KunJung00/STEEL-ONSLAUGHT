@@ -1140,3 +1140,5 @@ function botArmy(rand=Math.random,team){
  return {field,reserve,cards,team};
 }
 setMap('desert','cap');
+/* gacha-core.js บนเซิร์ฟเวอร์อ่านรายชื่อทหารจากที่นี่ */
+globalThis.UNITS=UNITS;

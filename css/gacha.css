@@ -24,7 +24,7 @@
 .gtab{width:100%;height:3.1rem;padding:0 1.1rem;font-size:1.05rem;white-space:nowrap}.gtab .ic.big{width:24px;height:24px}
 .gwallet{display:flex;gap:.4rem}
 .gwal{display:flex;align-items:center;gap:.45rem;height:2.4rem;padding:0 .55rem;background:#0d1119d9;border:1px solid #485262;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
-.gwal b{font-size:1.35rem;min-width:2.4rem;text-align:right}.gwal:hover,.gwal:focus-visible{background:#26303d}
+.gwal b{font-size:1.35rem;text-align:right}.gwal:hover,.gwal:focus-visible{background:#26303d}
 .gplus{font:700 1.5rem/1 var(--display);color:var(--gold)}
 .ghome{--s:10px;flex:none;width:3.4rem;height:2.7rem}.ghome .ic{width:24px;height:24px}
 

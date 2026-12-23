@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/screens.css">
 <link rel="stylesheet" href="css/responsive.css">
 <link rel="stylesheet" href="css/gacha.css">
+<link rel="stylesheet" href="css/account.css">
 </head>
 <body data-phase="menu">
 <canvas id="view"></canvas>
@@ -117,7 +118,9 @@
   <button class="btn" id="mexit"><i class="ic" data-ic="exit"></i><span>ออกจากเกม<small>EXIT</small></span></button>
  </nav>
  <p class="tag">ฐานทัพกลางทะเลทราย · รบ 1 ต่อ 1 กับบอต</p>
-</div></div>
+</div>
+ <div id="mbar"><button class="btn" id="maccount"></button><button class="btn" id="mranks" aria-label="ตารางอันดับ"><i class="ic" data-ic="list"></i><span>อันดับ<small>RANKING</small></span></button></div>
+</div>
 
 <div id="mode" class="screen" hidden><div class="panel">
  <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกคู่ต่อสู้</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
@@ -161,6 +164,17 @@
  <div class="codex"><div class="scroll" id="fbody"></div><div id="fdock"></div></div>
 </div></div>
 
+<!-- เนื้อหาสร้างใน js/account-ui.js -->
+<div id="account" class="screen" hidden><div class="panel">
+ <div class="phead"><i class="ic" data-ic="star"></i><span id="atitle"></span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="scroll" id="abody"></div>
+</div></div>
+
+<div id="ranks" class="screen" hidden><div class="panel">
+ <div class="phead"><i class="ic" data-ic="list"></i><span>ตารางอันดับ</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="scroll" id="rbody"></div>
+</div></div>
+
 <!-- เนื้อหาสร้างใน js/gacha.js -->
 <div id="gacha" class="screen" hidden></div>
 
@@ -174,6 +188,7 @@
   <button class="btn" id="pcontrols"><i class="ic" data-ic="camera"></i><span>การควบคุม</span></button>
   <button class="btn" id="pmenu"><i class="ic" data-ic="home"></i><span>เมนูหลัก</span></button>
  </nav>
+ <p class="hint" data-in="battle">เริ่มใหม่หรือออกระหว่างรบนับเป็นแพ้ เสียแต้มและไม่ได้เงิน</p>
 </div></div>
 
 <div id="settings" class="screen" hidden><div class="panel">
@@ -188,7 +203,7 @@
  <div class="cells" id="cells"></div>
  <div class="rule" id="rule">ผลตอบแทน</div>
  <div class="gain" id="gain"></div>
- <div class="hint">เพชรเก็บไว้ใช้สุ่มทหาร ส่วนแต้มและเงินเป็นตัวเลขแสดงผลเท่านั้น</div>
+ <div class="hint" id="gainhint" role="status"></div>
  <div class="row" style="justify-content:center"><button class="btn gold" id="again"><i class="ic" data-ic="play"></i><span></span></button><button class="btn" id="tomenu"><i class="ic" data-ic="home"></i><span>เมนูหลัก</span></button></div>
 </div></div>
 
@@ -201,7 +216,9 @@
 <script src="js/sim.js"></script>
 <script src="js/game.js"></script>
 <script src="js/gacha-core.js"></script>
+<script src="js/account.js"></script>
 <script src="js/gacha-scene.js"></script>
 <script src="js/gacha.js"></script>
+<script src="js/account-ui.js"></script>
 </body>
 </html>

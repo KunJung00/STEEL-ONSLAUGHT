@@ -57,7 +57,7 @@ test('แพ็คเกจ แลกเปลี่ยน และภารก
  const g=make({token:1000,gem:0});g.p.request('buy',{id:'free'});code(()=>g.p.request('buy',{id:'free'}),'claimed');code(()=>g.p.request('buy',{id:'ten'}),'gem');
  g.p.request('exchange',{item:'Jade'});assert.equal(g.disk.owned.Jade,1);assert.equal(g.disk.token,100);code(()=>g.p.request('exchange',{item:'Jade'}),'claimed');code(()=>g.p.request('exchange',{item:'Raven'}),'token');
  g.p.request('claim',{id:'login'});code(()=>g.p.request('claim',{id:'login'}),'claimed');code(()=>g.p.request('claim',{id:'win'}),'goal');
- g.p.request('battle',{win:true});g.p.request('battle',{win:true});g.p.request('claim',{id:'win'});assert.equal(g.disk.gem,60+160*2+160);
+ for(let i=0;i<2;i++){const{id}=g.p.request('start',{army:['Ridge']});g.clock.t+=6e4;g.p.request('finish',{id,win:true});}g.p.request('claim',{id:'win'});assert.equal(g.disk.gem,60+C.battle.win.gem*2+160);assert.equal(g.disk.cash,C.battle.win.cash*2);
  g.clock.t+=864e5;g.p.request('buy',{id:'free'});g.p.request('claim',{id:'login'});code(()=>g.p.request('claim',{id:'win'}),'goal');
 });
 test('ข้อมูลที่เสียกลับเป็นค่าที่ใช้ได้ และบันทึกไม่ได้ก็ยังเล่นต่อได้',()=>{
