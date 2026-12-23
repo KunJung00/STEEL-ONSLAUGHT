@@ -58,6 +58,18 @@
   <button class="btn gold" id="go"><i class="ic" data-ic="swords"></i><span>เริ่มรบ<small>START BATTLE</small></span></button>
  </div>
 
+ <div id="cammode" data-in="battle" role="group" aria-label="โหมดกล้อง"><button class="btn on" id="mtac" title="กล้องบัญชาการ (C)" aria-label="กล้องบัญชาการ"><i class="ic" data-ic="map"></i><span>บัญชาการ</span></button><button class="btn" id="mcin" title="กล้องภาพยนตร์ (C)" aria-label="กล้องภาพยนตร์"><i class="ic" data-ic="film"></i><span>ภาพยนตร์</span></button></div>
+ <section id="cine" data-in="battle" aria-label="ควบคุมกล้องภาพยนตร์">
+  <div id="chint"></div>
+  <div class="strip">
+   <div class="tgt"><button class="btn" id="ctprev" title="เป้าหมายก่อนหน้า (B)" aria-label="เป้าหมายก่อนหน้า"><i class="ic" data-ic="prev"></i></button><div><b id="ctname"></b><small id="ctstate"></small></div><button class="btn" id="ctnext" title="เป้าหมายถัดไป (N)" aria-label="เป้าหมายถัดไป"><i class="ic" data-ic="play"></i></button></div>
+   <div class="act"><button class="btn" id="cauto" title="มุมกล้องอัตโนมัติ (R)" aria-label="มุมกล้องอัตโนมัติ"><i class="ic" data-ic="film"></i><span>อัตโนมัติ</span></button><button class="btn" id="cfocus" title="โฟกัสเป้าหมาย (F)" aria-label="โฟกัสเป้าหมาย"><i class="ic" data-ic="attack"></i></button><button class="btn" id="ctrack" title="ติดตามเป้าหมาย (T)" aria-label="ติดตามเป้าหมาย"><i class="ic" data-ic="camera"></i></button><button class="btn" id="clook" title="มองอิสระขณะติดตาม (L)" aria-label="มองอิสระขณะติดตาม"><i class="ic" data-ic="eye"></i></button></div>
+   <div class="dial"><label>ความเร็ว<input type="range" id="cspeed" min="0" max="100" step="1"><b class="num" id="cspeedv"></b></label><label>ซูม<input type="range" id="clens" min="12" max="80" step="1"><b class="num" id="clensv"></b></label></div>
+   <div class="act"><button class="btn" id="csoft" title="เร่งและผ่อนอย่างนุ่มนวล" aria-label="เร่งและผ่อนอย่างนุ่มนวล"><i class="ic" data-ic="speed"></i></button><button class="btn" id="chelp" title="วิธีควบคุม" aria-label="วิธีควบคุม"><i class="ic" data-ic="info"></i></button><button class="btn" id="chide" title="ซ่อนแผงทั้งหมด (H)" aria-label="ซ่อนแผงทั้งหมด"><i class="ic" data-ic="hide"></i></button></div>
+  </div>
+ </section>
+ <div id="cstick" data-in="battle" aria-hidden="true"><i></i></div>
+ <div id="clift" data-in="battle"><button class="btn" id="cup" aria-label="กล้องขึ้น"><i class="ic" data-ic="up"></i></button><button class="btn" id="cdown" aria-label="กล้องลง"><i class="ic" data-ic="down"></i></button></div>
  <section id="unit" class="panel" hidden></section>
  <nav id="cmd" data-in="battle" aria-label="คำสั่ง">
   <button class="btn" id="cprev" title="หน่วยก่อนหน้า (B)" aria-label="หน่วยก่อนหน้า"><i class="ic" data-ic="prev"></i><span>ก่อนหน้า</span></button>
@@ -73,6 +85,8 @@
  </section>
  <div id="toast" role="status" hidden></div>
 </div>
+
+<div id="cleanhint" hidden>แตะจอหรือกด H เพื่อแสดงแผงอีกครั้ง</div>
 
 <section id="info" class="panel scroll" aria-label="ข้อมูลหน่วย" hidden></section>
 

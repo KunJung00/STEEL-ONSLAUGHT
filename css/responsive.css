@@ -3,6 +3,9 @@
 /* แท็บเล็ตและโน้ตบุ๊กจอเล็ก */
 @media (max-width:1180px){
  #title{display:none}
+ #cammode .btn{width:2.75rem;padding:0}#cammode span{display:none}
+ body.cine #reserve{bottom:7rem}
+ #cine #cauto{width:2.5rem;padding:0}#cauto span{display:none}
  #versus{width:min(30rem,calc(100vw - 31rem));min-width:21rem}
  #roster{top:.75rem;width:14.5rem}
  #side{width:11rem}
@@ -35,7 +38,10 @@
  #actions{bottom:.35rem;gap:.25rem}
  #actions .btn{min-height:2.75rem;font-size:.9rem;padding:0 .3rem}#go{min-width:7rem}#actions .btn small,#actions #auto span,#actions #clear span{display:none}
  #actions #auto,#actions #clear{width:2.75rem}
- #pausebtn{top:.35rem}
+ #pausebtn,#cammode{top:.35rem}
+ body.cine #cine{bottom:.35rem}#chint{display:none}#cine .strip{gap:.35rem}#cine .tgt>div{width:6.5rem}#cine .dial label{grid-template-columns:3rem 3.6rem 1.9rem;gap:.2rem}#chelp{display:none}
+ #cstick{bottom:3.9rem;width:6rem;height:6rem}#clift{bottom:3.9rem}
+ body.cine #reserve{bottom:auto;top:.35rem;right:var(--pad)}
  body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 12rem);top:4.6rem}
  body[data-phase=prep] #versus{left:calc(50% + 2.2rem)}
  #warn,#intelbox .phead{display:none}
@@ -70,6 +76,11 @@
  #hud>#side,#hud>#deploy{animation:none}
  body[data-phase=prep] #cam{flex-flow:row wrap;justify-content:flex-end}
  #pausebtn,body[data-phase=prep] #pausebtn{top:6.4rem;left:.5rem}
+ #cammode{top:6.4rem;left:3.6rem}
+ body.cine #cine{left:.4rem;right:.4rem;bottom:.4rem;transform:none;max-width:none;justify-items:stretch}
+ #cine .strip{flex-wrap:wrap;justify-content:space-between;gap:.35rem}#cine .tgt>div{width:5.2rem}#cine #cauto{width:2.6rem}#cine .btn{width:2.6rem;min-height:2.6rem}#cine .dial{flex:1 0 58%;min-width:0}#cine .dial label{grid-template-columns:3.2rem 1fr 2rem}#cine .dial input{height:24px}
+ #cstick,#clift{bottom:9.4rem}
+ body.cine #reserve{top:6.4rem;bottom:auto;left:auto;right:.5rem;width:11rem;display:block}
  #intelbox{position:fixed;left:3.6rem;right:9.9rem;top:6.4rem;font-size:.8rem}
  #intelbox .phead{display:none}#intelbox .btn{font-size:.8rem;margin-top:.2rem}
  #roster{top:auto;left:0;right:0;width:auto;bottom:4.1rem;height:auto;border-width:8px 0;border-image-width:8px 0}
