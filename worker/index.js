@@ -6,6 +6,7 @@ import '../js/gacha-core.js';
 import { admin } from './admin.js';
 import { change, live, parse } from './store.js';
 import { TopupError } from './pay.js';
+import { setSite } from './notify.js';
 import { support } from './support.js';
 import { recheck, topup } from './topup.js';
 export { Lobby, Room } from './room.js';
@@ -248,6 +249,7 @@ const OUTSIDE = new Set(['/api/topup/hook']);
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    setSite(url.origin);
     try {
       const run = url.pathname.startsWith('/api/') && ROUTES[`${req.method} ${url.pathname.slice(5)}`];
       if (!run) throw new Fail(404, 'path', 'ไม่พบหน้านี้');

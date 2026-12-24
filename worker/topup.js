@@ -2,6 +2,7 @@
    หลักการ: เพชรเข้าเมื่อเซิร์ฟเวอร์ตรวจกับผู้ให้บริการเองแล้วเท่านั้น คำบอกจากเบราว์เซอร์ใช้แค่เป็นสัญญาณให้ไปถาม
    การส่งเพชรกับการปิดคำสั่งซื้ออยู่ในธุรกรรมเดียวกัน จึงส่งได้ครั้งเดียวแม้ webhook กับผู้เล่นมาพร้อมกัน
    index.js ส่งเครื่องมือร่วมมาทาง h แบบเดียวกับ admin.js */
+import { moneyAlert } from './notify.js';
 import { TopupError, providerOf } from './pay.js';
 import { live, load, parse } from './store.js';
 
@@ -46,8 +47,10 @@ async function confirm(env, o, v, source, failed) {
   if (v.order !== o.id || o.session && v.id !== o.session) return;
   if (v.paid) {
     const right = v.amount === o.amount && v.currency === o.currency && v.live === !!o.live;
-    await move(env, o.id, LATE, right ? 'paid' : 'review', source, right ? {} : { amount: v.amount, currency: v.currency, live: v.live }, v.payment);
-    await deliver(env, o.id, source);
+    const moved = await move(env, o.id, LATE, right ? 'paid' : 'review', source, right ? {} : { amount: v.amount, currency: v.currency, live: v.live }, v.payment);
+    if (moved && !right) await moneyAlert(env, o.id, 'review');
+    /* เพิ่งยืนยันการจ่ายแต่ส่งเพชรไม่สำเร็จ แจ้งครั้งเดียว ระบบยังลองส่งต่อเอง */
+    try { await deliver(env, o.id, source); } finally { if (moved && right && (await get(env, o.id)).status === 'paid') await moneyAlert(env, o.id, 'paid'); }
   } else if (failed) await move(env, o.id, ['open'], 'failed', source);
   else if (v.status === 'expired') await move(env, o.id, ['open'], 'expired', source);
 }
@@ -63,8 +66,9 @@ export async function recheck(env, o, source) {
   return get(env, o.id);
 }
 async function refund(env, o, source) {
-  if (o.status === 'done' && o.player_id && await settle(env, o.id, 'done', 'refunded', source, (s, x) => ({ short: K.topup.debit(s, x.gem + x.bonus) }))) return;
-  await move(env, o.id, ['open', 'paid', 'done', 'review', 'cancelled', 'expired', 'failed'], 'refunded', source);
+  const done = o.status === 'done' && o.player_id && await settle(env, o.id, 'done', 'refunded', source, (s, x) => ({ short: K.topup.debit(s, x.gem + x.bonus) }))
+    || await move(env, o.id, ['open', 'paid', 'done', 'review', 'cancelled', 'expired', 'failed'], 'refunded', source);
+  if (done) await moneyAlert(env, o.id, source.includes('dispute') ? 'dispute' : 'refunded');
 }
 
 export const topup = ({ Fail, json, body, player, limit, random, seal, same, newCode, pageOf }) => {

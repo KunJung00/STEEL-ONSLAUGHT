@@ -50,7 +50,8 @@ test('ลบบัญชีแล้วแชตหายไปด้วย',asy
 test('แจ้ง Discord ครั้งเดียวต่อเรื่อง ไม่มีชื่อหรือเนื้อหา และ Discord ล่มแชตยังส่งได้',async()=>{
  const wait=async n=>{for(let i=0;i<60&&sent.length<n;i++)await new Promise(r=>setTimeout(r,25));await new Promise(r=>setTimeout(r,150));return sent.length;};await wait(1e3);
  const c=await H.player('SecretName');sent=[];await say(c,'ความลับ @everyone');await say(c,'พิมพ์ต่อ');assert.equal(await wait(1),1);
- assert.match(sent[0].content,/เกมมีปัญหา[^]*\/admin$/);assert.ok(!/SecretName|ความลับ|everyone/.test(JSON.stringify(sent)));assert.deepEqual(sent[0].allowed_mentions,{parse:[]});
+ assert.equal(sent[0].content,'🟡 เกมมีปัญหา');const e=sent[0].embeds[0];assert.match(e.description,/\/admin#chat-\d+\)$/);assert.equal(e.fields[0].value,'`SecretName`');assert.ok(!/ความลับ|พิมพ์ต่อ|everyone/.test(JSON.stringify(sent)));assert.deepEqual(sent[0].allowed_mentions,{parse:[]});
+ await say(c,'เรื่องเงิน',{topic:'topup'});assert.equal(await wait(2),2);assert.match(sent[1].content,/^🔴 ด่วน/);await say(c,'อีกที',{topic:'topup'});assert.equal(await wait(2),2);sent.pop();
  await answer(c,{text:'ตอบ'});await say(c,'กลับมาอีก');assert.equal(await wait(2),2);
  code=500;const d=await H.player('Down');assert.equal((await say(d,'ยังส่งได้')).rows.length,1);assert.equal((await H.post(boss,'admin/notify',{})).code,'discord');code=204;assert.equal((await H.post(boss,'admin/notify',{})).status,200);
  assert.equal((await H.post(c,'admin/notify',{})).status,401);

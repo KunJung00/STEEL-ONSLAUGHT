@@ -132,7 +132,10 @@
   let out;try{out=await PAGES[to](arg);}catch(e){if(!me)return;out=[el('p','bad',e.message),btn('ลองใหม่',()=>go(to,arg,true))];}
   if(n===turn&&me){main.replaceChildren(...out.filter(Boolean));if(!same)scrollTo(0,0);}
  }
- function enter(d){me=d;$('who').replaceChildren(el('span','name dim',me.name),btn('ออก',async()=>{if(!leave())return;dirty=()=>false;try{await call('admin/logout',{});me=null;login();}catch(e){toast(e.message,true);}}));go('home',0,true);}
+ function enter(d){me=d;$('who').replaceChildren(el('span','name dim',me.name),btn('ออก',async()=>{if(!leave())return;dirty=()=>false;try{await call('admin/logout',{});me=null;login();}catch(e){toast(e.message,true);}}));open_();}
+ /* ลิงก์จาก Discord เป็น /admin#chat-เลขผู้เล่น หรือ #player-เลขผู้เล่น */
+ function open_(){const m=/^#(chat|player)-(\d{1,12})$/.exec(location.hash);if(m){window.history.replaceState(null,'',location.pathname);go(m[1],+m[2]);}else go('home',0,true);}
+ addEventListener('hashchange',()=>{if(me&&/^#(chat|player)-\d{1,12}$/.test(location.hash))open_();});
  function login(why=''){
   turn++;dirty=()=>false;if($('ask').open)$('ask').close();$('tabs').replaceChildren();$('who').replaceChildren();
   const err=el('p','bad',why),b=el('button','btn gold','เข้าสู่ระบบ'),f=el('form','',field('ชื่อผู้ใช้',input('user','text',{required:true,maxLength:16,autocomplete:'username'})),field('รหัสผ่าน',input('pass','password',{required:true,maxLength:128,autocomplete:'current-password'})),err,b);err.setAttribute('role','alert');b.type='submit';

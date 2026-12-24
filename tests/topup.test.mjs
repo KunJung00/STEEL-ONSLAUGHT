@@ -8,14 +8,14 @@ import {serve} from '../tools/dev.mjs';
 import {bind} from './helpers/room.mjs';
 import '../js/sim.js';import '../js/rank-core.js';import '../js/gacha-core.js';import '../js/topup-core.js';import '../js/live.js';
 
-const {TopupCore:T,TopupConfig:C,GachaCore:K,GachaConfig,UNITS}=globalThis,PIN='c'.repeat(64),SECRET='whsec_test';let S,H,Z,HZ,fake,box=new Map(),down=false;
+const {TopupCore:T,TopupConfig:C,GachaCore:K,GachaConfig,UNITS}=globalThis,PIN='c'.repeat(64),SECRET='whsec_test';let S,H,Z,HZ,fake,box=new Map(),down=false,alerts=[];
 before(async()=>{
- fake=http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d).on('end',()=>{const out=(s,o)=>{r.writeHead(s,{'content-type':'application/json'});r.end(JSON.stringify(o));};if(down)return out(500,{error:{type:'api_error'}});
+ fake=http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d).on('end',()=>{if(q.url==='/discord'){alerts.push(JSON.parse(b));r.writeHead(204);return r.end();}const out=(s,o)=>{r.writeHead(s,{'content-type':'application/json'});r.end(JSON.stringify(o));};if(down)return out(500,{error:{type:'api_error'}});
   assert.equal(q.headers.authorization,'Bearer sk_test_x');const[,,,,id,act]=q.url.split('/');
   if(q.method==='POST'&&!id){const f=new URLSearchParams(b),s={id:'cs_test_'+box.size,object:'checkout.session',url:'https://checkout.stripe.test/'+box.size,client_reference_id:f.get('client_reference_id'),amount_total:+f.get('line_items[0][price_data][unit_amount]'),currency:f.get('line_items[0][price_data][currency]'),status:'open',payment_status:'unpaid',payment_intent:null,livemode:false,form:Object.fromEntries(f)};box.set(s.id,s);return out(200,s);}
   const s=box.get(id);if(!s)return out(404,{error:{type:'invalid_request_error'}});if(act==='expire'){if(s.status!=='open')return out(400,{error:{type:'invalid_request_error'}});s.status='expired';}out(200,s);});});
  await new Promise(r=>fake.listen(0,'127.0.0.1',r));
- [S,Z]=await Promise.all([serve({assets:false,limits:false}),serve({assets:false,limits:false,vars:{STRIPE_KEY:'sk_test_x',STRIPE_WEBHOOK_SECRET:SECRET,STRIPE_API:`http://127.0.0.1:${fake.address().port}`}})]);H=bind(S);HZ=bind(Z);
+ [S,Z]=await Promise.all([serve({assets:false,limits:false}),serve({assets:false,limits:false,vars:{STRIPE_KEY:'sk_test_x',STRIPE_WEBHOOK_SECRET:SECRET,STRIPE_API:`http://127.0.0.1:${fake.address().port}`,DISCORD_WEBHOOK:`http://127.0.0.1:${fake.address().port}/discord`}})]);H=bind(S);HZ=bind(Z);
 });
 after(async()=>{await Promise.all([S.mf.dispose(),Z.mf.dispose()]);fake.close();});
 
@@ -131,4 +131,10 @@ test('ราคาเทียบใช้แสดงผลเท่านั�
  const T=globalThis.TopupCore,L=globalThis.Live;assert.equal(T.near(999,'THB'),'≈ THB 340');assert.equal(T.near(999,'EUR'),'≈ EUR 9.35');for(const c of['',undefined,'XXX','__proto__','constructor'])assert.equal(T.near(999,c),'');
  for(const c in globalThis.TopupConfig.rates)assert.match(T.near(9999,c),new RegExp(`^≈ ${c} [\\d,.]+$`));
  L.apply(1,{'topup.rates.THB.r':35.5});assert.equal(T.near(1000,'THB'),'≈ THB 355');assert.equal(T.money(999),'$9.99');L.apply(0,null);assert.deepEqual(L.check(L.DEF),{values:{},errors:{}});
+});
+test('แจ้งเรื่องเงินผิดปกติครั้งเดียว: ยอดไม่ตรง ส่งเพชรไม่ได้ และคืนเงิน',async()=>{
+ const pay=async(name,change={})=>{const c=await adult(HZ,name),o=(await buy(HZ,c)).order,s=[...box.values()].find(x=>x.client_reference_id===o.id);Object.assign(s,{payment_status:'paid',status:'complete',payment_intent:'pi_'+o.id,...change});const send=()=>hook(ev('checkout.session.completed',s));return{o,s,send};};
+ alerts=[];const a=await pay('Mismatch',{amount_total:1});await a.send();await a.send();assert.equal(alerts.length,1);assert.match(alerts[0].content,/ยอดที่จ่ายไม่ตรง/);assert.equal(alerts[0].embeds[0].fields[0].value,'`Mismatch`');assert.match(alerts[0].embeds[0].description,/\/admin#player-\d+\)$/);
+ alerts=[];await Z.db.prepare("CREATE TRIGGER t_block BEFORE UPDATE OF state ON players BEGIN SELECT RAISE(ABORT,'x'); END").run();const b=await pay('Stuck');await b.send();await b.send();await Z.db.prepare('DROP TRIGGER t_block').run();assert.equal(alerts.length,1);assert.match(alerts[0].content,/เพชรยังไม่เข้า/);
+ alerts=[];await b.send();assert.equal(alerts.length,0);const back=()=>hook(ev('charge.refunded',{refunded:true,payment_intent:b.s.payment_intent}));await back();await back();assert.equal(alerts.length,1);assert.match(alerts[0].content,/คืนเงินแล้ว/);
 });

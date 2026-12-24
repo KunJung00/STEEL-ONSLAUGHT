@@ -125,7 +125,7 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
     async 'POST admin/notify'(req, env) {
       const me = await boss(req, env); await limit(env.AUTH_LIMIT, 'notify:' + me.id);
       if (!canNotify(env)) throw new Fail(409, 'off', 'ยังไม่ได้ตั้ง DISCORD_WEBHOOK หรือ URL ไม่ถูกต้อง');
-      if (!await notify(env, 'ทดสอบการแจ้งเตือนจากหน้าผู้ดูแล')) throw new Fail(502, 'discord', 'Discord ไม่รับข้อความ ตรวจว่า webhook ยังอยู่');
+      if (!await notify(env, { content: 'ทดสอบการแจ้งเตือนจากหน้าผู้ดูแล' })) throw new Fail(502, 'discord', 'Discord ไม่รับข้อความ ตรวจว่า webhook ยังอยู่');
       return json({});
     },
     async 'GET admin/chat'(req, env) {
