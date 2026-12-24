@@ -139,7 +139,7 @@ function rect(x,y,w,d,a){
 const dist=(a,b)=>hyp(a.x-b.x,a.y-b.y);
 
 /* grid pathfinding: one distance field per goal cell */
-const C=2,fields=new Map(),opens=new Map();
+const C=2;let fields=new Map(),opens=new Map();
 const cell=(x,y)=>Math.max(0,Math.min(GH-1,(y-FIELD.y0)/C|0))*GW+Math.max(0,Math.min(GW-1,(x-FIELD.x0)/C|0));
 const mid=c=>({x:FIELD.x0+c%GW*C+1,y:FIELD.y0+(c/GW|0)*C+1});
 /* ความลึกเข้าไปในน้ำ: มากกว่า 0 คืออยู่ในน้ำ */
@@ -153,12 +153,12 @@ function openNear(x,y){
 }
 /* แยกชิ้นในสนามเป็นกำแพง ที่กำบัง และน้ำ ตามสภาพสนามตอนนี้ */
 function sortPieces(){const L={W:WALLS,C:COVER,T:WATER,X:[]};for(const k in L)L[k].length=0;for(const p of PIECES)L[STAGE&&p.evo||p.k].push(p.r);BLOCK.length=SIGHT.length=0;BLOCK.push(...WALLS,...COVER);SIGHT.push(...WALLS.filter(r=>PIECES[r.i].t!=='objective'));}
-function setStage(n){if(STAGE===n)return;STAGE=n;sortPieces();if(PIECES.some(p=>p.evo==='X')){solid=blockedGrid(.4);fields.clear();opens.clear();}}
+function setStage(n){if(STAGE===n)return;STAGE=n;sortPieces();if(PIECES.some(p=>p.evo==='X')){solid=blockedGrid(.4);fields=new Map();opens=new Map();}}
 /* type = ภารกิจ (cap, base, destroy, escort) แต่ละภารกิจมีผังของตัวเอง ถ้าไม่ระบุใช้ยึดจุด */
 function setMap(id,type){
  const m=MAPS.find(a=>a.id===id)||MAPS[0],k=TYPES[type]?type:'cap';if(MAP&&MAP.id===m.id&&MAP.type===k)return MAP;
  const D=LAYOUT[m.id],q=D[k],fill=(a,list)=>{a.length=0;a.push(...list);},at=p=>({x:p[0],y:p[1]}),SP=9;
- FIELD={x0:60-m.S/2,x1:60+m.S/2,y0:90-m.L/2,y1:90+m.L/2};GW=m.S/C;GH=m.L/C;fields.clear();opens.clear();
+ FIELD={x0:60-m.S/2,x1:60+m.S/2,y0:90-m.L/2,y1:90+m.L/2};GW=m.S/C;GH=m.L/C;fields=new Map();opens=new Map();
  const items=[...D.items,...q.items].map((p,i)=>q.fix&&q.fix[i]||p).map(([t,x,y,w,d,r,b,s,h,label])=>({t,x,y,w,d,r,b,s,h,label}));
  fill(PIECES,items.filter(p=>p.b!=='N').map((p,i)=>{const r=rect(p.x,p.y,p.w,p.d,p.r);r.i=i;return{t:p.t,k:p.b[0],r,item:p,...(p.b[1]?{evo:p.b[1]}:{})};}));
  STAGE=0;sortPieces();
@@ -1152,9 +1152,10 @@ function drillArmy(){
  return{field,reserve:[],cards:[],team:null};
 }
 /* ================= เล่นกับคน =================
-   สองเครื่องกับเซิร์ฟเวอร์จำลองการรบเดียวกันจาก seed กองทัพ และรายการคำสั่งที่มีเลขก้าวกำกับ (worker/room.js, js/online.js)
-   rules: แก้อะไรที่ทำให้ผลรบเปลี่ยน ต้องเพิ่มเลขนี้ npm test ตรวจให้ เครื่องที่ใช้เกมคนละรุ่นจะเข้าห้องไม่ได้ */
-const VERSUS={rules:1,step:.05,turn:4,prep:60};
+   เซิร์ฟเวอร์ (worker/room.js) จำลองการรบอยู่ที่เดียวด้วย Duel แล้วส่งให้แต่ละฝ่ายเฉพาะสิ่งที่ฝ่ายนั้นมีสิทธิ์เห็น
+   เครื่องผู้เล่น (js/online.js) เล่นภาพตามที่ได้รับด้วย open/play ไม่รู้ seed ทัพ สำรอง การ์ด หรือแผนของอีกฝ่าย
+   rules: แก้ผลรบหรือรูปแบบข้อความ ต้องเพิ่มเลขนี้ เครื่องที่ใช้เกมคนละรุ่นจะเข้าห้องไม่ได้ */
+const VERSUS={rules:2,step:.05,turn:4,prep:60};
 const Versus=(()=>{
  const list=a=>Array.isArray(a)&&a.length<=200,sum=a=>a.reduce((s,i)=>s+UNITS[i].cost,0),has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
  /* กองทัพจากเครื่องผู้เล่น: คืนสำเนาที่ถูกกติกา หรือ null */
@@ -1183,8 +1184,133 @@ const Versus=(()=>{
  function replay(setup,log,until){const G=start(setup);while(!G.over&&G.n<until)step(G,log);return G.over?result(G):null;}
  return{army,order,apply,start,step,hash,result,replay};
 })();
+
+/* ---------- ฝั่งเซิร์ฟเวอร์ ----------
+   ค่าของแผนที่เป็นตัวแปรร่วมของไฟล์ แต่หลายห้องอาจอยู่ใน isolate เดียวกัน จึงสลับค่าทั้งชุดก่อนเดินห้องอื่น */
+let OWNER=null;
+const LISTS=[SIDES,HIGHS,WALLS,COVER,WATER,BLOCK,PIECES,ROAD,SIGHT];
+function occupy(d){
+ if(OWNER===d)return;
+ if(OWNER)OWNER.land={v:[MAP,FIELD,GW,GH,solid,STAGE,fields,opens],lists:LISTS.map(a=>a.slice()),spawn:{...SPAWN},points:POINTS.map(p=>({...p})),axis:{...AXIS},hold:{...HOLD}};
+ const L=d.land;OWNER=d;d.land=null;if(!L)return;
+ [MAP,FIELD,GW,GH,solid,STAGE,fields,opens]=L.v;LISTS.forEach((a,i)=>{a.length=0;for(const v of L.lists[i])a.push(v);});
+ Object.assign(SPAWN,L.spawn);POINTS.forEach((p,i)=>Object.assign(p,L.points[i]));Object.assign(AXIS,L.axis);Object.assign(HOLD,L.hold);
+}
+const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
+/* สถานะย่อยที่ส่งเป็นบิต ลำดับต้องตรงกับ play() */
+const bitsOf=u=>(u.pin?1:0)|(u.flee>0?2:0)|(u.ready>0?4:0)|(u.hiding?8:0)|(u.revived?16:0)|(u.retake?32:0)|(u.shot>0?64:0)|(u.work>0?128:0);
+/* สิ่งที่ผู้เล่นคนหนึ่งเห็น จำค่าที่ส่งไปแล้วและส่งเฉพาะที่เปลี่ยน ตัวใหม่จึงได้ภาพเต็มเสมอ
+   ทหารอ้างด้วยเลขในฝ่ายตัวเอง บวก = พวกเรา ลบ = ศัตรู ก่อนปะทะไม่มีข้อมูลศัตรูหลุดไปแม้แต่จำนวนคน */
+class Sight{
+ constructor(G,side){this.G=G;this.side=side;this.last=new Map();this.g={};this.at=G.n;this.n={evo:0,world:0,called:0,booms:0};}
+ sees(u){return u.side===this.side||this.G.contact;}
+ ref(u){return!u||!this.sees(u)?0:u.side===this.side?u.no:-u.no;}
+ unit(u){
+  const v={x:r2(u.x),y:r2(u.y),d:r1(u.dir),h:r1(u.hp),D:u.dead?1:0,g:this.ref(u.tgt),b:this.ref(u.body),c:this.ref(u.pat),C:this.ref(u.claim),m:u.ammo,R:u.reloading>0?1:0,f:bitsOf(u)},o=this.last.get(u)||{},e={};let any=false;
+  for(const k in v)if(v[k]!==o[k]){e[k]=k==='D'&&u.dead?Math.max(.01,r2(u.dead)):k==='R'&&v.R?Math.max(.01,r2(u.reloading)):v[k];any=true;}
+  this.last.set(u,v);return any?e:null;
+ }
+ /* ticks = เหตุการณ์ของแต่ละก้าวตั้งแต่ส่งครั้งก่อน [ทหาร, เป้าที่ยิง, HP ที่ลด] */
+ frame(ticks=[]){
+  const G=this.G,T_=G.n>this.at?ticks.slice(this.at-G.n):[],me=this.side,C=G.plan[me],a=[],s=[],w=this.n,o={n:G.n};
+  this.at=G.n;o.e=T_.map(T=>T.filter(([u])=>this.sees(u)).map(([u,t,hp])=>{if(hp!==null&&this.last.has(u))this.last.get(u).h=hp;return[this.ref(u),t===null?0:t.t?this.ref(t):'P',hp];}));
+  for(const u of G.units){
+   if(!this.sees(u))continue;
+   if(!this.last.has(u))a.push([this.ref(u),u.t.id,{rng:r2(u.rng),spd:r2(u.spd),dps:r2(u.dps),def:r2(u.def),max:r2(u.max)},u.zone===undefined?0:1,this.unit(u)]);
+   else{const e=this.unit(u);if(e)s.push([this.ref(u),e]);}
+  }
+  if(a.length)o.a=a;if(s.length)o.u=s;
+  const g={t:r2(G.t),idx:G.idx,prog:r2(G.prog),back:r2(G.back),obj:r1(G.obj.hp),car:r2(G.car.s),ot:G.overtime?1:0,con:G.contact?1:0,lost:G.contact?[G.lost.att,G.lost.def]:[0,0],
+   plan:[C.name,r2(C.ready),r2(C.until),C.queued?1:0],post:G.post[me],wait:G.postReady[me],cards:Object.keys(G.cards[me]),rel:G.released[me]?1:0,strikes:G.strikes.map(q=>[r1(q.x),r1(q.y),q.r])},d={};let any=false;
+  for(const k in g){const j=JSON.stringify(g[k]);if(j!==this.g[k]){this.g[k]=j;d[k]=g[k];any=true;}}if(any)o.g=d;
+  const E=G.evo,W=G.world.log,K=G.strikes.called||[];
+  if(E.log.length>w.evo)o.evo=[w.evo,E.log.slice(w.evo),E.hit&&{x:E.hit.x,y:E.hit.y,t:r2(E.hit.t)},E.smoke];
+  if(W.length>w.world)o.world=W.slice(w.world).map(l=>[l.i,DAMAGE.indexOf(l.to)]);
+  if(K.length>w.called)o.called=[w.called,K.slice(w.called)];
+  if(G.booms.length>w.booms)o.booms=[w.booms,G.booms.slice(w.booms)];
+  this.n={evo:E.log.length,world:W.length,called:K.length,booms:G.booms.length};return o;
+ }
+}
+/* การรบหนึ่งรอบบนเซิร์ฟเวอร์ ห้องที่ถูกปลุกใหม่สร้างซ้ำจาก setup กับ log แล้วเดินให้ทันเวลาได้ผลเดิม */
+class Duel{
+ constructor(setup,log){this.log=log;this.eyes={};this.ticks=[];this.known=0;this.count={att:0,def:0};occupy(this);this.G=Versus.start(setup);this.enlist();}
+ enlist(){const U=this.G.units;for(;this.known<U.length;this.known++){const u=U[this.known];u.no=++this.count[u.side];u.was=r1(u.hp);}}
+ /* เดินถึงก้าวที่ n ห้ามมี await คั่น */
+ run(n){
+  const G=this.G;occupy(this);
+  while(!G.over&&G.n<n){
+   Versus.step(G,this.log);this.enlist();const T=[];
+   for(const u of G.units){const hp=r1(u.hp),hurt=hp<u.was;u.was=hp;if(u.flash||hurt)T.push([u,u.flash||null,hurt?hp:null]);u.flash=null;}
+   if(this.eyes.att||this.eyes.def)this.ticks.push(T);
+  }
+  return G.over?Versus.result(G):null;
+ }
+ /* ภาพเต็มสำหรับคนที่เพิ่งเข้าหรือกลับเข้ามา */
+ look(side){return(this.eyes[side]=new Sight(this.G,side)).frame();}
+ /* ส่วนที่เปลี่ยนตั้งแต่ครั้งก่อน ของทุกฝ่ายที่ดูอยู่ */
+ share(){const T=this.ticks,o={};this.ticks=[];for(const k in this.eyes)if(this.eyes[k].at<this.G.n)o[k]=this.eyes[k].frame(T);return o;}
+}
+
+/* ---------- ฝั่งผู้เล่น: ภาพของการรบที่เซิร์ฟเวอร์ส่งมา ----------
+   ได้ตัวแปร G หน้าตาเดียวกับการรบกับบอต แต่ไม่ได้คำนวณผลเอง ความคิดและคำพูดของทหารคิดจากภาพที่เห็น */
+const Replica=(()=>{
+ const unit=(G,k)=>k?G.refs.get(k)||null:null;
+ function add(G,[k,id,stat,zone,s]){
+  let u=G.refs.get(k);const side=k>0?G.me:G.me==='att'?'def':'att';
+  if(!u){u=makeUnit([Math.max(0,id)],id,side,s.x,s.y);u.persona=SoldierPersonality.make(side,id,zone?0:3,k);if(zone)u.zone=0;u.ready=u.flee=u.reloading=u.work=0;u.look=0;G.refs.set(k,u);G.units.push(u);}
+  Object.assign(u,stat);return u;
+ }
+ function put(G,u,s){
+  if('x'in s)u.x=s.x;if('y'in s)u.y=s.y;if('d'in s)u.dir=s.d;if('h'in s)u.hp=s.h;if('D'in s)u.dead=s.D;if('m'in s)u.ammo=s.m;if('R'in s)u.reloading=s.R;
+  if('g'in s)u.tgt=unit(G,s.g);if('b'in s)u.body=unit(G,s.b);if('c'in s)u.pat=unit(G,s.c);if('C'in s)u.claim=unit(G,s.C);
+  if('f'in s){const f=s.f;u.pin=!!(f&1);u.flee=f&2?1:0;u.ready=f&4?1:0;u.hiding=!!(f&8);u.revived=!!(f&16);u.retake=!!(f&32);u.shot=f&64?1:0;u.work=f&128?1:0;}
+ }
+ /* ส่วนที่ไม่ใช่ทหาร */
+ function field(G,o){
+  const g=o.g||{},me=G.me,C=G.plan[me];
+  if('t'in g)G.t=g.t;if('idx'in g)G.idx=g.idx;if('prog'in g)G.prog=g.prog;if('back'in g)G.back=g.back;if('obj'in g)G.obj.hp=g.obj;if('car'in g)Object.assign(G.car,carAt(g.car));if('ot'in g)G.overtime=!!g.ot;if('con'in g)G.contact=!!g.con;
+  if(g.lost)[G.lost.att,G.lost.def]=g.lost;if(g.plan)[C.name,C.ready,C.until,C.queued]=g.plan;if(g.post)G.post[me]=g.post;if(g.wait)G.postReady[me]=g.wait;if(g.cards)G.cards[me]=Object.fromEntries(g.cards.map(k=>[k,true]));
+  if(g.strikes){const c=G.strikes.called;G.strikes=g.strikes.map(([x,y,r])=>({x,y,r}));G.strikes.called=c;}
+  if(g.rel&&!G.released[me]){G.released[me]=true;G.reserve[me]=[];if(G.mind)G.mind.reinforce(me);}
+  if(o.evo){const[at,L,hit,smoke]=o.evo,e=G.evo;
+   for(const l of L.slice(Math.max(0,e.log.length-at))){e.log.push(l);if(l.k===1)e.cond=l.state==='on'?MAP.evo.one:null;else if(l.k===2&&l.state==='on'){e.stage=1;setStage(1);G.world.evolve(l.t);}}
+   e.hit=hit;e.smoke=smoke;}
+  for(const[i,to]of o.world||[])G.world.set(i,to,G.clock);
+  if(o.called)G.strikes.called=(G.strikes.called||[]).slice(0,o.called[0]).concat(o.called[1]);if(o.booms)G.booms.splice(o.booms[0],1e9,...o.booms[1]);
+ }
+ /* ภาพเต็ม: เริ่มรอบ หรือทับของเดิมเมื่อกลับเข้ามา ทหารตัวเดิมยังเป็นวัตถุเดิม */
+ function sync(G,o){
+  G.queue.length=0;G.n=o.n;G.clock=o.n*VERSUS.step;for(const a of o.a||[])add(G,a);for(const a of o.a||[])put(G,unit(G,a[0]),a[4]);field(G,o);
+  if(G.mind)G.mind.enlist();
+ }
+ /* m = {map, type, side, army, wager, s: ภาพเต็ม} */
+ function open({map,type,side,army,wager,s}){
+  setMap(map,type);const none={field:[],reserve:[],cards:[]},mine={...none,reserve:army.reserve},G=newBattle(type,side==='att'?mine:none,side==='def'?mine:none,!!wager,0);
+  G.army[side]=army.field.concat(army.reserve);Object.assign(G,{me:side,refs:new Map(),queue:[],n:0,clock:0});sync(G,s);mindOf(G);return G;
+ }
+ /* เล่นหนึ่งก้าวจากคิว คืน false เมื่อยังไม่มีภาพถัดไป ตำแหน่งส่งมาเป็นช่วง จึงเลื่อนทีละก้าวให้ถึงพอดีตอนจบช่วง */
+ function play(G){
+  let b=G.queue[0];while(b&&b.n<=G.n){G.queue.shift();b=G.queue[0];}if(!b)return false;const dt=VERSUS.step;
+  if(!b.go){b.go=b.n-G.n;b.k=0;for(const a of b.a||[])add(G,a);for(const a of b.a||[])put(G,unit(G,a[0]),a[4]);if(b.a&&G.mind)G.mind.enlist();
+   for(const u of G.units)u.moving=false;b.move=[];for(const[k,s]of b.u||[]){const u=unit(G,k);if(u&&('x'in s||'y'in s)){u.moving=!u.dead;b.move.push([u,((s.x??u.x)-u.x)/b.go,((s.y??u.y)-u.y)/b.go]);}}}
+  G.n++;G.clock+=dt;G.t=Math.max(0,G.t-dt);
+  for(const u of G.units){if(u.dead)u.dead+=dt;if(u.reloading>0)u.reloading=Math.max(1e-3,u.reloading-dt);}
+  for(const[u,x,y]of b.move){u.x+=x;u.y+=y;}
+  for(const[k,t,hp]of b.e[b.k]||[]){const u=unit(G,k);if(!u)continue;if(hp!==null){u.hp=hp;if(hp<=0&&!u.dead)u.dead=.001;}if(t)u.flash=t==='P'?POINTS[Math.min(G.idx,1)]:unit(G,t);}
+  if(++b.k>=b.go){for(const[k,s]of b.u||[]){const u=unit(G,k);if(u)put(G,u,s);}field(G,b);G.queue.shift();}
+  if(G.evo.smoke&&G.clock>=G.evo.smoke.until)G.evo.smoke=null;
+  const M=mindOf(G);
+  for(const u of G.units){
+   if(u.tgt&&!u.dead){if((u.look-=dt)<=0){u.look=.35;u.seen=[u.tgt];u.scan++;}}else if(u.seen.length)u.seen=[];
+   if(u.pat&&!u.dead)M.teams[u.side].claim('HEAL',u.pat,u,'HIGH');
+  }
+  {const c=G.car,w=Math.abs(sin(c.dir))>.7;CAR=G.type==='escort'?[c.x-(w?3.5:2),c.x+(w?3.5:2),c.y-(w?2:3.5),c.y+(w?2:3.5)]:null;}
+  M.step(dt);return true;
+ }
+ return{open,sync,play,end};
+})();
 setMap('desert','cap');
 /* gacha-core.js บนเซิร์ฟเวอร์อ่านรายชื่อทหารจากที่นี่ */
 globalThis.UNITS=UNITS;
 /* worker/room.js ใช้กติกาเล่นกับคนชุดเดียวกัน */
-Object.assign(globalThis,{VERSUS,Versus,MAPS,TYPES});
+Object.assign(globalThis,{VERSUS,Versus,Duel,MAPS,TYPES});

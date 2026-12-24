@@ -1,0 +1,10 @@
+# หัวข้อความปลอดภัยของไฟล์เกมทั้งหมด Cloudflare อ่านตอน deploy ไฟล์นี้ไม่ถูกเสิร์ฟ  /api/* ตั้งเองใน worker/index.js
+# เพิ่มสคริปต์หรือไฟล์จากโดเมนอื่นไม่ได้จนกว่าจะแก้ที่นี่
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' wss://steel-onslaught.kunjung.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin

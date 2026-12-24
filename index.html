@@ -47,7 +47,7 @@
    <div class="phead"><i class="ic" data-ic="eye"></i><span>ข่าวกรอง <b id="ilv"></b></span></div>
    <div id="intel"></div>
    <button class="btn sm" id="buyintel"></button>
-   <label class="tog" id="wagerbox"><input type="checkbox" id="wager">เดิมพันต่อเวลา<small class="wagerhint">เข้าช่วงต่อเวลาแล้วชนะ XP ×1.5<br>แพ้ไม่ได้ XP · แรงค์ +10 / −20 RP</small></label>
+   <label class="tog" id="wagerbox"><input type="checkbox" id="wager">เดิมพันต่อเวลา<small class="wagerhint">เล่นกับคน: เข้าต่อเวลาแล้วชนะ XP ×1.5<br>แพ้ไม่ได้ XP · แรงค์ +10 / −20 RP</small></label>
   </div>
  </div>
 
@@ -148,7 +148,7 @@
  <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกโหมด</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
  <nav class="list">
   <button class="btn" id="mcomp"><i class="ic" data-ic="star"></i><span>แมตช์จัดอันดับ<small>ชิง RP กับผู้เล่นฝีมือใกล้กัน</small></span></button>
-  <button class="btn" id="mbot"><i class="ic" data-ic="gear"></i><span>เล่นกับบอต<small>เล่นออฟไลน์ได้</small></span></button>
+  <button class="btn" id="mbot"><i class="ic" data-ic="gear"></i><span>เล่นกับบอต<small>ทดสอบทีม ไม่มีรางวัล</small></span></button>
   <button class="btn" id="mhuman"><i class="ic" data-ic="swords"></i><span>เล่นกับคนแบบทั่วไป<small>จับคู่ออนไลน์หรือชวนเพื่อน ไม่มีผลต่อแรงค์</small></span></button>
   <button class="btn" id="mdrill"><i class="ic" data-ic="info"></i><span>ฝึกเล่น<small>เพิ่งเริ่มเล่น? มีคนพาเล่นทีละขั้น</small></span></button>
  </nav>
@@ -222,7 +222,7 @@
   <button class="btn" id="pcontrols"><i class="ic" data-ic="camera"></i><span>การควบคุม</span></button>
   <button class="btn" id="pmenu"><i class="ic" data-ic="home"></i><span>เมนูหลัก</span></button>
  </nav>
- <p class="hint" data-in="battle"><span class="solo">เริ่มใหม่หรือ</span>ออกระหว่างรบไม่ได้รางวัล<span class="online">และนับเป็นแพ้</span></p>
+ <p class="hint" data-in="battle"><span class="solo">รบกับบอตไม่มีรางวัล ออกได้โดยไม่เสียอะไร</span><span class="online">ออกระหว่างรบไม่ได้รางวัลและนับเป็นแพ้</span></p>
 </div></div>
 
 <div id="settings" class="screen" hidden><div class="panel">
@@ -245,7 +245,7 @@
 <div id="bye" class="screen" hidden><div class="panel"><canvas class="px emblem" data-em="gold"></canvas><div>ปิดแท็บนี้เพื่อออกจากเกมได้เลย<br><span class="dim">ประวัติและการตั้งค่าบันทึกไว้แล้ว</span></div><button class="btn gold" data-back>กลับไปเล่นต่อ</button></div></div>
 
 <div id="boot"><img class="bootmark" src="assets/logo/logo.png" alt=""><div class="logo">STEEL<em>ONSLAUGHT</em></div><div class="dim">กำลังเตรียมฐานทัพ…</div></div>
-<div id="fatal" hidden><div class="logo" style="font-size:3rem">STEEL<em>ONSLAUGHT</em></div><p id="fatalmsg"></p><button class="btn gold" onclick="location.reload()">ลองใหม่</button></div>
+<div id="fatal" hidden><div class="logo" style="font-size:3rem">STEEL<em>ONSLAUGHT</em></div><p id="fatalmsg"></p><button class="btn gold" id="fatalgo">ลองใหม่</button></div>
 
 <script src="js/three.min.js"></script>
 <script src="js/sim.js"></script>

@@ -27,10 +27,10 @@ test('ชื่อซ้ำ ชื่อผิดรูป และคำขอ
 });
 test('คำขอข้ามเว็บถูกปฏิเสธ แม้มีคุกกี้',async()=>{const c=await join('Origin');for(const Origin of['https://other.kunjung.workers.dev','null'])assert.equal((await c.call('act',{action:'seen'},{Origin})).code,'origin');});
 test('ยอดอยู่บนเซิร์ฟเวอร์ ส่งยอดหรือเวลาปลอมไม่มีผล',async()=>{
- const c=await join('Money');assert.equal((await act(c,'start',{army:['Ridge','Jade']})).code,'owned');let r=await act(c,'summon',{banner:'recruit',count:10,ticket:999});assert.equal(r.result.results.length,10);assert.equal(typeof r.result.results[0].unit,'string');assert.equal(r.state.ticket,1);
+ const c=await join('Money');let r=await act(c,'summon',{banner:'recruit',count:10,ticket:999});assert.equal(r.result.results.length,10);assert.equal(typeof r.result.results[0].unit,'string');assert.equal(r.state.ticket,1);
  for(const a of['grant','constructor','__proto__',null])assert.equal((await act(c,a,{cash:1e9})).code,'item');assert.equal((await act(c,'summon',null)).status,409);
- await S.db.prepare("UPDATE players SET state=json_set(state,'$.owned.Jade',1) WHERE name='Money'").run();r=await act(c,'start',{army:['Ridge','Jade']});assert.equal(r.state.contract.Jade,2);assert.equal((await act(c,'finish',{id:r.result.id,win:true,at:0})).code,'battle');
- await S.db.prepare("UPDATE players SET state=json_set(state,'$.run.at',1) WHERE name='Money'").run();r=await act(c,'finish',{id:r.result.id,win:true});assert.deepEqual([r.result.cash,r.result.xp,r.state.cash],[500,100,500]);
+ /* รอบที่เล่นกับบอตไม่มีทางส่งผลเข้าเซิร์ฟเวอร์ แม้มีรอบค้างอยู่ */
+ await S.db.prepare("UPDATE players SET state=json_set(state,'$.run',json('{\"id\":1,\"at\":1,\"room\":\"Q1\"}')) WHERE name='Money'").run();for(const a of['start','finish','quit'])assert.equal((await act(c,a,{id:1,room:'Q1',army:['Ridge'],win:true})).code,'item');r=await c.call('me');assert.deepEqual([r.state.cash,r.state.xp,r.state.battles],[0,0,0]);
  for(const a of['versus','rank','apply'])assert.equal((await act(c,a,{result:'win'})).code,'item');assert.equal((await c.call('me')).state.rank.rp,0);
 });
 test('คำสั่งพร้อมกันไม่ทำให้ยอดเกินหรือหาย',async()=>{
@@ -49,7 +49,17 @@ test('ลบบัญชีต้องยืนยันรหัสผ่า�
 test('เดารหัสถี่ถูกจำกัด',async()=>{
  const T=await serve({assets:false});try{let n=0;for(let i=0;i<14;i++){const r=await fetch(new URL('/api/login',T.url),{method:'POST',headers:{Origin:T.url.origin},body:JSON.stringify({name:'target',key:B})});if(r.status===429)n++;await r.text();}assert.ok(n>=3,`${n}`);}finally{await T.mf.dispose();}
 });
+test('จำนวนเครื่องที่ล็อกอินค้างไว้มีเพดาน และคำตอบมีหัวข้อความปลอดภัย',async()=>{
+ const c=await join('Many');for(let i=0;i<12;i++)assert.equal((await client().call('login',{name:'Many',key:A})).status,200);assert.equal((await S.db.prepare("SELECT COUNT(*) AS n FROM sessions s JOIN players p ON p.id=s.player_id WHERE p.name='Many'").first()).n,10);assert.equal((await c.call('me')).status,401);
+ const r=await fetch(new URL('/api/board',S.url));await r.text();assert.equal(r.headers.get('x-content-type-options'),'nosniff');assert.match(r.headers.get('content-security-policy'),/default-src 'none'/);
+ /* ไม่บอกขนาดมาก่อนก็ต้องถูกตัด */
+ const big=await fetch(new URL('/api/login',S.url),{method:'POST',duplex:'half',headers:{Origin:S.url.origin},body:new ReadableStream({start(x){for(let i=0;i<40;i++)x.enqueue(new Uint8Array(1024).fill(65));x.close();}})});assert.equal(big.status,413);await big.text();
+});
+test('หน้าเว็บอยู่ใต้ CSP: ไม่มีสคริปต์ฝังในหน้าและไม่โหลดจากโดเมนอื่น',async()=>{
+ const fs=await import('node:fs'),read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8'),h=read('index.html');assert.ok(!/<script(?![^>]*\ssrc=)|\son[a-z]+=|javascript:/i.test(h));assert.ok(!/(?:src|href)="(?:https?:)?\/\//.test(h));assert.match(read('_headers'),/script-src 'self';/);
+ for(const f of fs.readdirSync(new URL('../js/',import.meta.url)).filter(f=>f!=='three.min.js'))assert.ok(!/\beval\(|new Function\(|innerHTML|insertAdjacentHTML|document\.write/.test(read('js/'+f)),f);
+});
 test('รายการไฟล์ขึ้นเว็บ',async()=>{
  const{allowed}=await import('../tools/build.mjs'),fs=await import('node:fs'),ok=allowed(fs.readFileSync(new URL('../.assetsignore',import.meta.url),'utf8'));
- for(const f of['index.html','js','js/sim.js','assets','assets/sfx','assets/logo'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
+ for(const f of['index.html','js','js/sim.js','_headers','assets','assets/sfx','assets/logo'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
 });

@@ -8,7 +8,7 @@ const read=f=>fs.readFileSync(new URL('../js/'+f,import.meta.url),'utf8');
 const {GachaConfig:C,GachaCore:K,UNITS}=vm.runInNewContext(read('sim.js')+read('rank-core.js').replace("'use strict';",'')+read('gacha-core.js').replace("'use strict';",'')+';({GachaConfig,GachaCore,UNITS})',{crypto:globalThis.crypto});
 const NOW=C.epoch+36e5,plain=v=>JSON.parse(JSON.stringify(v));
 const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
-function make(patch={},rng=seeded(1),clock={t:NOW}){let disk=plain({...K.fresh(),...patch});return{clock,get disk(){return disk;},p:K.localProvider({read:()=>disk&&plain(disk),write:s=>{disk=plain(s);return true;},now:()=>clock.t,rng})};}
+function make(patch={},rng=seeded(1),clock={t:NOW}){let disk=plain({...K.fresh(),...patch});return{clock,get disk(){return disk;},edit(f){const s=K.today(K.clean(plain(disk)),clock.t),r=f(s);disk=plain(s);return r;},p:K.localProvider({read:()=>disk&&plain(disk),write:s=>{disk=plain(s);return true;},now:()=>clock.t,rng})};}
 const code=(fn,c)=>assert.throws(fn,e=>e.code===c);
 
 test('ค่ากลางครบ โอกาสรวมเป็น 1 และทุกระดับมีทหาร',()=>{
@@ -57,7 +57,7 @@ test('แพ็คเกจ แลกเปลี่ยน และภารก
  const g=make({token:1000,gem:0});g.p.request('buy',{id:'free'});code(()=>g.p.request('buy',{id:'free'}),'claimed');code(()=>g.p.request('buy',{id:'ten'}),'gem');
  g.p.request('exchange',{item:'Jade'});assert.equal(g.disk.owned.Jade,1);assert.equal(g.disk.token,100);code(()=>g.p.request('exchange',{item:'Jade'}),'claimed');code(()=>g.p.request('exchange',{item:'Raven'}),'token');
  g.p.request('claim',{id:'login'});code(()=>g.p.request('claim',{id:'login'}),'claimed');code(()=>g.p.request('claim',{id:'win'}),'goal');
- for(let i=0;i<2;i++){const{id}=g.p.request('start',{army:['Ridge']});g.clock.t+=6e4;g.p.request('finish',{id,win:true});}g.p.request('claim',{id:'win'});assert.equal(g.disk.gem,60+C.battle.win.gem*2+160);assert.equal(g.disk.cash,C.battle.win.cash*2);
+ for(let i=0;i<2;i++)g.edit(s=>{K.versus.start(s,{army:['Ridge'],room:'Q'+i},g.clock.t);K.versus.finish(s,{room:'Q'+i,foe:i+1,win:true},g.clock.t);});g.p.request('claim',{id:'win'});assert.equal(g.disk.gem,60+C.battle.win.gem*2+160);assert.equal(g.disk.cash,C.battle.win.cash*2);
  g.clock.t+=864e5;g.p.request('buy',{id:'free'});g.p.request('claim',{id:'login'});code(()=>g.p.request('claim',{id:'win'}),'goal');
 });
 test('ข้อมูลที่เสียกลับเป็นค่าที่ใช้ได้ และบันทึกไม่ได้ก็ยังเล่นต่อได้',()=>{

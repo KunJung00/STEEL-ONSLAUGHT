@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fatal(msg){$('boot').hidden=true;$('fatalmsg').textContent=msg;$('fatal').hidden=false;throw new Error(msg);}
+$('fatalgo').onclick=()=>location.reload();
 if(typeof THREE==='undefined')fatal('โหลดเอนจิน 3D ไม่สำเร็จ ลองโหลดเกมใหม่');
 function el(tag,cls,...kids){const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids.filter(k=>k!==null&&k!==undefined&&k!==false));return e;}
 
@@ -2097,9 +2098,7 @@ function menuTroops(){me='att';foe='def';preview=newBattle('cap',{field:MENU_CAS
 $('mplay').onclick=()=>open_('mode');$('mbot').onclick=()=>open_('mission');
 $('msettings').onclick=$('mgear').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('mexit').onclick=()=>{open_('bye');window.close();};
 $('pausebtn').onclick=openPause;$('presume').onclick=resume;$('psettings').onclick=()=>{setTab='gfx';drawSettings();open_('settings');};$('pcontrols').onclick=()=>{setTab='ctl';drawSettings();open_('settings');};
-/* ออกระหว่างรบไม่ได้รางวัล สัญญาที่ใช้ไปแล้วไม่คืน */
-const leaveBattle=fn=>()=>{if(!net&&phase==='battle')Account.quit();fn();};
-guard($('prestart'),leaveBattle(()=>beginPrep(battleType,me,MAP.id)));guard($('pmenu'),leaveBattle(mainMenu));
+guard($('prestart'),()=>beginPrep(battleType,me,MAP.id));guard($('pmenu'),()=>mainMenu());
 
 /* ---------- เลือกภารกิจ ---------- */
 /* คำอธิบายแยกตามฝ่ายที่ผู้เล่นเลือก ฝ่ายป้องกันเห็นเป้าหมายของตัวเอง */
@@ -2124,6 +2123,8 @@ $('start').onclick=()=>beginPrep(type==='rand'?Object.keys(TYPES)[Math.random()*
 const SIDE={att:'ฝ่ายบุก',def:'ฝ่ายป้องกัน'};
 const ICOST=[0,50,150,300];
 const placed=()=>army.field.length;
+/* จำนวนแมตช์ที่ทหารคนนี้ลงรอบนี้ได้ รบกับบอตและห้องเพื่อนไม่ใช้สัญญา มีทหารก็ลงได้เสมอ */
+const fit=u=>net&&!net.free?Account.matches(u):Account.has(u)?Infinity:0;
 const cost=list=>list.reduce((s,i)=>s+UNITS[i].cost,0);
 const cardCost=a=>(a.cards||[]).reduce((s,k)=>s+SUPPORT[k].cost,0);
 const spent=()=>cost(army.field)+cost(army.reserve)+cardCost(army)+ICOST[intel];
@@ -2146,7 +2147,7 @@ function startPrep(t,side){
  else if(!net&&!load('guided')){store('guided',true);openGuide();}
 }
 function place(id){
- const u=UNITS[id];if(!Account.has(u))return toast(`ยังไม่มี ${u.name} สุ่มจากกาชาเพื่อปลดล็อก`);if(!Account.matches(u)){openInfo(id,null);return toast(`${u.name} หมดสัญญา จ่ายเงินเดือนก่อนลงรบ`);}
+ const u=UNITS[id];if(!Account.has(u))return toast(`ยังไม่มี ${u.name} สุ่มจากกาชาเพื่อปลดล็อก`);if(!fit(u)){openInfo(id,null);return toast(`${u.name} หมดสัญญา จ่ายเงินเดือนก่อนลงรบ`);}
  if(spent()+u.cost>BUDGET)return toast('งบไม่พอ');
  if(toReserve){if(cost(army.reserve)+u.cost>RES_MAX)return toast(`สำรองได้ไม่เกิน ${RES_MAX}`);army.reserve.push(id);}
  else army.field.push(id);
@@ -2180,7 +2181,7 @@ function refresh(){
  toggles($('dest'),[['f','ลงสนาม','deploy'],['r','สำรอง','reserve','res']],()=>toReserve?'r':'f',v=>toReserve=v==='r');
  toggles($('filters'),[['all','','all'],...Object.keys(ROLE).map(r=>[r,'',r])],()=>filter,v=>filter=v);$('filters').firstChild.title='ทั้งหมด';$('filters').firstChild.setAttribute('aria-label','ทั้งหมด');
  /* แสดงเฉพาะทหารที่มี ซ่อนด้วย hidden เพราะลำดับการ์ดต้องตรงกับ UNITS */
- let shown=0;[...$('cards').children].forEach((c,i)=>{const pact=Account.matches(UNITS[i]),n=pact?available(i):0;c.hidden=!Account.has(UNITS[i])||filter!=='all'&&UNITS[i].role!==filter||!!teamSel&&UNITS[i].team!==teamSel;shown+=!c.hidden;c.classList.toggle('none',!n);c.classList.toggle('out',!pact);c.querySelector('.qty').replaceChildren('×'+n,pact===Infinity?'':el('small','',pact?`สัญญา ${pact}`:'หมดสัญญา'));});$('cards').classList.toggle('empty',!shown);
+ let shown=0;[...$('cards').children].forEach((c,i)=>{const pact=fit(UNITS[i]),n=pact?available(i):0;c.hidden=!Account.has(UNITS[i])||filter!=='all'&&UNITS[i].role!==filter||!!teamSel&&UNITS[i].team!==teamSel;shown+=!c.hidden;c.classList.toggle('none',!n);c.classList.toggle('out',!pact);c.querySelector('.qty').replaceChildren('×'+n,pact===Infinity?'':el('small','',pact?`สัญญา ${pact}`:'หมดสัญญา'));});$('cards').classList.toggle('empty',!shown);
  $('money').textContent=`${spent().toLocaleString()} / ${BUDGET.toLocaleString()}`;$('moneybar').style.width=spent()/BUDGET*100+'%';
  $('fielded').textContent=`ในสนาม ${placed()} คน`;$('resmoney').textContent=`สำรอง ${res} / ${RES_MAX}`;
  $('rchips').replaceChildren(...(army.reserve.length?groupChips(army.reserve,id=>{army.reserve.splice(army.reserve.indexOf(id),1);refresh();}):[el('span','hint','ยังไม่มีหน่วยสำรอง')]));
@@ -2210,7 +2211,7 @@ function advice(){
  if(all.length<8)return'ทัพยังเล็ก ควรมีในสนาม 12 คนขึ้นไป';
  if(!has('med'))return'ยังไม่มีแพทย์ ควรมี 2–3 คน คนล้มจะได้ลุกกลับมา';
  if(has('inf')+has('hvy')+has('gre')<all.length*.45)return'แนวหน้าบาง ควรมีทหารราบหรือหนักราวครึ่งทัพ';
- if(!has('run')&&UNITS.some(u=>u.role==='run'&&Account.matches(u)))return'ลองใส่หน่วยล้วงหลัง 2–3 คน ไว้เก็บซุ่มยิงกับแพทย์ศัตรู';
+ if(!has('run')&&UNITS.some(u=>u.role==='run'&&fit(u)))return'ลองใส่หน่วยล้วงหลัง 2–3 คน ไว้เก็บซุ่มยิงกับแพทย์ศัตรู';
  return army.reserve.length?'ทัพครบแล้ว แตะทหารในสนามเพื่อถอนออกได้':'ลองกันหน่วยสำรองไว้ปล่อยกลางศึก';
 }
 /* สูตร: [ชื่อ, คำอธิบาย, ลำดับประเภทที่วนซื้อ] */
@@ -2226,7 +2227,7 @@ function preset(key){
  const t=pool(),cards=army.cards.slice(),next={field:[],reserve:[],cards},seq=PRESETS[key][2],used={};
  let money=BUDGET-ICOST[intel]-cardCost(next),res=0,miss=0;
  /* รอบฝึกใช้ T1 เสมอ จังหวะปะทะจึงตรงกับบทสอนไม่ว่าสะสมใครไว้ */
- const free=kind=>ofKind(kind,t).filter(u=>drill?u.tier===1:Account.matches(u));
+ const free=kind=>ofKind(kind,t).filter(u=>drill?u.tier===1:fit(u));
  const take=kind=>{let L=free(kind);if(!L.length)L=free(kind=STAND_IN[CLASSES[kind][0]]);const price=CLASSES[kind][2];if(!L.length||price>money)return null;const n=used[kind]=(used[kind]||0)+1;return L[(n-1)%L.length];};
  for(const kind of['Veteran Rifleman','Rifleman','Rifleman','Aidman']){const u=res<500&&take(kind);if(u){next.reserve.push(u.id);res+=u.cost;money-=u.cost;}}
  for(let i=0;miss<seq.length;i++){const u=take(seq[i%seq.length]);if(u){next.field.push(u.id);money-=u.cost;miss=0;}else miss++;}
@@ -2243,7 +2244,7 @@ function drawGuide(){
   head('ตัวไหนทำอะไร ควรมีกี่คน'),...ROLE_TIPS.map(([r,d,n])=>row(r,ROLE[r],d,n)),
   head('หมู่สั่งการ'),el('p','hint','หมู่หน้า (ทหารราบ หนัก ระเบิด) หมู่หลัง (ซุ่มยิง แพทย์) หมู่วิ่ง (ล้วงหลัง) ระหว่างรบแตะปุ่มหมู่แล้วแตะจุดในสนามหรือแผนที่ย่อ แตะปุ่มเดิมอีกครั้งเพื่อคืนให้ AI'),
   head('การ์ดเสริม (ซื้อด้วยงบ ใช้ครั้งเดียว)'),...Object.entries(SUPPORT).map(([k,c])=>row(SUPICON[k],c.n,c.d,String(c.cost))),
-  head('เงินเดือนและสัญญา'),el('p','hint',`ทหาร T2 ขึ้นไปต้องสุ่มหรือแลกมาก่อน แล้วลงรบได้คนละ ${GachaConfig.contract.free} แมตช์ หมดแล้วต้องจ่ายเงินเดือนในหน้าข้อมูลทหารเพื่อจ้างต่อ ${GachaConfig.contract.add} แมตช์ T1 ลงได้ไม่จำกัด เงินได้จากการรบ ใช้ซื้อตั๋วสุ่มทหารได้ด้วย ออกระหว่างรบนับเป็นแพ้`),
+  head('เงินเดือนและสัญญา'),el('p','hint',`ทหาร T2 ขึ้นไปต้องสุ่มหรือแลกมาก่อน แล้วลงรบได้คนละ ${GachaConfig.contract.free} แมตช์ หมดแล้วต้องจ่ายเงินเดือนในหน้าข้อมูลทหารเพื่อจ้างต่อ ${GachaConfig.contract.add} แมตช์ T1 ลงได้ไม่จำกัด สัญญาใช้เฉพาะแมตช์จัดอันดับและจับคู่กับคน ซึ่งเป็นทางเดียวที่ได้เงิน เพชร และ XP รบกับบอตไว้ทดสอบทีม ไม่มีรางวัลและไม่ใช้สัญญา`),
   head('เผ่า (เลือกในหน้าเลือกภารกิจ)'),el('p','hint',Object.entries(BONUS_TEXT).map(([k,v])=>`${k}: ${v}`).join(' · ')),
   head('การมองเห็น'),el('p','hint','ก่อนปะทะจะไม่เห็นศัตรู และทุกคนวิ่งเร็วกว่าปกติ เมื่อมีใครเจอกันจะเห็นทั้งสนาม'));
 }
@@ -2265,14 +2266,13 @@ function startBattle(){
  G=net?net.start():newBattle(battleType,me==='att'?army:enemy,me==='def'?army:enemy,me==='att'?wager:(SEED===null?Math.random():seeded(SEED)())<.3,SEED===null?undefined:SEED);
  {const mine=preview?preview.units.filter(u=>u.slot):[];director.reset();G.units.filter(u=>u.side===me).forEach((u,i)=>mine[i]&&mine[i].t===u.t&&handNode(mine[i],u));for(const n of nodes.values())n.homeDir=undefined;}
  if(!net)G.bot[foe]=true;
- if(!net&&!drill)Account.begin([...new Set(army.field.concat(army.reserve))].map(i=>UNITS[i].name),me==='att'&&wager,MAP.id).then(r=>{if(r.quit)toast('รอบก่อนออกกลางคัน จึงไม่ได้รับรางวัล');},e=>toast(`รอบนี้ไม่ได้รางวัล: ${e.message}`));
  setPhase('battle');preview=null;picked=null;acc=0;overview();inset();ordersInit();
  const list=G.reserve[me],has=list.length>0;$('reserve').hidden=!has;document.body.classList.toggle('has-reserve',has);
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
   $('rroles').replaceChildren(...Object.keys(ROLE).map(r=>[r,list.filter(i=>UNITS[i].role===r).length]).filter(a=>a[1]).map(([r,n])=>{const c=el('span','chip',icon(r),el('span','rn',ROLE[r]),`×${n}`);c.title=ROLE[r];return c;}));}
  seenIdx=0;seenBoom=0;seenCall=0;seenContact=false;armed=null;sfx('battle');if(drill)drill.battle();
 }
-/* คำสั่งทุกอย่างของผู้เล่นผ่านที่นี่ เล่นกับคนคำสั่งไปเซิร์ฟเวอร์ก่อน แล้วมีผลพร้อมกันทั้งสองเครื่อง */
+/* คำสั่งทุกอย่างของผู้เล่นผ่านที่นี่ เล่นกับคนคำสั่งไปทำที่เซิร์ฟเวอร์ แล้วเห็นผลจากภาพที่ส่งกลับมา */
 const command=c=>net?net.order(c):Versus.apply(G,me,c);
 /* ---------- คำสั่งหมู่และการ์ดเสริม: แตะปุ่มให้พร้อม แล้วแตะจุดหมาย ---------- */
 let armed=null,seenBoom=0,seenCall=0,seenContact=false;
@@ -2402,7 +2402,7 @@ function finish(noTroops){
  $('goals').replaceChildren(...goals.map(([n,k])=>el('div','',icon(k?'check':'x',k?'good':'bad'),n)));
  const mmss=`${time/60|0}:${String(time%60).padStart(2,'0')}`;
  $('cells').replaceChildren(...[[left,'ทหารที่เหลือ'],[lost,'ทหารที่เสีย'],[kills,'ศัตรูที่กำจัด'],[mmss,'เวลาที่ใช้']].map(([v,n])=>el('div','',el('b','',String(v)),n)));
- if(drill)drill.report(win);else AccountUI.reward(()=>net?net.gain():noTroops?null:Account.settle(win,!!g.wentOT||g.why==='หมดเวลา'));
+ if(drill)drill.report(win);else AccountUI.reward(net&&(()=>net.gain()));
  setIcon($('again').firstChild,win?'play':'rr');$('again').disabled=false;$('again').lastElementChild.textContent=net?net.ranked?'หาคู่ใหม่':'เล่นอีกครั้ง':drill?win?'เล่นกับบอต':'ฝึกอีกครั้ง':win?'เล่นต่อ':'ลองอีกครั้ง';$('again').onclick=net?net.again:win?()=>{mainMenu();open_('mission');}:()=>beginPrep(battleType,me,MAP.id);
  $('motes').replaceChildren(...Array.from({length:26},()=>{const i=el('i');i.style.cssText=`left:${rr(0,100)}%;animation-duration:${rr(5,12)}s;animation-delay:${-rr(0,12)}s`;return i;}));
  if(!drill){hist.unshift({at:Date.now(),...(net?{foe:net.foe}:{}),map:MAP.id,type:battleType,side:me,win,why,idx,lost,kills,time});hist.length=Math.min(hist.length,30);store('history',hist);}

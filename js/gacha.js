@@ -93,7 +93,7 @@ class SummonController{
   if(this.busy)return;const s=GachaService.state(),q=GachaCore.quote(s,count);
   if(!q.short)return this.start(count,false);
   if(q.gem<=s.gem)return this.ui.confirm('ตั๋วไม่พอ',[el('p','',`ใช้ตั๋ว ${q.ticket} ใบ และใช้เพชรแทนตั๋วที่ขาด ${q.short} ใบ`),GachaUI.price({ticket:q.ticket,gem:q.gem})],'ใช้เพชรและสุ่ม',()=>this.start(count,true));
-  sfx('error');this.ui.confirm('ตั๋วและเพชรไม่พอ',[el('p','',`การสุ่ม ${count} ครั้งใช้ตั๋ว ${q.need} ใบ หรือเพชรใบละ ${GachaConfig.gemPerTicket}`),el('p','dim','ได้เพชรจากการรบและภารกิจ และรับตั๋วฟรีได้ทุกวันในหน้าแพ็คเกจ')],'ไปหน้าภารกิจ',()=>this.ui.go('mission'));
+  sfx('error');this.ui.confirm('ตั๋วและเพชรไม่พอ',[el('p','',`การสุ่ม ${count} ครั้งใช้ตั๋ว ${q.need} ใบ หรือเพชรใบละ ${GachaConfig.gemPerTicket}`),el('p','dim','ได้เพชรจากการเล่นกับคนและภารกิจ และรับตั๋วฟรีได้ทุกวันในหน้าแพ็คเกจ')],'ไปหน้าภารกิจ',()=>this.ui.go('mission'));
  }
  async start(count,gems){
   if(this.busy)return;this.busy=true;const my=++this.id;let r;
@@ -188,7 +188,7 @@ const GachaScreen=(()=>{
     el('div','ggrid units',...L.map(u=>{const own=s.owned[u.name],c=X.unit[u.tier],b=el('button','btn sm'+(!own&&s.token>=c?' gold':''),own?`มีแล้ว ×${own}`:price({token:c}));b.disabled=!!own||s.token<c;b.setAttribute('aria-label',own?`${u.name} มีแล้ว`:`แลก ${u.name} ใช้ ${c} เหรียญ`);b.onclick=()=>run('exchange',{item:u.name},()=>`ได้รับ ${u.name}`);
      return tierStyle(item('unit',own,el('span','art',portrait(u.id,true)),el('strong','',u.name),el('small','dim',`${u.kind} · ${u.team}`),b),u.tier);}))];},
   mission(s){const row=m=>{const p=GachaCore.progress(s,m),got=GachaCore.claimed(s,m),ok=!got&&p>=m.goal,b=el('button','btn sm'+(ok?' gold':''),got?'รับแล้ว':ok?'รับรางวัล':'ยังไม่ครบ');b.disabled=!ok;b.onclick=()=>run('claim',{id:m.id},()=>'รับรางวัลแล้ว');const f=el('i');f.style.width=p/m.goal*100+'%';return el('div','gmis'+(got?' off':''),el('div','',el('b','',m.n),el('div','seg gold',f)),el('span','num',`${p}/${m.goal}`),price(m),b);};
-   return[el('h2','','ภารกิจ'),el('p','dim',`ชนะการรบได้ ${C.battle.win.gem} เพชร กับเงิน ${C.battle.win.cash} แพ้ได้ ${C.battle.lose.gem} เพชร กับเงิน ${C.battle.lose.cash}`),el('b','goldt','ประจำวัน'),...C.missions.filter(m=>m.daily).map(row),el('b','goldt','สะสม'),...C.missions.filter(m=>!m.daily).map(row)];}
+   return[el('h2','','ภารกิจ'),el('p','dim',`แมตช์จัดอันดับและจับคู่กับคน ชนะได้ ${C.battle.win.gem} เพชร กับเงิน ${C.battle.win.cash} แพ้ได้ ${C.battle.lose.gem} เพชร กับเงิน ${C.battle.lose.cash}`),el('b','goldt','ประจำวัน'),...C.missions.filter(m=>m.daily).map(row),el('b','goldt','สะสม'),...C.missions.filter(m=>!m.daily).map(row)];}
  };
  function drawPage(){const y=page.scrollTop;page.replaceChildren(el('div','gin2',...PAGES[tab](GachaService.state())));page.scrollTop=y;}
  function go(k){if(ui.ctl.busy)return;if(k!==tab){tab=k;sfx('click');page.scrollTop=0;}refresh();}

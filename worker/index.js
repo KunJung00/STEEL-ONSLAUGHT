@@ -7,11 +7,13 @@ import { change, parse } from './store.js';
 export { Lobby, Room } from './room.js';
 
 const { GachaCore: K, RankCore: R, RankConfig, VERSUS, MAPS, TYPES } = globalThis;
-const DAY = 864e5, SESSION_DAYS = 30, COOKIE = '__Host-so', PAGE = 20, PAGES = 500, FRIENDS = 100, MAX_BODY = 16384;
+const DAY = 864e5, SESSION_DAYS = 30, SESSIONS = 10, COOKIE = '__Host-so', PAGE = 20, PAGES = 500, FRIENDS = 100, MAX_BODY = 16384;
 /* อังกฤษ ไทย ตัวเลข และ _ เท่านั้น ชื่อที่หน้าตาเหมือนกันแต่คนละอักษรจึงปลอมกันไม่ได้ */
 const NAME = /^[A-Za-z0-9_\u0E01-\u0E3A\u0E40-\u0E4E\u0E50-\u0E59]{3,16}$/, KEY = /^[0-9a-f]{64}$/;
 
 class Fail extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
+/* ตอบเฉพาะ JSON หน้าอื่นฝังหรืออ่านเป็นอย่างอื่นไม่ได้ */
+const GUARD = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Strict-Transport-Security': 'max-age=31536000', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin' };
 const badLogin = () => new Fail(401, 'login', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
 
 const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -26,16 +28,24 @@ const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => ALPHA[b & 31]).join('').replace(/.{5}(?=.)/g, '$&-');
 const plainCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { ...GUARD, ...headers } });
 const cookie = (v, age) => ({ 'Set-Cookie': `${COOKIE}=${v}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict` });
 const tokenOf = req => new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.get('Cookie') || '')?.[1];
 
 async function body(req) {
   if (+req.headers.get('Content-Length') > MAX_BODY) throw new Fail(413, 'size', 'ข้อมูลใหญ่เกินไป');
-  const t = await req.text();
-  if (t.length > MAX_BODY) throw new Fail(413, 'size', 'ข้อมูลใหญ่เกินไป');
+  /* อ่านทีละส่วนและหยุดทันทีที่เกิน เพราะ Content-Length ไม่ส่งมาก็ได้ */
+  let t = '', size = 0; const d = new TextDecoder();
+  if (req.body) for await (const c of req.body) { if ((size += c.byteLength) > MAX_BODY) throw new Fail(413, 'size', 'ข้อมูลใหญ่เกินไป'); t += d.decode(c, { stream: true }); }
   try { const o = JSON.parse(t); if (o && typeof o === 'object') return o; } catch { /* ตอบเหมือนกันด้านล่าง */ }
   throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+}
+const ipOf = req => req.headers.get('CF-Connecting-IP') || '';
+/* แฮชของเครือข่ายผู้เล่น IPv6 ใช้ 64 บิตแรกเพราะหนึ่งบ้านได้ทั้งช่วง ใช้กันจับคู่กับบัญชีของตัวเอง ไม่ลงฐานข้อมูล */
+async function netOf(req) {
+  const ip = ipOf(req); if (!ip || ip === '127.0.0.1' || ip === '::1') return '';
+  let net = ip; if (ip.includes(':')) { const [a, b] = ip.split('::'), A = a ? a.split(':') : [], B = b ? b.split(':') : []; net = (b === undefined ? A : [...A, ...Array(Math.max(0, 8 - A.length - B.length)).fill('0'), ...B]).slice(0, 4).map(x => parseInt(x, 16) || 0).join(':'); }
+  return (await sha('net:' + net)).slice(0, 24);
 }
 async function limit(rule, key) { if (!(await rule.limit({ key })).success) throw new Fail(429, 'slow', 'ทำรายการถี่เกินไป รอหนึ่งนาทีแล้วลองใหม่'); }
 /* จำกัดทั้งตาม IP และตามชื่อ การเดารหัสของคนเดียวจากหลายเครื่องจึงถูกจำกัดด้วย */
@@ -43,7 +53,7 @@ async function credentials(req, env, secret = 'key') {
   const b = await body(req), name = String(b.name ?? '').normalize('NFC');
   if (!NAME.test(name)) throw new Fail(400, 'name', 'ชื่อผู้ใช้ต้องยาว 3–16 ตัว ใช้ได้เฉพาะไทย อังกฤษ ตัวเลข และ _');
   if (!KEY.test(b[secret])) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
-  await limit(env.AUTH_LIMIT, 'ip:' + (req.headers.get('CF-Connecting-IP') || '-'));
+  await limit(env.AUTH_LIMIT, 'ip:' + (ipOf(req) || '-'));
   await limit(env.AUTH_LIMIT, 'name:' + name.toLowerCase());
   return { ...b, name, id: name.toLowerCase() };
 }
@@ -52,7 +62,8 @@ async function openSession(env, id) {
   const token = random(32), now = Date.now();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
-    env.DB.prepare('INSERT INTO sessions (token, player_id, expires_at) VALUES (?, ?, ?)').bind(await sha(token), id, now + SESSION_DAYS * DAY)
+    env.DB.prepare('INSERT INTO sessions (token, player_id, expires_at) VALUES (?, ?, ?)').bind(await sha(token), id, now + SESSION_DAYS * DAY),
+    env.DB.prepare(`DELETE FROM sessions WHERE player_id = ?1 AND token NOT IN (SELECT token FROM sessions WHERE player_id = ?1 ORDER BY expires_at DESC LIMIT ${SESSIONS})`).bind(id)
   ]);
   return cookie(token, SESSION_DAYS * 86400);
 }
@@ -77,7 +88,7 @@ const ROUTES = {
   async 'POST login'(req, env) {
     const c = await credentials(req, env), row = await byName(env, c.id);
     if (!row || !same(row.pass, await seal(row.salt, c.key))) throw badLogin();
-    return json({ name: row.name, state: parse(row) }, 200, await openSession(env, row.id));
+    return json({ name: row.name, state: K.pub(parse(row)) }, 200, await openSession(env, row.id));
   },
   /* ตั้งรหัสใหม่ด้วยรหัสกู้คืน รหัสกู้คืนใช้ได้ครั้งเดียว และทุกเครื่องที่ล็อกอินอยู่หลุดหมด */
   async 'POST recover'(req, env) {
@@ -87,7 +98,7 @@ const ROUTES = {
       .bind(salt, await seal(salt, c.key), await seal(salt, plainCode(code)), row.id, row.recovery).run();
     if (!done.meta.changes) throw new Fail(401, 'code', 'ชื่อผู้ใช้หรือรหัสกู้คืนไม่ถูกต้อง');
     await env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id).run();
-    return json({ name: row.name, state: parse(row), code }, 200, await openSession(env, row.id));
+    return json({ name: row.name, state: K.pub(parse(row)), code }, 200, await openSession(env, row.id));
   },
   async 'POST logout'(req, env) {
     const t = tokenOf(req);
@@ -108,7 +119,7 @@ const ROUTES = {
     ]);
     return json({}, 200, cookie('', 0));
   },
-  async 'GET me'(req, env) { const row = await player(req, env); return json({ name: row.name, state: parse(row) }); },
+  async 'GET me'(req, env) { const row = await player(req, env); await limit(env.ACT_LIMIT, 'get:' + row.id); return json({ name: row.name, state: K.pub(parse(row)) }); },
   /* ทุกคำสั่งที่เปลี่ยนยอด บันทึกได้เมื่อ rev ยังไม่เปลี่ยนเท่านั้น ถ้าชนกันให้อ่านใหม่แล้วทำอีกครั้ง */
   async 'POST act'(req, env) {
     const row = await player(req, env), b = await body(req);
@@ -116,7 +127,7 @@ const ROUTES = {
     try {
       const { result, state } = await change(env, row.id, s => K.act(s, b.action, b.data, Date.now(), K.secureRandom), row);
       /* ส่งทหารเป็นชื่อ เกมค้นข้อมูลเองจากรายชื่อของตัวเอง */
-      return json({ result: JSON.parse(JSON.stringify(result, (k, v) => k === 'unit' ? v.name : v)), state });
+      return json({ result: JSON.parse(JSON.stringify(result, (k, v) => k === 'unit' ? v.name : v)), state: K.pub(state) });
     } catch (e) { if (typeof e.code === 'string') throw new Fail(409, e.code, e.message); throw e; }
   },
   /* หาห้องเล่นกับคน: quick = จับคู่ทั่วไป, ranked = จับคู่จัดอันดับ, create = ห้องส่วนตัว, join = เข้าด้วยรหัส  ตอบรหัสห้องให้ไปต่อที่ GET room */
@@ -124,11 +135,10 @@ const ROUTES = {
     const row = await player(req, env), b = await body(req);
     await limit(env.ACT_LIMIT, 'id:' + row.id);
     if (b.rules !== VERSUS.rules) throw new Fail(409, 'rules', 'เกมในเครื่องเป็นคนละรุ่นกับเซิร์ฟเวอร์ โหลดหน้าใหม่แล้วลองอีกครั้ง');
-    if (b.mode === 'quick') return json({ code: await ctx.exports.Lobby.getByName('main').pair('Q' + random(8).toUpperCase(), row.id) });
-    /* ห้องจัดอันดับเข้าได้เฉพาะคนที่คิวส่งมา รู้รหัสห้องอย่างเดียวเข้าไม่ได้ จึงนัดคู่กันเองไม่ได้ */
-    if (b.mode === 'ranked') {
-      const rp = R.rating(parse(row).rank);
-      for (let i = 0; i < 4; i++) { const code = await ctx.exports.Lobby.getByName('main').pair('R' + random(8).toUpperCase(), row.id, rp, Date.now()); if (await ctx.exports.Room.getByName(code).admit(code, row.id)) return json({ code }); }
+    /* ห้องจากคิวเข้าได้เฉพาะคนที่คิวส่งมา รู้รหัสห้องอย่างเดียวเข้าไม่ได้ จึงนัดคู่กันเองไม่ได้ */
+    if (b.mode === 'ranked' || b.mode === 'quick') {
+      const ranked = b.mode === 'ranked', s = parse(row), rp = ranked ? R.rating(s.rank) : null, net = await netOf(req), avoid = ranked ? K.worn(s) : [];
+      for (let i = 0; i < 4; i++) { const code = await ctx.exports.Lobby.getByName('main').pair((ranked ? 'R' : 'Q') + random(8).toUpperCase(), row.id, rp, Date.now(), net, avoid); if (await ctx.exports.Room.getByName(code).admit(code, row.id)) return json({ code }); }
       throw new Fail(503, 'busy', 'จับคู่ไม่สำเร็จ ลองอีกครั้ง');
     }
     if (b.mode === 'create') {
@@ -147,12 +157,13 @@ const ROUTES = {
     if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !/^([A-Z2-9]{5}|[QR][0-9A-F]{16})$/.test(code)) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
     if (req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
     const row = await player(req, env); await limit(env.ACT_LIMIT, 'id:' + row.id);
-    const k = parse(row).rank, rank = JSON.stringify({ rp: R.rating(k), i: R.placed(k) ? R.of(k.rp).i : -1 });
-    return ctx.exports.Room.getByName(code).fetch('https://room/' + (url.searchParams.has('back') ? '?back' : ''), { headers: { Upgrade: 'websocket', 'X-Code': code, 'X-Player': String(row.id), 'X-Name': encodeURIComponent(row.name), 'X-Rank': rank, 'X-Rules': String(+url.searchParams.get('rules')) } });
+    const s = parse(row), k = s.rank, queue = JSON.stringify({ net: await netOf(req), avoid: K.worn(s) }), rank = JSON.stringify({ rp: R.rating(k), i: R.placed(k) ? R.of(k.rp).i : -1 });
+    return ctx.exports.Room.getByName(code).fetch('https://room/' + (url.searchParams.has('back') ? '?back' : ''), { headers: { Upgrade: 'websocket', 'X-Code': code, 'X-Player': String(row.id), 'X-Name': encodeURIComponent(row.name), 'X-Rank': rank, 'X-Queue': queue, 'X-Rules': String(+url.searchParams.get('rules')) } });
   },
   /* ตารางอันดับ: scope = global | friends | region  season ไม่ใส่คือฤดูกาลปัจจุบัน */
   async 'GET board'(req, env) {
     const url = new URL(req.url), q = url.searchParams, page = pageOf(url), scope = q.get('scope') || 'global', now = R.seasonAt(Date.now()), season = Math.min(now, Math.max(1, Math.trunc(+q.get('season')) || now)), row = await maybe(req, env);
+    await limit(env.ACT_LIMIT, 'get:' + (row ? row.id : 'ip:' + ipOf(req)));
     const region = q.get('region') || row?.region || '';
     if (!['global', 'friends', 'region'].includes(scope) || scope === 'region' && region && !Object.hasOwn(RankConfig.regions, region)) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
     if (scope === 'friends' && !row) throw new Fail(401, 'login', 'เข้าสู่ระบบเพื่อดูอันดับเพื่อน');
@@ -172,7 +183,7 @@ const ROUTES = {
   },
   /* ประวัตินัดจัดอันดับของตัวเอง ใหม่ไปเก่า */
   async 'GET matches'(req, env) {
-    const row = await player(req, env), page = pageOf(new URL(req.url));
+    const row = await player(req, env), page = pageOf(new URL(req.url)); await limit(env.ACT_LIMIT, 'get:' + row.id);
     const [list, count] = await env.DB.batch([
       env.DB.prepare(`SELECT m.season, m.at, m.result, m.secs, m.delta, m.placing, m.team, m.map, f.name AS foe FROM matches m LEFT JOIN players f ON f.id = m.foe_id WHERE m.player_id = ? ORDER BY m.id DESC LIMIT ${PAGE} OFFSET ?`).bind(row.id, page * PAGE),
       env.DB.prepare('SELECT COUNT(*) AS n FROM matches WHERE player_id = ?').bind(row.id)
@@ -193,7 +204,7 @@ const ROUTES = {
     return json({ name: f.name });
   },
   async 'GET friends'(req, env) {
-    const row = await player(req, env);
+    const row = await player(req, env); await limit(env.ACT_LIMIT, 'get:' + row.id);
     return json({ friends: (await env.DB.prepare('SELECT p.name FROM friends f JOIN players p ON p.id = f.friend_id WHERE f.player_id = ? ORDER BY p.name_key').bind(row.id).all()).results.map(p => p.name) });
   }
 };

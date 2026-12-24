@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-export const X=vm.runInNewContext(fs.readFileSync(new URL('../../js/sim.js',import.meta.url),'utf8')+';({VERSUS,Versus,UNITS})',{console});
+const code=fs.readFileSync(new URL('../../js/sim.js',import.meta.url),'utf8')+';({VERSUS,Versus,Replica,UNITS})';
+export const sandbox=()=>vm.runInNewContext(code,{console});
+export const X=sandbox();
 export const V=X.Versus;
 const ids=(...n)=>n.map(a=>X.UNITS.find(u=>u.name===a).id);
 export const army=(field,reserve=[],cards=[])=>({field:ids(...field),reserve:ids(...reserve),cards});

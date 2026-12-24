@@ -59,18 +59,21 @@ const AccountUI=(()=>{
   b.disabled=full||s.cash<w;b.setAttribute('aria-label',`จ่ายเงินเดือน ${w} ให้ ${u.name} เพิ่ม ${C.add} แมตช์`);
   b.onclick=async()=>{b.disabled=true;try{await Account.request('pay',{name:u.name});sfx('confirm');done();}catch(e){sfx('error');msg.textContent=e.message;b.disabled=false;}};
   const msg=el('small','dim',`มีเงิน ${fmt(s.cash)}`);msg.setAttribute('role','status');
-  return el('div','pact'+(n?'':' out'),icon('list'),el('span','',n?`สัญญาเหลือ ${n} แมตช์`:'หมดสัญญา ลงรบไม่ได้',msg),b);
+  return el('div','pact'+(n?'':' out'),icon('list'),el('span','',n?`สัญญาเหลือ ${n} แมตช์`:'หมดสัญญา ลงได้เฉพาะรบกับบอตและห้องเพื่อน',msg),b);
  }
 
  /* ---------- ผลตอบแทนหลังรบ ---------- */
  let turn=0;
+ /* send = null คือรบกับบอต ซึ่งเป็นการทดสอบทีม */
  async function reward(send){
-  const my=++turn,box=$('gain'),hint=$('gainhint'),rk=$('rankgain');rk.hidden=true;box.replaceChildren(el('span','dim','กำลังบันทึกผล…'));hint.textContent='';
-  let r;try{r=await send();}catch(e){if(my===turn){box.replaceChildren(el('span','dim',e.wait?'ผลตอบแทนรอส่ง':'รอบนี้ไม่ได้รับผลตอบแทน'));hint.textContent=e.message;}return;}
-  if(my!==turn)return;if(!r){box.replaceChildren(el('span','dim','ไม่ได้วางทหาร จึงไม่ได้รับรางวัล'));return;}
+  const my=++turn,box=$('gain'),hint=$('gainhint'),rk=$('rankgain');rk.hidden=true;
+  const none=(t,h)=>{box.replaceChildren(el('span','dim',t));hint.textContent=h;};if(!send)return none('ทดสอบทีมกับบอต','ไม่มีรางวัลและไม่ใช้สัญญาทหาร เล่นแมตช์จัดอันดับหรือจับคู่กับคนเพื่อรับ XP เงิน และเพชร');
+  box.replaceChildren(el('span','dim','กำลังบันทึกผล…'));hint.textContent='';
+  let r;try{r=await send();}catch(e){if(my===turn){box.replaceChildren(el('span','dim','รอบนี้ไม่ได้รับผลตอบแทน'));hint.textContent=e.message;}return;}
+  if(my!==turn)return;if(r.free)return none('เล่นกับเพื่อน','ไม่มีรางวัลและไม่ใช้สัญญาทหาร');
   const s=Account.state(),l=GachaCore.levelOf(s.xp),add=(ic,n)=>el('span','',ic,'+'+fmt(n));
   box.replaceChildren(...(r.gem||r.cash||r.xp?[add(icon('up'),r.xp),el('span','dim','XP'),add(cur('cash'),r.cash),add(cur('gem'),r.gem)]:[el('span','dim','รอบนี้ไม่มีรางวัล')]));
-  hint.textContent=[r.lv&&`เลเวลอัป! ถึงเลเวล ${r.lv}`,r.event&&`แผนที่อีเวนต์ XP ×${GachaConfig.event.xp}`,!r.lv&&`เลเวล ${l.lv}`,`เงิน ${fmt(s.cash)}`].filter(Boolean).join(' · ');
+  hint.textContent=[r.capped&&`วันนี้เจอคนนี้ครบโควตาแล้ว (รางวัล ${GachaConfig.repeat.reward} รอบ RP ${GachaConfig.repeat.rank} นัด)`,r.lv&&`เลเวลอัป! ถึงเลเวล ${r.lv}`,r.event&&`แผนที่อีเวนต์ XP ×${GachaConfig.event.xp}`,!r.lv&&`เลเวล ${l.lv}`,`เงิน ${fmt(s.cash)}`].filter(Boolean).join(' · ');
   if(r.rank)ranked(r.rank,my);
  }
  /* ผลแมตช์จัดอันดับ: ตรา RP ที่เปลี่ยน แล้วต่อด้วยฉากเลื่อนยศถ้าได้ขั้นใหม่ */

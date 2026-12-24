@@ -27,7 +27,7 @@ npx cf d1 migrations apply <id>
 
 เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ตั้งค่าใน `cloudflare.config.ts`
 
-`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `sw.js`, `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
+`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `sw.js`, `_headers` (หัวข้อความปลอดภัย), `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
 
 ## โครงสร้าง
 

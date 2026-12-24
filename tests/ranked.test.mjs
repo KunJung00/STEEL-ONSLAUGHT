@@ -23,11 +23,17 @@ test('นัดแรกยังไม่ได้ยศ ไม่ขึ้น�
  const A=await H.player('NewA'),B=await H.player('NewB'),{a,b,p}=await versus(A,B);assert.equal(p.foeRank,-1);b.send({t:'quit'});const e=await a.got('end');assert.deepEqual([e.gain.rank.to,e.gain.rank.n,e.gain.rank.delta],[-1,1,0]);
  assert.ok(!(await H.get(A,'board')).rows.some(r=>r.name==='NewA'));assert.equal((await H.get(A,'matches')).rows[0].placing,1);
 });
-test('หนีไปเริ่มรอบกับบอตระหว่างนัดจัดอันดับ ยังเสีย RP',async()=>{
- const A=await H.player('RunA'),B=await H.player('RunB');await placed('RunA',330);await placed('RunB',330);const{a,b}=await versus(A,B);assert.equal((await H.post(B,'act',{action:'start',data:{army:['Ridge']}})).status,200);assert.equal((await H.post(B,'act',{action:'quit'})).status,200);b.send({t:'quit'});await a.got('end');assert.equal((await H.me(B)).rank.rp,310);
+test('รอบใน state หายไประหว่างนัดจัดอันดับ ยังเสีย RP',async()=>{
+ const A=await H.player('RunA'),B=await H.player('RunB');await placed('RunA',330);await placed('RunB',330);const{a,b}=await versus(A,B);await patch('RunB',{run:null});b.send({t:'quit'});await a.got('end');assert.equal((await H.me(B)).rank.rp,310);
 });
 test('รู้รหัสห้องจัดอันดับอย่างเดียวเข้าไม่ได้ และเปิดห้องเองไม่ได้',async()=>{
  const A=await H.player('GateA'),B=await H.player('GateB'),a=await queue(A);await a.x.got('wait');assert.equal((await H.enter(B,a.code).got('bye')).code,'none');assert.equal((await H.enter(B,'R0000000000000000').got('bye')).code,'none');assert.equal((await H.match(B,{mode:'join',code:a.code})).code,'none');a.x.send({t:'quit'});
+});
+test('ปั๊มด้วยสองบัญชี: เจอกันครบ 2 นัดแล้วคิวไม่จับคู่ให้อีก เครือข่ายเดียวกันก็ไม่จับคู่',async()=>{
+ const A=await H.player('PumpA'),B=await H.player('PumpB');await placed('PumpA',330);await placed('PumpB',330);
+ for(let i=0;i<2;i++){const{a,b}=await versus(A,B);b.send({t:'quit'});assert.equal((await a.got('end')).gain.rank.result,'win');a.w.close();await a.closed;await new Promise(r=>setTimeout(r,200));}
+ const a=await queue(A);await a.x.got('wait');const b=await queue(B);assert.notEqual(b.code,a.code);await b.x.got('wait');assert.ok(!JSON.stringify(await H.me(A)).includes('rk:'));for(const o of[a,b])o.x.send({t:'quit'});
+ const L=await S.mf.getDurableObjectNamespace('Lobby'),q=L.get(L.idFromName('test')),go=(code,id,net)=>q.pair(code,id,100,Date.now()-6e4,net,[]);assert.equal(await go('R1',1,'home'),'R1');assert.equal(await go('R2',2,'home'),'R2');assert.equal(await go('R3',3,'cafe'),'R1');
 });
 test('คิวแยกจากการเล่นทั่วไป ยศห่างกันมากรอก่อนแล้วจึงเจอกันเมื่อช่วงกว้างขึ้น',{timeout:9e4},async()=>{
  const A=await H.player('FarA'),B=await H.player('FarB'),C=await H.player('Casual');await placed('FarA',0);await placed('FarB',260);const a=await queue(A);await a.x.got('wait');const c=(await H.match(C,{mode:'quick'})).code;assert.notEqual(c,a.code);const q=H.enter(C,c);await q.got('wait');

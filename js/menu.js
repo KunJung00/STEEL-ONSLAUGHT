@@ -30,7 +30,7 @@ const Menu=(()=>{
  const paintCard=(c,key,fn)=>{if(c.key!==key){c.key=key;c.pic.replaceChildren(fn());}};
  function cards(s){
   const E=GachaCore.eventAt(Date.now()),m=mapOf(E.map),B=banner()[0],D=M.filter(m=>m.daily),got=D.filter(m=>GachaCore.claimed(s,m)).length,ready=M.filter(m=>GachaCore.claimable(s,m)).length;
-  paintCard(K.event,E.map,()=>art(SKY[E.map],[by('Ridge'),4,-6,150,'aim',0,.7],[by('Nitro'),96,-34,240,'shoot',0]));K.event.t.textContent='อีเวนต์ประจำสัปดาห์';K.event.d.textContent=`รบที่${m.th} XP ×${GachaConfig.event.xp}`;
+  paintCard(K.event,E.map,()=>art(SKY[E.map],[by('Ridge'),4,-6,150,'aim',0,.7],[by('Nitro'),96,-34,240,'shoot',0]));K.event.t.textContent='อีเวนต์ประจำสัปดาห์';K.event.d.textContent=`เล่นกับคนที่${m.th} XP ×${GachaConfig.event.xp}`;
   paintCard(K.gacha,B.b.id+B.ends,()=>art(['#26507c','#1b2c4a','#0d1420'],...(B.F.length>1?[[B.F[1],10,0,150,'idle',0,.6]]:[]),...(B.F.length>2?[[B.F[2],250,0,150,'idle',0,.6]]:[]),[B.F[0],92,-34,236]));K.gacha.t.textContent='กาชา '+B.b.name.join(' ');K.gacha.d.textContent=GachaCore.packFree(s)?'มีตั๋วฟรีรอรับวันนี้':`ทหารเด่น ${B.F[0].name}`;K.gacha.e.classList.toggle('new',GachaCore.packFree(s));
   paintCard(K.mission,'m',()=>art(['#c98d3a','#6d4a2c','#1f1a18'],[by('Boone'),14,6,146,'device',0,.75],[by('Delta'),120,-26,226,'point',2]));K.mission.t.textContent='ภารกิจประจำวัน';K.mission.d.textContent=ready?`รับรางวัลได้ ${ready} รายการ`:`รับแล้ว ${got} / ${D.length}`;K.mission.e.classList.toggle('new',ready>0);
  }

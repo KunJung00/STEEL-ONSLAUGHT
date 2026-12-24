@@ -43,7 +43,7 @@ test('ของรางวัลปลดตามชั้นสูงสุ�
 });
 test('จับคู่กว้างขึ้นตามเวลา',()=>{assert.equal(R.gapAt(0),C.queue.gap);assert.ok(R.gapAt(1e4)>R.gapAt(1e3));assert.equal(R.gapAt(C.queue.any*1000),Infinity);});
 test('RP คิดครั้งเดียวต่อห้อง แม้หนีไปเริ่มรอบอื่น และข้อมูลเสียอ่านได้',()=>{
- const s=K.today(K.fresh(),NOW),rank={id:'RX',foe:-1,bet:true};s.rank=ranked(500,{season:1});K.versus.start(s,{army:['Ridge'],room:'RX'},NOW);K.act(s,'start',{army:['Ridge']},NOW);
- const a=K.versus.finish(s,{room:'RX',win:false,late:false,quit:true,rank},NOW),b=K.versus.finish(s,{room:'RX',win:false,late:false,quit:true,rank},NOW);assert.equal(a.rank.delta,-40);assert.equal(b.rank,undefined);assert.equal(s.rank.rp,460);assert.ok(s.run);
+ const s=K.today(K.fresh(),NOW),rank={id:'RX',foe:-1,bet:true};s.rank=ranked(500,{season:1});K.versus.start(s,{army:['Ridge'],room:'RX'},NOW);K.versus.start(s,{army:['Ridge'],room:'RY'},NOW);
+ const a=K.versus.finish(s,{room:'RX',win:false,late:false,quit:true,rank},NOW),b=K.versus.finish(s,{room:'RX',win:false,late:false,quit:true,rank},NOW);assert.equal(a.rank.delta,-40);assert.equal(b.rank,undefined);assert.equal(s.rank.rp,460);assert.equal(s.run.room,'RY');
  const c=plain(R.clean({season:'x',rp:-5,n:99,pw:99,seen:77,top:1.5,past:[null,{s:1},{}],last:{}}));assert.deepEqual([c.season,c.rp,c.n,c.pw,c.seen,c.top,c.past.length,c.last],[0,0,5,5,-1,-1,1,'']);
 });
