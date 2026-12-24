@@ -16,7 +16,7 @@
 .team.foe{flex-direction:row-reverse;text-align:right;padding:0 2.6rem 0 .7rem}
 .team.foe .emblem{left:auto;right:-1.6rem}.team.foe small{color:#f08a80}
 #clock{flex:none;width:6.4rem;text-align:center;font-size:2.1rem;line-height:1;padding:.2rem 0;margin:0 -2px;z-index:1}
-#clock.red{color:#ff6b5e}
+#clock.red{color:#ff6b5e}#clock.ot{font-size:1.35rem;line-height:2.1rem;white-space:nowrap}
 #goal{margin:.35rem auto 0;width:min(22rem,88%);text-align:center;font-size:.9rem;text-shadow:0 1px 2px #000,0 0 6px #000}
 #goal .seg{margin-top:.2rem}
 /* แถบแจ้งสนามเปลี่ยน */
@@ -31,6 +31,10 @@
 #map.off{width:2.75rem;height:2.75rem;justify-self:end;position:relative}
 #map.off #maptog{inset:0;width:auto;height:auto;background:none}
 #cam{display:flex;gap:2px;justify-content:flex-end}
+body[data-phase=battle] #cam{display:grid;grid-template-columns:repeat(4,minmax(var(--tap),1fr))}body[data-phase=battle] #cam .btn{min-height:var(--tap)}
+body[data-phase=battle] #side{width:max(13.5rem,204px)}body[data-phase=battle] #maptog{width:var(--tap);height:var(--tap)}body[data-phase=battle] #map.off{width:var(--tap);height:var(--tap)}body[data-phase=battle] #map.off #maptog{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--tap);height:var(--tap)}
+/* ในสนาม ศัตรูเป็นสีม่วงแดงให้ตรงกับวงใต้ตัว */
+body[data-phase=battle],body[data-phase=prep]{--foe:#ff4fb8}body:is([data-phase=battle],[data-phase=prep]) .team.foe .emblem{filter:hue-rotate(-40deg)}body:is([data-phase=battle],[data-phase=prep]) .team.foe small{color:#ff8fd0}
 #cam .btn{flex:0 1 2.5rem;width:auto;min-width:0;min-height:2.5rem;padding:0;border-width:6px;border-image-width:6px}
 #intelbox{font-size:.9rem}
 #intelbox .btn{width:100%;margin-top:.4rem}
@@ -69,33 +73,49 @@
 #actions .btn{min-height:3.5rem;font-size:1.1rem}
 #go{min-width:12.5rem}
 
-#pausebtn{left:var(--pad);top:.75rem}
+#pausebtn{left:var(--pad);top:.75rem}body[data-phase=battle] #pausebtn{width:var(--tap);min-height:var(--tap)}
 body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 18.4rem)}
-#cmd{left:50%;bottom:.75rem;transform:translateX(-50%);display:flex;gap:.4rem;animation:none!important}
-#cmd .btn{width:4rem;min-height:4rem;flex-direction:column;gap:.1rem;padding:0;font-size:.75rem;font-weight:500}
-#cmd .ic{width:32px;height:32px}
-#unit{left:var(--pad);bottom:.75rem;width:17rem;display:flex;gap:.6rem;align-items:center}
+/* มุมซ้ายล่าง: ปุ่มเลือก และแผงทหารที่เลือกอยู่เหนือขึ้นไป */
+#selbar{left:var(--pad);bottom:max(.75rem,env(safe-area-inset-bottom));display:flex;gap:2px}
+#selbar .btn{min-width:var(--tap);min-height:var(--tap);padding:0 .6rem;font-size:.9rem;gap:.35rem}
+#selmode{display:none}body.touch #selmode{display:flex}
+#selbar .btn.on{outline:3px solid var(--gold);outline-offset:-3px}
+#sel{left:var(--pad);bottom:calc(max(.75rem,env(safe-area-inset-bottom)) + var(--tap) + .4rem);width:19rem}
+#sel .phead{margin:0 0 .2rem}#sel .phead b{flex:1}#sel.foe .phead b{color:var(--foe)}
+#selx{width:var(--tap);height:var(--tap);margin:-.4rem -.4rem -.4rem auto;display:grid;place-items:center}
+#selroles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem .5rem}#selroles:empty{display:none}
+#selroles>div{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:.05rem .25rem;font-size:.9rem;line-height:1.2}
+#selroles small{font-size:.8rem;color:var(--dim);white-space:nowrap;overflow:hidden}#selroles .meter{grid-column:1/-1;height:6px}
+#selcmd{margin-top:.25rem;font-weight:700;font-size:.9rem;color:var(--gold)}#selcmd:empty{display:none}
+#unit{display:flex;gap:.6rem;align-items:center}
 #unit.foe .meter>i{background:var(--foe)}
 #unit canvas{width:60px;height:60px;background:#0d0f11}
 #unit>div{flex:1;min-width:0;font-size:.875rem;line-height:1.3}
 #unit strong{display:block;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #unit .ctl{flex:none;display:grid;gap:2px}
-/* คำสั่งการรบอยู่เหนือหน่วยสำรอง */
-#rdock{right:var(--pad);bottom:.75rem;width:16rem;display:flex;flex-direction:column;gap:.4rem}
+/* กลางล่าง: แถบคำสั่ง แสดงเมื่อเลือกทหาร  ขวาล่าง: การ์ดเสริมและหน่วยสำรอง */
+#rdock{right:var(--pad);bottom:max(.75rem,env(safe-area-inset-bottom));width:16rem;display:flex;flex-direction:column;gap:.4rem}
 #hud>#rdock{pointer-events:none}#rdock>*{pointer-events:auto}
-#orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+#orders{left:0;right:0;margin:auto;bottom:max(.75rem,env(safe-area-inset-bottom));width:26rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
 #orders[hidden]{display:none}
-#orders .btn{min-width:0;min-height:2.75rem;font-size:.9rem;padding:0 .2rem;gap:.3rem;justify-content:center;white-space:nowrap}
-#orders .btn.off{opacity:.45}
-#orders .btn small:empty{display:none}
+#orders .btn{min-width:0;min-height:max(4rem,56px);flex-direction:column;font-size:1rem;padding:0 .1rem;gap:.1rem;justify-content:center;white-space:nowrap;line-height:1.1}
+#orders .btn.on{outline:3px solid var(--gold);outline-offset:-3px}#orders .btn:disabled{opacity:.45}
+#orders .btn small{font-size:.75rem;letter-spacing:0;color:var(--cream)}#orders .btn.on small{color:var(--ink)}#orders .btn small:empty{display:none}
+#over{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#edge{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #ff2a1a66}
+#alert{display:flex;align-items:center;gap:.5rem;width:max-content;max-width:100%;min-height:var(--tap);margin:.4rem auto 0;padding:.2rem .8rem;background:#0f1b22f0;border:2px solid var(--ally);color:#fff;font:700 1.05rem/1.2 var(--body);pointer-events:auto;cursor:pointer}
+#alert[hidden]{display:none}#alert.bad{background:#33120ff0;border-color:#ff6b5e}#alert small{color:var(--gold);font-weight:500;white-space:nowrap}
+body.aiming #view{cursor:crosshair}
 #release{position:relative;overflow:hidden;width:100%;margin-top:.4rem;touch-action:none;min-height:3.25rem}
+#release em{font-style:normal}#release>b{font:700 1.5rem/1 var(--display)}
 #release>i.fill{position:absolute;left:0;bottom:0;height:8px;width:0;background:#b3261e}
 
 /* โหมดกล้อง และแผงของกล้องภาพยนตร์ */
 #cammode{left:calc(var(--pad) + 3.1rem);top:.75rem;display:flex;gap:2px}
+body[data-phase=battle] #cammode{left:calc(var(--pad) + var(--tap) + .3rem)}body[data-phase=battle] #cammode .btn{min-height:var(--tap)}
 #cammode .btn{font-size:.875rem;gap:.35rem;padding:0 .3rem}
 #cine,#cstick,#clift{display:none}
-body.cine #side,body.cine #cmd,body.cine #unit{display:none}
+body.cine :is(#side,#sel,#selbar,#orders){display:none}
 body.cine #cine{display:grid;justify-items:center;gap:.35rem;left:50%;bottom:.6rem;transform:translateX(-50%);max-width:calc(100vw - 1rem);pointer-events:none;animation:none}
 #chint{padding:.15rem .7rem;background:#0d0f11b0;color:var(--cream);font-size:.8rem;text-align:center}
 #cine .strip{display:flex;align-items:center;gap:.7rem;padding:.25rem .4rem;background:#121417b8;border:1px solid #ffffff1c;pointer-events:auto}
@@ -110,7 +130,7 @@ body.cine #cine{display:grid;justify-items:center;gap:.35rem;left:50%;bottom:.6r
 #cine .dial input::-webkit-slider-thumb{height:16px;width:12px}
 #cine .dial .num{font-size:1rem;text-align:right}
 body.cine #versus{opacity:.88}
-body.cine #rdock{width:11.5rem}body.cine #orders .btn{font-size:.75rem;gap:.15rem}body.cine #reserve .phead,body.cine #reserve .phead+div{display:none}body.cine #release{margin:0;min-height:2.75rem;font-size:.875rem}
+body.cine #rdock{width:11.5rem}body.cine #reserve .phead,body.cine #reserve .phead+div{display:none}body.cine #release{margin:0;min-height:var(--tap);font-size:.875rem}
 #cstick{left:var(--pad);bottom:.75rem;width:7rem;height:7rem;border-radius:50%;background:#12141780;border:2px solid #ffffff30;touch-action:none}
 #cstick i{position:absolute;left:50%;top:50%;width:2.75rem;height:2.75rem;margin:-1.375rem;border-radius:50%;background:#e9d6afa0;pointer-events:none}
 #clift{right:var(--pad);bottom:.75rem;gap:.4rem}
@@ -121,6 +141,8 @@ body.clean #view{cursor:none}
 #cleanhint{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);z-index:4;padding:.3rem .8rem;background:#0d0f11c0;color:var(--cream);font-size:.875rem;white-space:nowrap;pointer-events:none}
 
 #toast{left:50%;top:7.6rem;transform:translateX(-50%);padding:.4rem 1rem;background:#2b1a0cf2;border:2px solid var(--warn);color:#ffd9ac;font-weight:700;pointer-events:none;white-space:nowrap;z-index:3}
+
+body[data-phase=battle] #toast{top:auto;bottom:7.4rem}
 
 /* ข้อมูลทหารแบบละเอียด */
 #info{position:fixed;z-index:20;left:calc(max(.75rem,env(safe-area-inset-left)) + 17rem);top:50%;transform:translateY(-50%);width:27rem;max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);animation:fade var(--slow)}
@@ -287,13 +309,11 @@ kbd{font:700 1rem/1 var(--display);background:#0d0f11;border:1px solid var(--ste
 #supline{align-items:center;margin-top:.3rem;font-size:.9rem}
 #supbuy{display:flex;gap:2px;margin-left:auto}
 #supbuy .btn{gap:.3rem;min-height:2.1rem}
-#squadline{margin:.2rem 0 0}
-#squads,#support{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
-#squads[hidden],#support[hidden],#squads .btn[hidden]{display:none}
-#support{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
-#squads .btn,#support .btn{min-width:0;min-height:2.75rem;padding:0 .1rem;font-size:.75rem;gap:.15rem;flex-direction:column;justify-content:center;white-space:nowrap}
-#squads .btn.off,#support .btn.off{opacity:.45}
-#squads .btn.armed,#support .btn.armed{outline:3px solid var(--gold);outline-offset:-3px;opacity:1}
-body.cine #squads,body.cine #support{display:none}
+#support[hidden]{display:none}
+#support{display:grid;gap:2px;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
+#support .btn{min-width:0;min-height:var(--tap);padding:0 .1rem;font-size:.75rem;gap:.15rem;flex-direction:column;justify-content:center;white-space:nowrap}
+#support .btn.off{opacity:.45}
+#support .btn.armed{outline:3px solid var(--gold);outline-offset:-3px;opacity:1}
+body.cine #support{display:none}
 #supbuy .btn.short{opacity:.45}
 .gpre .btn small{letter-spacing:0;font-size:.75rem;line-height:1.3;white-space:normal;text-transform:none}

@@ -27,6 +27,8 @@
 <body data-phase="menu">
 <canvas id="view"></canvas>
 <div id="vig"></div>
+<canvas id="over" aria-hidden="true"></canvas>
+<div id="edge" aria-hidden="true" hidden></div>
 
 <div id="hud">
  <div id="title" data-in="prep"><div class="panel"><canvas class="px emblem" data-em="gold"></canvas><div><h1>เตรียมการรบ</h1><div class="hint">เลือกทหารลงสนามก่อนหมดเวลา</div></div></div></div>
@@ -40,11 +42,12 @@
   <div id="goal"><span id="obj"></span><div class="seg gold" data-in="battle"><i id="barfill"></i></div></div>
   <div id="netnote" class="panel" role="status" hidden></div>
   <div id="evo" role="status" hidden><i class="ic"></i><div><b id="evon"></b><small id="evod"></small></div><b id="evot" class="num" aria-hidden="true"></b></div>
+  <button id="alert" hidden><i class="ic"></i><span id="alertt" role="status"></span><small>ไปดู</small></button>
  </div>
 
  <div id="side" data-in="prep battle">
   <div id="map" class="panel"><canvas id="mini" width="360" height="240" aria-label="แผนที่ยุทธวิธี แตะเพื่อเลื่อนกล้อง"></canvas><button id="maptog" aria-label="ซ่อนหรือแสดงแผนที่"><i class="ic" data-ic="map"></i></button></div>
-  <div id="cam"><button class="btn" id="rl" aria-label="หมุนกล้องซ้าย"><i class="ic" data-ic="rl"></i></button><button class="btn" id="rr" aria-label="หมุนกล้องขวา"><i class="ic" data-ic="rr"></i></button><button class="btn" id="zi" aria-label="ซูมเข้า"><i class="ic" data-ic="plus"></i></button><button class="btn" id="zo" aria-label="ซูมออก"><i class="ic" data-ic="minus"></i></button><button class="btn" id="mute" aria-label="เปิดปิดเสียง"><i class="ic" data-ic="sound"></i></button></div>
+  <div id="cam"><button class="btn" id="rl" aria-label="หมุนกล้องซ้าย"><i class="ic" data-ic="rl"></i></button><button class="btn" id="rr" aria-label="หมุนกล้องขวา"><i class="ic" data-ic="rr"></i></button><button class="btn" id="zi" aria-label="ซูมเข้า"><i class="ic" data-ic="plus"></i></button><button class="btn" id="zo" aria-label="ซูมออก"><i class="ic" data-ic="minus"></i></button><button class="btn" id="mute" aria-label="เปิดปิดเสียง"><i class="ic" data-ic="sound"></i></button><button class="btn" id="cobj" data-in="battle" title="กลับไปที่เป้าหมาย (G)" aria-label="กลับไปที่เป้าหมาย"><i class="ic" data-ic="flag"></i></button><button class="btn" id="cview" data-in="battle" title="มองทั้งสนาม (V)" aria-label="มองทั้งสนาม"><i class="ic" data-ic="wide"></i></button><button class="btn" id="cfollow" data-in="battle" title="กล้องตามทหาร (F)" aria-label="กล้องตามทหาร"><i class="ic" data-ic="camera"></i></button></div>
   <div id="intelbox" class="panel" data-in="prep">
    <div class="phead"><i class="ic" data-ic="eye"></i><span>ข่าวกรอง <b id="ilv"></b></span></div>
    <div id="intel"></div>
@@ -66,7 +69,6 @@
   <div class="line" style="font-size:.9rem"><span id="fielded"></span><b id="resmoney" style="font-size:1.15rem"></b></div>
   <div id="rchips" class="chips scroll"></div>
   <div class="line" id="supline"><span>การ์ดเสริม</span><div id="supbuy"></div></div>
-  <div id="squadline" class="hint"></div>
   <div id="warn" class="hint"></div>
  </section>
  <div id="actions" data-in="prep">
@@ -87,22 +89,20 @@
  </section>
  <div id="cstick" data-in="battle" aria-hidden="true"><i></i></div>
  <div id="clift" data-in="battle"><button class="btn" id="cup" aria-label="กล้องขึ้น"><i class="ic" data-ic="up"></i></button><button class="btn" id="cdown" aria-label="กล้องลง"><i class="ic" data-ic="down"></i></button></div>
- <section id="unit" class="panel" hidden></section>
- <nav id="cmd" data-in="battle" aria-label="คำสั่ง">
-  <button class="btn" id="cprev" title="หน่วยก่อนหน้า (B)" aria-label="หน่วยก่อนหน้า"><i class="ic" data-ic="prev"></i><span>ก่อนหน้า</span></button>
-  <button class="btn" id="cnext" title="หน่วยถัดไป (N)" aria-label="หน่วยถัดไป"><i class="ic" data-ic="select"></i><span>ถัดไป</span></button>
-  <button class="btn" id="cfollow" title="กล้องตามหน่วย (F)" aria-label="กล้องตามหน่วย"><i class="ic" data-ic="camera"></i><span>ติดตาม</span></button>
-  <button class="btn" id="cobj" title="ไปที่เป้าหมาย (G)" aria-label="ไปที่เป้าหมาย"><i class="ic" data-ic="flag"></i><span>เป้าหมาย</span></button>
-  <button class="btn" id="cview" title="มองทั้งสนาม (V)" aria-label="มองทั้งสนาม"><i class="ic" data-ic="wide"></i><span>ทั้งสนาม</span></button>
- </nav>
+ <section id="sel" class="panel" aria-label="ทหารที่เลือก" hidden>
+   <div class="phead"><i class="ic" data-ic="select"></i><b id="selh" role="status"></b><button class="x" id="selx" title="ยกเลิกการเลือก (Esc)" aria-label="ยกเลิกการเลือก"><i class="ic" data-ic="x"></i></button></div>
+   <div id="unit" hidden></div>
+   <div id="selroles"></div>
+   <div id="selcmd"></div>
+  </section>
+  <div id="selbar" data-in="battle"><button class="btn" id="selmode" aria-pressed="false" aria-label="โหมดเลือกทหาร"><i class="ic" data-ic="select"></i><span>เลือกทหาร</span></button><button class="btn" id="selall" title="เลือกทหารทั้งหมด" aria-label="เลือกทหารทั้งหมด"><i class="ic" data-ic="all"></i><span>เลือกทั้งหมด</span></button></div>
+  <section id="orders" class="panel" aria-label="คำสั่งการรบ" hidden></section>
  <div id="rdock">
  <section id="support" class="panel" data-in="battle" aria-label="การ์ดเสริม" hidden></section>
- <section id="squads" class="panel" data-in="battle" aria-label="คำสั่งหมู่"></section>
- <section id="orders" class="panel" data-in="battle" aria-label="คำสั่งการรบ"></section>
  <section id="reserve" class="panel" hidden>
-  <div class="phead"><i class="ic" data-ic="reserve"></i><span>หน่วยสำรอง</span><b id="rcount" class="num"></b></div>
+  <div class="phead"><i class="ic" data-ic="reserve"></i><span>หน่วยสำรอง</span></div>
   <div><div id="rroles" class="chips"></div><div class="hint" id="rval"></div></div>
-  <button id="release" class="btn gold"><i class="ic" data-ic="reserve"></i><span>กดค้างเพื่อปล่อย</span><i class="fill"></i></button>
+  <button id="release" class="btn gold"><i class="ic" data-ic="reserve"></i><span>กดค้าง<em>เพื่อปล่อย</em></span><b id="rcount" class="num"></b><i class="fill"></i></button>
  </section>
  </div>
  <div id="toast" role="status" hidden></div>

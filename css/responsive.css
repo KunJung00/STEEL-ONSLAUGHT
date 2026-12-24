@@ -3,16 +3,15 @@
 /* แท็บเล็ตและโน้ตบุ๊กจอเล็ก */
 @media (max-width:1180px){
  #title{display:none}
- #cammode .btn{width:2.75rem;padding:0}#cammode span{display:none}
- body.cine #rdock{bottom:7rem}
+ #cammode .btn{width:2.75rem;padding:0}body[data-phase=battle] #cammode .btn{width:var(--tap)}#cammode span{display:none}
+ body.cine #rdock{bottom:8.6rem}
  #cine #cauto{width:2.5rem;padding:0}#cauto span{display:none}
  #versus{width:min(30rem,calc(100vw - 31rem));min-width:21rem}
  #roster{top:.75rem;width:14.5rem}
- #side{width:11rem}
+ #side{width:11rem}body[data-phase=battle] #side{width:max(12.5rem,204px)}
  body[data-phase=prep] #pausebtn{left:calc(var(--pad) + 15rem);top:5.5rem}
  #deploy{width:19rem}
- #cmd .btn{width:3.5rem;min-height:3.5rem}#cmd .btn span{display:none}
- #unit{width:15rem}#rdock{width:13rem}
+ #sel{width:15rem}#orders{width:20rem}#rdock{width:13rem}#selroles{grid-template-columns:repeat(2,minmax(0,1fr))}
  #info{left:calc(max(.75rem,env(safe-area-inset-left)) + 15rem)}
 }
 @media (max-width:1180px) and (min-width:901px){
@@ -35,13 +34,14 @@
  .team{height:2.2rem;padding-left:1.7rem;gap:.3rem;font-size:.875rem}.team.foe{padding-right:1.7rem}
  .team .emblem{width:48px;height:48px;left:-1.4rem;top:-.4rem}.team.foe .emblem{right:-1.4rem}
  .team b{font-size:1.35rem}
- #clock{font-size:1.5rem;width:4.6rem}
+ #clock{font-size:1.5rem;width:4.6rem}#clock.ot{font-size:1.1rem;line-height:1.5rem}
  #goal{font-size:.8rem}
  #roster{top:.35rem;bottom:.35rem;width:11.5rem}
  #roster .phead{display:none}
  .card canvas{width:40px;height:40px}.card .nm{font-size:.85rem}.card .inf{display:none}
  #side{top:.35rem;width:8.5rem}
  #cam .btn:nth-child(-n+4){display:none}
+ body[data-phase=battle] #side{width:8.5rem}body[data-phase=battle] #cam{grid-template-columns:repeat(2,var(--tap))}
  #deploy{left:calc(var(--pad) + 12rem);bottom:.35rem;width:13.5rem;font-size:.85rem}
  #deploy .line b{font-size:1.15rem}#rchips{display:none}#deploy .line{gap:.3rem;font-size:.8rem!important}#deploy #resmoney{font-size:.95rem!important}#rroles .rn{display:none}
  #actions{bottom:.35rem;gap:.25rem}
@@ -55,10 +55,12 @@
  body[data-phase=prep] #versus{left:calc(50% + 2.2rem)}
  #warn,#intelbox .phead{display:none}
  #info{width:36rem}#info .stats{grid-template-columns:1fr 1fr;gap:0 .8rem}#info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}
- #cmd{bottom:.35rem;gap:.15rem}#cmd .btn{width:2.75rem;min-height:2.75rem}#cmd .ic{width:16px;height:16px}
- #unit{bottom:.35rem;width:12rem}#unit canvas{width:40px;height:40px}
- #rdock{bottom:.35rem;width:11rem;gap:.2rem}#orders .btn{font-size:.75rem;gap:.15rem}#reserve .phead,#reserve .hint{display:none}#release{margin-top:.25rem;min-height:2.75rem;font-size:.875rem}
- #toast{top:5rem}
+ #selbar,#orders,#rdock{bottom:max(.35rem,env(safe-area-inset-bottom))}
+ #selbar .btn{width:var(--tap);padding:0}#selbar .btn span{display:none}
+ #sel{bottom:calc(max(.35rem,env(safe-area-inset-bottom)) + var(--tap) + 1.8rem);width:12rem;font-size:.85rem}#unit canvas{width:40px;height:40px}
+ #orders{left:calc(var(--pad) + 2 * var(--tap) + .8rem);right:calc(var(--pad) + 11.4rem);width:auto;max-width:18rem;gap:2px}#orders .btn{min-height:var(--tap);font-size:.85rem}#orders .btn .big{width:16px;height:16px}
+ #rdock{width:11rem;gap:.2rem}#reserve .phead,#reserve .hint,#rroles,#release em{display:none}#release{white-space:nowrap}#release{margin:0;min-height:var(--tap);font-size:.875rem}
+ #toast{top:5rem}body[data-phase=battle] #toast{bottom:5.6rem}
  #info{left:50%!important;transform:translate(-50%,-50%)!important}
  .logo{font-size:3.4rem}
  .list .btn{min-height:2.75rem;font-size:1rem}
@@ -74,23 +76,24 @@
 @media (max-width:900px) and (orientation:portrait){
  #versus{top:.4rem;width:calc(100vw - 4.2rem);min-width:0}
  /* ใต้แผนที่ย่อ และเว้นแถวปุ่มกล้องด้านขวา */
- #evo{margin:7.4rem 3.2rem 0 -1.4rem;max-width:calc(100vw - 4.6rem)}
+ #evo,#alert{margin:7.4rem 5.4rem 0 -1.4rem;max-width:calc(100vw - 7.6rem)}#evo:not([hidden])+#alert{margin-top:.4rem}
  .team{height:2.6rem;padding-left:1.5rem;gap:.3rem;font-size:.875rem}.team.foe{padding-right:1.5rem}
  .team .emblem{width:48px;height:48px;left:-1.4rem;top:-.2rem}.team.foe .emblem{right:-1.4rem}
  .team div{font-size:.8rem}.team small{font-size:.75rem}.team b{font-size:1.5rem}
- #clock{width:4.6rem;font-size:1.65rem}
+ #clock{width:4.6rem;font-size:1.65rem}#clock.ot{font-size:1.1rem;line-height:1.5rem}
  #side{top:6.4rem;right:.5rem;width:9rem}
  #cam{flex-direction:column;align-items:flex-end}
  #cam .btn{flex:none;width:2.75rem;min-height:2.75rem}
+ body[data-phase=battle] #side{width:9rem}body[data-phase=battle] #cam{grid-template-columns:repeat(2,var(--tap))}body[data-phase=battle] #cam .btn{width:auto}
  /* วัดตำแหน่งแผงเพื่อจัดกล้องทันทีที่เข้าหน้านี้ จึงต้องไม่ขยับ */
  #hud>#side,#hud>#deploy{animation:none}
  body[data-phase=prep] #cam{flex-flow:row wrap;justify-content:flex-end}
  #pausebtn,body[data-phase=prep] #pausebtn{top:6.4rem;left:.5rem}
- #cammode{top:6.4rem;left:3.6rem}
+ #cammode{top:6.4rem;left:3.6rem}body[data-phase=battle] #cammode{left:calc(.8rem + var(--tap))}
  body.cine #cine{left:.4rem;right:.4rem;bottom:.4rem;transform:none;max-width:none;justify-items:stretch}
  #cine .strip{flex-wrap:wrap;justify-content:space-between;gap:.35rem}#cine .tgt>div{width:5.2rem}#cine #cauto{width:2.6rem}#cine .btn{width:2.6rem;min-height:2.6rem}#cine .dial{flex:1 0 58%;min-width:0}#cine .dial label{grid-template-columns:3.2rem 1fr 2rem}#cine .dial input{height:24px}
  #cstick,#clift{bottom:9.4rem}
- body.cine #rdock{top:6.4rem;bottom:auto;left:auto;right:.5rem;width:11rem}body.cine #reserve{display:block}
+ body.cine #rdock{top:6.4rem;bottom:auto;left:auto;right:.5rem}
  #intelbox{position:fixed;left:3.6rem;right:9.9rem;top:6.4rem;font-size:.8rem}
  #intelbox .phead{display:none}#intelbox .btn{font-size:.8rem;margin-top:.2rem}
  #roster{top:auto;left:0;right:0;width:auto;bottom:4.1rem;height:auto;border-width:8px 0;border-image-width:8px 0}
@@ -111,14 +114,18 @@
  #actions{left:.4rem;right:.4rem;bottom:.4rem}
  #actions .btn{min-height:3.25rem;font-size:1rem}#actions #auto,#actions #clear{flex:1;padding:0}#go{flex:2;min-width:0}
  #actions #auto small,#actions #clear small{display:none}
- #cmd{bottom:.4rem;left:.4rem;right:.4rem;transform:none}
- #cmd .btn{flex:1;width:auto;min-height:3.25rem}
- #rdock{left:.4rem;right:.4rem;width:auto;bottom:4.1rem;gap:.2rem}
- #orders{grid-template-columns:repeat(4,minmax(0,1fr))}#orders .btn{font-size:.75rem}
- #reserve{display:grid;grid-template-columns:1fr 11rem;gap:0 .5rem;align-items:center}
- #reserve .phead,#reserve .hint,#rroles .rn{display:none}#release{margin:0;font-size:.95rem;padding:0}#rroles{flex-wrap:nowrap}
- #unit{left:.4rem;right:.4rem;width:auto;bottom:8rem}
- body.has-reserve #unit{bottom:12.6rem}
+ /* แถวล่างสุด: ปุ่มเลือกซ้าย การ์ดเสริมและสำรองขวา  เหนือขึ้นไปเป็นคำสั่ง แล้วจึงเป็นแผงที่เลือก */
+ #hud{--row:max(.4rem,env(safe-area-inset-bottom))}
+ #selbar{left:.4rem;bottom:var(--row)}#selbar .btn{width:var(--tap);padding:0}#selbar .btn span{display:none}
+ #rdock{right:.4rem;bottom:var(--row);width:auto;flex-direction:row;gap:2px;align-items:flex-end}
+ #orders{left:.4rem;right:.4rem;width:auto;bottom:calc(var(--row) + var(--tap) + .3rem)}#orders .btn{min-height:max(3.5rem,56px);font-size:.95rem}
+ #sel{left:.4rem;width:min(17rem,calc(100vw - .8rem));bottom:calc(var(--row) + var(--tap) + 6.1rem)}
+ #selroles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body:not(.picking) #sel{bottom:calc(var(--row) + var(--tap) + .3rem)}
+ #support,#reserve{padding:0;border:0;background:none;filter:none}#support::before,#reserve::before{display:none}
+ #support .btn{width:var(--tap)}#support .btn>span{display:none}
+ #reserve .phead,#reserve .hint,#rroles,#release em{display:none}#release{margin:0;min-height:var(--tap);font-size:.9rem;padding:0 .4rem;gap:.3rem;white-space:nowrap}
+ body[data-phase=battle] #toast{top:17.2rem;bottom:auto;left:.5rem;transform:none;max-width:calc(100vw - 7.6rem)}body[data-phase=battle] #versus:has(#evo:not([hidden]))~#toast{top:20.8rem}
  #toast{top:9.8rem;font-size:.9rem;white-space:normal;width:max-content;max-width:80vw;text-align:center}
  #info{left:50%!important;transform:translate(-50%,-50%)!important}
  #info .cols{grid-template-columns:8.5rem 1fr}#info .stand canvas{width:120px;height:120px}#info .stand::before{width:6.6rem;height:2rem}
@@ -135,7 +142,8 @@
  #report .row{width:100%}#report .row .btn{flex:1;min-width:0}
  .wide{display:none}
 }
-@media (max-width:900px) and (max-height:740px) and (orientation:portrait){#cam .btn:nth-child(3),#cam .btn:nth-child(4){display:none}}
+@media (max-width:900px) and (max-height:740px) and (orientation:portrait){body[data-phase=battle] #cam .btn:is(#zi,#zo),#cam .btn:nth-child(3),#cam .btn:nth-child(4){display:none}}
+@media (max-width:440px) and (orientation:portrait){#reserve #release>span{display:none}#release{padding:0 .2rem}}
 @media (max-width:360px){.team div{font-size:.75rem}.team small{display:none}}
 
 @media (prefers-reduced-motion:reduce){
@@ -143,15 +151,12 @@
  .motes{display:none}
 }
 
-/* คำสั่งหมู่และการ์ดเสริมบนจอเล็ก */
+/* การ์ดเสริมบนจอเล็ก */
 @media (max-height:520px) and (min-width:560px){
  #supline>span{display:none}#supbuy{margin:0;width:100%}#supbuy .btn{flex:1;min-width:0;padding:0;font-size:.8rem}
- #squads,#support,#orders{border-width:4px;border-image-width:4px}
- #squads .btn,#support .btn{min-height:2rem;font-size:.65rem}#squads .btn small,#support .btn>span{display:none}#support .btn{flex-direction:row}
- #orders .btn{min-height:2.1rem}#rdock{gap:2px}#rdock #reserve{border-width:4px;border-image-width:4px}#release{min-height:2.25rem}
+ #support,#orders,#rdock #reserve{border-width:4px;border-image-width:4px}
+ #support .btn>span{display:none}
 }
 @media (max-width:900px) and (orientation:portrait){
- #squads,#support,#orders,#rdock #reserve{border-width:4px;border-image-width:4px}
- #squads .btn,#support .btn{min-height:2.4rem;flex-direction:row;gap:.3rem}#squads .btn small{display:none}#support .btn>span{display:none}
- #orders .btn,#release{min-height:2.5rem}
+ #orders{border-width:4px;border-image-width:4px}
 }

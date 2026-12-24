@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const code=fs.readFileSync(new URL('../js/sim.js',import.meta.url),'utf8');
 /* แต่ละเครื่องมีค่าของแผนที่เป็นของตัวเอง */
 const load=()=>{const c=vm.createContext({console});vm.runInContext(code+';this.X={Versus,Duel,Replica,UNITS,MAPS,TYPES,botArmy,seeded,VERSUS};',c);return c.X;};
-const S=load(),wire=v=>JSON.parse(JSON.stringify(v)),LOG=[[120,'att',['plan','left']],[120,'def',['squad','front',60,100]],[400,'def',['reserve']],[600,'att',['card','air',60,90]],[600,'att',['card','arty',60,90]]];
+const S=load(),wire=v=>JSON.parse(JSON.stringify(v)),LOG=[[120,'att',['go',[1,2,3,4,5],55,60]],[120,'def',['hold',[1,2,3],60,100]],[400,'def',['reserve']],[500,'att',['fire',[1,2,3,4,5,6,7,8],2]],[600,'att',['card','air',60,90]],[600,'att',['card','arty',60,90]]];
 const setup=(map,type,seed)=>{const r=S.seeded(seed),f=k=>{const a=S.botArmy(r);a.cards=k;return a;};return{map,type,seed,att:f(['air','arty']),def:f(['tank']),wager:true};};
 const seat=(X,s,side,first)=>X.Replica.open({map:s.map,type:s.type,side,army:wire(s[side]),wager:side==='att'&&s.wager,s:wire(first)});
 
@@ -40,7 +40,7 @@ test('ภาพที่ผู้เล่นเห็นตรงกับเ�
    for(const k in P){const g=G[k],R=D.G;assert.equal(g.n,R.n);assert.deepEqual([g.contact,g.idx,g.overtime],[R.contact,R.idx,R.overtime]);assert.ok(Math.abs(g.t-R.t)<.02);
     const seen=R.units.filter(u=>u.side===k||R.contact);assert.equal(g.units.length,seen.length);
     for(const u of seen){const v=g.refs.get(u.side===k?u.no:-u.no);assert.ok(Math.abs(u.x-v.x)<.011&&Math.abs(u.y-v.y)<.011&&Math.abs(u.hp-v.hp)<.06&&!u.dead===!v.dead&&v.t.id===u.t.id&&!u.tgt===!v.tgt&&u.pin===v.pin,`${k} ${R.n} ${u.t.name} ${[u.x-v.x,u.y-v.y,u.hp,v.hp,u.dead,v.dead,!!u.tgt,!!v.tgt,u.tgt?.t.name,u.tgt?.no,u.pin,v.pin]}`);}
-    assert.deepEqual(wire(Array.from(g.world.state)),wire(Array.from(R.world.state)));assert.equal(g.evo.stage,R.evo.stage);assert.equal(!!g.evo.smoke,!!R.evo.smoke);assert.deepEqual(wire(g.post[k]),wire(R.post[k]));assert.equal(g.plan[k].name,R.plan[k].name);assert.equal(g.booms.length,R.booms.length);}
+    assert.deepEqual(wire(Array.from(g.world.state)),wire(Array.from(R.world.state)));assert.equal(g.evo.stage,R.evo.stage);assert.equal(!!g.evo.smoke,!!R.evo.smoke);for(const u of seen){const v=g.refs.get(u.side===k?u.no:-u.no),c=o=>o?[o.k,Math.round(o.x*10),Math.round(o.y*10)]:null;if(u.side===k){assert.deepEqual(c(v.cmd),c(u.cmd));assert.equal(v.focus?v.focus.no:0,u.focus?u.focus.no:0);}else assert.ok(!v.cmd&&!v.focus,'เห็นคำสั่งของศัตรู');}assert.equal(g.booms.length,R.booms.length);}
   }
   assert.ok(shots>50);secs+=D.G.clock;for(const k in P)assert.ok(G[k].mind.soldiers.some(q=>q.memory.decisions.length>1));
  }

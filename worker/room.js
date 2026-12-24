@@ -1,6 +1,6 @@
 /* ห้องเล่นกับคน: เซิร์ฟเวอร์จำลองการรบอยู่ที่เดียว (Duel ใน js/sim.js) รับแค่คำสั่งของผู้เล่น และตัดสินผลเอง
    แต่ละฝ่ายได้รับเฉพาะสิ่งที่มีสิทธิ์เห็น seed ทัพ สำรอง การ์ด และเดิมพันของอีกฝ่ายไม่เคยออกจากที่นี่
-   storage เก็บ setup กับรายการคำสั่ง และเลขก้าวคำนวณจากเวลา ห้องที่ถูกปลุกใหม่จึงจำลองซ้ำแล้วเล่นต่อได้ */
+   storage เก็บ setup กับรายการคำสั่ง (แบ่งหน้าละ PAGE แยกจากข้อมูลห้อง เพราะสั่งได้ไม่จำกัดครั้ง) และเลขก้าวคำนวณจากเวลา ห้องที่ถูกปลุกใหม่จึงจำลองซ้ำแล้วเล่นต่อได้ */
 import { DurableObject } from 'cloudflare:workers';
 import '../js/sim.js';
 import '../js/rank-core.js';
@@ -8,7 +8,7 @@ import '../js/gacha-core.js';
 import { change, load, parse, record } from './store.js';
 
 const { GachaCore: K, RankCore: R, VERSUS, Versus, Duel, MAPS, TYPES, UNITS } = globalThis;
-const WAIT = 15 * 6e4, GRACE = 3e4, SLACK = 15e3, LIMIT = 9 * 6e4, REST = 5 * 6e4, LEAD = 1000, ORDERS = 400, SEEK = 4000;
+const WAIT = 15 * 6e4, GRACE = 3e4, SLACK = 15e3, LIMIT = 9 * 6e4, REST = 5 * 6e4, LEAD = 1000, PAGE = 200, SEEK = 4000;
 const other = s => s === 'att' ? 'def' : 'att', any = L => L[K.secureRandom() * L.length | 0];
 const teamOf = a => { const L = new Set([...a.field, ...a.reserve].map(i => UNITS[i].team)); return L.size === 1 ? [...L][0] : 'mix'; };
 const names = a => [...a.field, ...a.reserve].map(i => UNITS[i].name);
@@ -32,7 +32,7 @@ export class Lobby extends DurableObject {
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.r = ctx.storage.kv.get('room') || null; this.busy = false; this.timer = 0; this.duel = null; this.flood = new Map();
+    this.r = ctx.storage.kv.get('room') || null; this.log = []; for (let i = 0, p; (p = ctx.storage.kv.get('log' + i)); i++) this.log.push(...p); this.busy = false; this.timer = 0; this.duel = null; this.flood = new Map();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     if (this.r?.stage === 'battle' && ctx.getWebSockets().length) this.run();
   }
@@ -118,10 +118,10 @@ export class Room extends DurableObject {
     if (r.round) for (const s of r.seats) s.side = other(s.side);
     else { const h = r.seats.find(s => s.id === r.host) || a; h.side = o.side === 'rand' ? any(['att', 'def']) : o.side; (h === a ? b : a).side = other(h.side); }
     r.round++; r.stage = 'prep'; r.until = Date.now() + VERSUS.prep * 1000 + SLACK; r.map = o.map === 'rand' ? any(MAPS).id : o.map; r.type = o.type === 'rand' ? any(Object.keys(TYPES)) : o.type;
-    delete r.setup; delete r.verdict; r.log = []; this.duel = null;
+    delete r.setup; delete r.verdict; for (let i = 0; this.ctx.storage.kv.delete('log' + i); i++); this.log = []; this.duel = null;
     /* ห้องที่นัดกันเอง หรือสองบัญชีจากเครือข่ายเดียวกัน เล่นได้แต่ไม่มีรางวัลและไม่หักสัญญา */
     r.free = !r.allow || !r.ranked && !!a.net && a.net === b.net;
-    for (const s of r.seats) { delete s.army; delete s.end; delete s.again; s.wager = false; s.orders = 0; }
+    for (const s of r.seats) { delete s.army; delete s.end; delete s.again; s.wager = false; }
     for (const s of r.seats) this.greet(s);
   }
   /* หักสัญญาทั้งสองฝ่ายแล้วเริ่ม ถ้าฝ่ายหนึ่งเริ่มไม่ได้ให้คืนอีกฝ่าย */
@@ -147,7 +147,7 @@ export class Room extends DurableObject {
 
   /* ---------- เวลาในการรบ ---------- */
   /* การรบที่กำลังจำลอง สร้างซ้ำจาก setup กับ log เมื่อห้องถูกปลุกใหม่ */
-  fight() { if (!this.duel) { this.duel = new Duel(this.r.setup, this.r.log); this.duel.run(this.now()); } return this.duel; }
+  fight() { if (!this.duel) { this.duel = new Duel(this.r.setup, this.log); this.duel.run(this.now()); } return this.duel; }
   /* ก้าวที่ควรถึงตามเวลาจริง ปัดลงเป็นช่วงละ turn ก้าว */
   now() { const n = Math.floor((Date.now() - this.r.startAt) / (VERSUS.step * 1000)); return Math.max(0, n - n % VERSUS.turn); }
   run() {
@@ -173,8 +173,8 @@ export class Room extends DurableObject {
     if (m.t === 'quit') return this.quit(s);
     if (m.t === 'ready' && r.stage === 'prep' && !s.army && !this.busy) return this.ready(s, m);
     if (m.t === 'order' && r.stage === 'battle' && !r.verdict && this.timer) {
-      const c = Versus.order(m.c); if (!c || ++s.orders > ORDERS) return;
-      r.log.push([this.duel.G.n, s.side, c]); this.ctx.storage.kv.put('room', r); return;
+      const c = Versus.order(m.c); if (!c) return;
+      this.log.push([this.duel.G.n, s.side, c]); const i = (this.log.length - 1) / PAGE | 0; this.ctx.storage.kv.put('log' + i, this.log.slice(i * PAGE)); return;
     }
     if (m.t === 'again' && r.stage === 'end' && !r.ranked) {
       s.again = true; const o = this.on(other(s.side)); if (!o || !this.online(o)) return this.send(s, { t: 'bye', code: 'cancel', why: 'อีกฝ่ายออกจากห้องแล้ว' });
