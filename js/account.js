@@ -47,6 +47,7 @@ const Account=(()=>{
   has:u=>GachaCore.has(peek(),u),matches:u=>GachaCore.has(peek(),u)?GachaCore.matches(peek(),u):0,
   signup:(n,p)=>enter('signup',n,p),login:(n,p)=>enter('login',n,p),recover:(n,p,code)=>enter('recover',n,p,{code}),
   logout:()=>queue(async()=>{await call('logout',{});set(null);}),
+  recode:pass=>queue(async()=>(await call('recode',{key:await keyOf(me.name,pass)})).code),
   remove:pass=>queue(async()=>{await call('delete',{key:await keyOf(me.name,pass)});set(null);}),
   /* แรงค์: ตารางอันดับ ประวัติแมตช์ และเพื่อน อ่านจากเซิร์ฟเวอร์ทุกครั้ง */
   board:q=>call('board?'+new URLSearchParams(q)),games:page=>call('matches?page='+page),friends:()=>call('friends'),friend:(name,remove)=>call('friend',{name,...(remove?{remove}:{})}),

@@ -42,6 +42,13 @@ test('กู้รหัสผ่านใช้รหัสได้ครั�
  const r=await d.call('recover',{name:'lost',key:B,code:c.code.toLowerCase()});assert.equal(r.status,200);assert.notEqual(r.code,c.code);assert.equal((await c.call('me')).status,401);assert.equal((await d.call('me')).status,200);
  assert.equal((await client().call('login',{name:'Lost',key:A})).status,401);assert.equal((await client().call('recover',{name:'Lost',key:A,code:c.code})).status,401);
 });
+test('ออกรหัสกู้คืนใหม่: ต้องล็อกอินและยืนยันรหัสผ่าน รหัสเดิมใช้ไม่ได้',async()=>{
+ const c=await join('Recode'),d=client(),use=code=>client().call('recover',{name:'Recode',key:B,code});assert.equal((await d.call('recode',{key:A})).status,401);assert.equal((await d.call('login',{name:'Recode',key:A})).status,200);
+ for(const key of[B,null,'x'])assert.equal((await c.call('recode',{key})).status,403);assert.equal((await c.call('recode',{key:A},{Origin:'null'})).code,'origin');
+ const L=(await Promise.all([1,2,3].map(()=>c.call('recode',{key:A})))).filter(r=>r.status===200),last=await c.call('recode',{key:A});assert.ok(L.length>=1);assert.match(last.code,/^([A-Z2-9]{5}-){3}[A-Z2-9]{5}$/);
+ assert.equal((await d.call('me')).status,200);assert.ok(!JSON.stringify((await S.db.prepare('SELECT * FROM players').all()).results).includes(last.code.replaceAll('-','')));
+ for(const old of[c.code,...L.map(r=>r.code)])assert.equal((await use(old)).status,401);assert.equal((await use(last.code)).status,200);assert.equal((await c.call('me')).status,401);
+});
 test('ลบบัญชีต้องยืนยันรหัสผ่าน และลบหมดจริง',async()=>{
  const c=await join('Gone');assert.equal((await c.call('delete',{key:B})).status,403);assert.equal((await c.call('delete',{key:A})).status,200);
  assert.equal(await S.db.prepare("SELECT 1 FROM players WHERE name='Gone'").first(),null);assert.equal((await client().call('login',{name:'Gone',key:A})).status,401);

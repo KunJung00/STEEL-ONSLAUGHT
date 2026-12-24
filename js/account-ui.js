@@ -1,7 +1,7 @@
 'use strict';
 /* หน้าจอบัญชี: เข้าสู่ระบบ โปรไฟล์ แผงสัญญาจ้าง และผลตอบแทนหลังรบ */
 const AccountUI=(()=>{
- const{cur,fmt}=GachaUI;let view='login',code='',busy=false;
+ const{cur,fmt}=GachaUI;let view='login',code='',joined=false,busy=false;/* joined = เพิ่งสมัคร */
  const btn=(cls,ic,text,fn)=>{const b=el('button','btn '+cls,ic&&icon(ic),el('span','',text));b.type='button';b.onclick=fn;return b;};
 
  /* ---------- ฟอร์ม ---------- */
@@ -17,7 +17,7 @@ const AccountUI=(()=>{
  function twice(v){if(v.pass.length<8)throw new Error('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว');if(v.pass!==v.again)throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');}
  const VIEW={
   login:()=>[form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสผ่าน','pass','password','current-password')],'เข้าสู่ระบบ',v=>Account.login(v.user,v.pass)),btn('sm','','ลืมรหัสผ่าน',()=>go('recover'))],
-  signup:()=>[form([user(),...fresh()],'สมัคร',async v=>{twice(v);code=(await Account.signup(v.user,v.pass)).code;}),el('p','hint','สมัครแล้วเลือกย้ายทหารจากโหมดแขกเข้าบัญชีได้หนึ่งครั้ง เงิน เพชร ตั๋ว และเลเวลเริ่มใหม่ ข้อมูลแบบแขกยังอยู่ในเครื่องนี้')],
+  signup:()=>[form([user(),...fresh()],'สมัคร',async v=>{twice(v);code=(await Account.signup(v.user,v.pass)).code;joined=true;}),el('p','hint','สมัครแล้วเลือกย้ายทหารจากโหมดแขกเข้าบัญชีได้หนึ่งครั้ง เงิน เพชร ตั๋ว และเลเวลเริ่มใหม่ ข้อมูลแบบแขกยังอยู่ในเครื่องนี้')],
   recover:()=>[el('p','hint','ใช้รหัสกู้คืนที่ได้ตอนสมัคร ตั้งรหัสผ่านใหม่แล้วทุกเครื่องจะออกจากระบบ'),form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสกู้คืน','code','text','off'),...fresh()],'ตั้งรหัสผ่านใหม่',async v=>{twice(v);code=(await Account.recover(v.user,v.pass,v.code)).code;}),btn('sm','','กลับไปหน้าเข้าสู่ระบบ',()=>go('login'))]
  };
  const go=v=>{if(busy)return;view=v;sfx('click');draw();};
@@ -55,11 +55,12 @@ const AccountUI=(()=>{
   if(moving){const L=Account.movable();if(L.length)return mover(L);moving=false;}
   const out=btn('','exit','ออกจากระบบ',async()=>{if(busy)return;busy=true;try{await Account.logout();view='login';sfx('back');}catch(e){note.textContent=e.message;sfx('error');}busy=false;if(!Account.name)draw();}),note=el('p','bad ferr');note.setAttribute('role','alert');
   const d=el('details','adel',el('summary','dim','ลบบัญชี'),el('p','hint','ลบชื่อ ยอดเงิน แรงค์ ประวัติ และทหารทั้งหมดถาวร กู้คืนไม่ได้'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ลบบัญชีถาวร',async v=>{await Account.remove(v.pass);view='login';}));d.querySelector('button').classList.replace('gold','armed');
-  return[stats(),offer(),out,note,d].filter(Boolean);
+  const r=el('details','adel',el('summary','dim','ออกรหัสกู้คืนใหม่'),el('p','hint','ใช้เมื่อทำรหัสกู้คืนหายหรือคิดว่ามีคนเห็น รหัสเดิมจะใช้ไม่ได้ทันที'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ออกรหัสใหม่',async v=>{code=await Account.recode(v.pass);}));
+  return[stats(),offer(),out,note,r,d].filter(Boolean);
  }
  function showCode(){
   const c=el('output','acode num',code),copy=btn('','list','คัดลอก',()=>navigator.clipboard.writeText(code).then(()=>{copy.lastChild.textContent='คัดลอกแล้ว';sfx('confirm');},()=>{getSelection().selectAllChildren(c);}));
-  return[el('b','goldt','รหัสกู้คืนของคุณ'),c,el('p','','จดหรือเก็บไว้ในที่ปลอดภัย ถ้าลืมรหัสผ่านต้องใช้รหัสนี้เท่านั้น และจะไม่แสดงอีก'),copy,btn('gold','check','เก็บรหัสแล้ว',()=>{code='';if(Account.movable().length)startMove();sfx('confirm');draw();})];
+  return[el('b','goldt','รหัสกู้คืนของคุณ'),c,el('p','','จดหรือเก็บไว้ในที่ปลอดภัย ถ้าลืมรหัสผ่านต้องใช้รหัสนี้เท่านั้น และจะไม่แสดงอีก'),copy,btn('gold','check','เก็บรหัสแล้ว',()=>{code='';if(joined&&Account.movable().length)startMove();joined=false;sfx('confirm');draw();})];
  }
  function draw(){
   $('atitle').textContent=Account.name||'บัญชีผู้เล่น';

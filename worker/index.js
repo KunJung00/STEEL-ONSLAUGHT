@@ -100,6 +100,16 @@ const ROUTES = {
     await env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id).run();
     return json({ name: row.name, state: K.pub(parse(row)), code }, 200, await openSession(env, row.id));
   },
+  /* ออกรหัสกู้คืนใหม่แทนรหัสเดิม ต้องยืนยันรหัสผ่าน คนที่ได้แค่เครื่องที่ล็อกอินค้างไว้จึงยึดบัญชีไม่ได้ */
+  async 'POST recode'(req, env) {
+    const row = await player(req, env), b = await body(req), code = newCode();
+    await limit(env.AUTH_LIMIT, 'name:' + row.name_key);
+    if (!KEY.test(b.key) || !same(row.pass, await seal(row.salt, b.key))) throw new Fail(403, 'login', 'รหัสผ่านไม่ถูกต้อง');
+    /* รหัสผ่านหรือรหัสกู้คืนเปลี่ยนไประหว่างนี้ ไม่เขียนทับ รหัสที่แสดงจึงใช้ได้จริงเสมอ */
+    const done = await env.DB.prepare('UPDATE players SET recovery = ? WHERE id = ? AND pass = ? AND recovery = ?').bind(await seal(row.salt, plainCode(code)), row.id, row.pass, row.recovery).run();
+    if (!done.meta.changes) throw new Fail(409, 'busy', 'มีรายการอื่นทำอยู่ ลองอีกครั้ง');
+    return json({ code });
+  },
   async 'POST logout'(req, env) {
     const t = tokenOf(req);
     if (t) await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(await sha(t)).run();
