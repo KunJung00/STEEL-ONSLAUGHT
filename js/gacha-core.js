@@ -17,7 +17,7 @@ const GachaConfig={
  batch:{count:10,min:3},
  /* เมื่อได้ระดับที่ตู้มีทหารเด่น โอกาสที่จะเป็นทหารเด่น */
  featuredShare:.5,
- /* ได้คนซ้ำแล้วเปลี่ยนเป็นเหรียญแลก และราคาแลกตามระดับ */
+ /* ตัวซ้ำเก็บเป็นใบสำรอง duplicate = เหรียญที่ได้เมื่อขายหนึ่งใบ  exchange = ราคาแลกตามระดับ */
  duplicate:{1:2,2:5,3:15,4:60,5:200},
  exchange:{ticket:40,unit:{1:10,2:25,3:80,4:300,5:900}},
  /* ย้ายทหารจากโหมดแขกเข้าบัญชีได้ครั้งเดียว ไม่เกินจำนวนนี้ต่อระดับ รวมเท่ากับผลเฉลี่ยของการสุ่ม 20 ครั้งแรก
@@ -73,11 +73,11 @@ const GachaConfig={
 const GachaCore=(()=>{
  const C=GachaConfig,TIER_IDS=Object.keys(C.rates).map(Number),BY=new Map(UNITS.map(u=>[u.name,u])),DAY=864e5;
  const CUR=['gem','ticket','token','cash'],banner=id=>C.banners.find(b=>b.id===id);
- const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
+ const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',copies:'ใส่ทหารคนเดียวกันเกินจำนวนใบที่มี',spare:'ไม่มีใบซ้ำให้ขาย',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
  const fail=code=>{const e=new Error(ERR[code]||code);e.code=code;throw e;};
 
  /* ---------- สถานะผู้เล่น: คลังเก็บด้วยชื่อ เพราะรหัส SO- เลื่อนได้เมื่อเพิ่มทหารกลางรายการ ---------- */
- const fresh=()=>({v:1,...C.start,owned:{},unseen:{},pity:{},cycle:{},pulls:0,battles:0,xp:0,rank:RankCore.fresh(),look:{avatar:'',frame:'',banner:'',fx:'',medal:'',region:''},contract:{},runs:0,run:null,hist:[],once:{},daily:{day:'',n:{},got:{}}});
+ const fresh=()=>({v:1,...C.start,owned:{},paid:{},unseen:{},pity:{},cycle:{},pulls:0,battles:0,xp:0,rank:RankCore.fresh(),look:{avatar:'',frame:'',banner:'',fx:'',medal:'',region:''},contract:{},runs:0,run:null,hist:[],once:{},daily:{day:'',n:{},got:{}}});
  const int=(v,d=0)=>Number.isSafeInteger(v)&&v>=0?v:d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
  /* ข้อมูลที่อ่านกลับมาอาจเสียหรือมาจากรุ่นอื่น ค่าที่ใช้ไม่ได้กลับเป็นค่าเริ่มต้น */
  function clean(s){
@@ -86,6 +86,8 @@ const GachaCore=(()=>{
   /* บัญชีรุ่นก่อนมีแรงค์: แต้มเดิมกับจำนวนรอบที่รบกลายเป็น XP */
   o.xp='xp'in s?int(s.xp):int(s.pts)+o.battles*C.xp.lose;o.rank=RankCore.clean(s.rank);
   for(const[k,v]of Object.entries(obj(s.owned)))if(BY.has(k)&&int(v))o.owned[k]=v;
+  /* paid = ใบซ้ำที่ได้เหรียญไปแล้วตอนสุ่ม ขายอีกไม่ได้ ข้อมูลรุ่นที่ยังไม่มีช่องนี้ได้เหรียญมาแล้วทุกใบที่ซ้ำ */
+  for(const k in o.owned){const n=Math.min(s.paid?int(obj(s.paid)[k]):o.owned[k]-1,o.owned[k]-1);if(n>0)o.paid[k]=n;}
   for(const[k,v]of Object.entries(obj(s.contract)))if(limited(BY.get(k)))o.contract[k]=Math.min(int(v),C.contract.max);
   {const r=obj(s.run);if(int(r.id)&&int(r.at)&&typeof r.room==='string')o.run={id:r.id,at:r.at,bet:!!r.bet,room:r.room,...(typeof r.map==='string'?{map:r.map}:{})};}
   for(const k in obj(s.unseen))if(o.owned[k])o.unseen[k]=1;
@@ -123,7 +125,7 @@ const GachaCore=(()=>{
  }
  /* ราคาจริงของการกด n ครั้ง: ใช้ตั๋วก่อน ส่วนที่ขาดคิดเป็นเพชร */
  function quote(s,n){const need=C.cost[n];if(!need)fail('count');const ticket=Math.min(need,s.ticket),short=need-ticket;return{need,ticket,short,gem:short*C.gemPerTicket,off:Math.round((1-need/n)*100)};}
- function grant(s,u,unseen=true){const dup=!!s.owned[u.name];s.owned[u.name]=(s.owned[u.name]||0)+1;const token=dup?C.duplicate[u.tier]:0;s.token+=token;if(!dup&&unseen)s.unseen[u.name]=1;return{dup,token};}
+ function grant(s,u,unseen=true){const dup=!!s.owned[u.name];s.owned[u.name]=(s.owned[u.name]||0)+1;if(!dup&&unseen)s.unseen[u.name]=1;return{dup};}
  function summon(s,{banner:id,count:n,gems=false},now,rng){
   const b=banner(id);if(!b)fail('banner');if(!Number.isInteger(n)||!Object.hasOwn(C.cost,n))fail('count');
   const q=quote(s,n);if(q.short&&!gems)fail('ticket');if(q.gem>s.gem)fail('gem');
@@ -150,7 +152,12 @@ const GachaCore=(()=>{
   if(item==='ticket'){if(s.token<C.exchange.ticket)fail('token');s.token-=C.exchange.ticket;s.ticket++;return{ticket:1};}
   const u=BY.get(item);if(!u)fail('item');if(s.owned[u.name])fail('claimed');const cost=C.exchange.unit[u.tier];if(s.token<cost)fail('token');s.token-=cost;return{unit:u,...grant(s,u)};
  }
- /* names = ทหารที่ผู้เล่นเลือกย้ายจากโหมดแขก คนที่บัญชีมีแล้วไม่นับ จึงไม่ได้เหรียญจากตัวซ้ำ */
+ /* ขายใบซ้ำทีละใบ ใบสุดท้ายขายไม่ได้ คอลเลกชันจึงไม่หาย */
+ const spare=(s,u)=>Math.max(0,(s.owned[u.name]||0)-1-(s.paid[u.name]||0));
+ function sell(s,name){
+  const u=BY.get(name);if(!u)fail('item');if(!spare(s,u))fail('spare');const token=C.duplicate[u.tier];s.owned[u.name]--;s.token+=token;return{unit:u,token};
+ }
+ /* names = ทหารที่ผู้เล่นเลือกย้ายจากโหมดแขก คนที่บัญชีมีแล้วไม่นับ */
  function move(s,names){
   if(s.once.guest)fail('moved');if(!Array.isArray(names)||names.length>200)fail('item');
   const L=[...new Set(names)].map(n=>BY.get(n)||fail('item')).filter(u=>!s.owned[u.name]),n={};if(!L.length)fail('item');
@@ -168,10 +175,13 @@ const GachaCore=(()=>{
  const limited=u=>!!u&&Object.hasOwn(C.contract.wage,u.tier),wage=u=>C.contract.wage[u.tier]||0;
  /* ลงรบได้เฉพาะทหารที่สะสมแล้ว ระดับที่ไม่มีสัญญา (T1) ใช้ได้ทุกคนเสมอ */
  const has=(s,u)=>!limited(u)||!!s.owned[u.name];
+ /* จำนวนคนที่ใส่ในกองทัพเดียวได้ = จำนวนใบที่มี  T1 ไม่จำกัด */
+ const copies=(s,u)=>limited(u)?s.owned[u.name]||0:Infinity;
  /* จำนวนแมตช์ที่เหลือในสัญญา ไม่ดูว่ามีทหารหรือไม่ */
  const matches=(s,u)=>!limited(u)?Infinity:Object.hasOwn(s.contract,u.name)?s.contract[u.name]:C.contract.free;
  /* เหตุผลที่กองทัพนี้ลงรบไม่ได้ '' = ลงได้  free = รอบที่ไม่มีรางวัล ไม่ใช้สัญญา */
- const unfit=(s,names,free)=>{const L=names.map(n=>BY.get(n));return L.some(u=>!has(s,u))?'owned':!free&&L.some(u=>!matches(s,u))?'contract':'';};
+ const unfit=(s,names,free)=>{const L=names.map(n=>BY.get(n));const n=new Map();for(const u of L)n.set(u,(n.get(u)||0)+1);
+  return L.some(u=>!has(s,u))?'owned':[...n].some(([u,k])=>k>copies(s,u))?'copies':!free&&L.some(u=>!matches(s,u))?'contract':'';};
  function pay(s,name){
   const u=BY.get(name);if(!limited(u))fail('item');if(!has(s,u))fail('owned');const n=matches(s,u)+C.contract.add,cash=wage(u);if(n>C.contract.max)fail('full');if(cash>s.cash)fail('cash');
   s.cash-=cash;s.contract[u.name]=n;return{unit:u,left:n};
@@ -185,7 +195,7 @@ const GachaCore=(()=>{
  /* หักสัญญาคนละหนึ่งแมตช์ไม่ว่าจะส่งกี่คน รอบก่อนที่ยังไม่จบถือว่าออกกลางคัน */
  function start(s,{army,bet,map},now){
   if(!Array.isArray(army)||!army.length||army.length>200)fail('army');const L=[...new Set(army)].map(n=>BY.get(n)||fail('army'));
-  const bad=unfit(s,L.map(u=>u.name));if(bad)fail(bad);const quit=abandon(s);
+  const bad=unfit(s,army);if(bad)fail(bad);const quit=abandon(s);
   for(const u of L)if(limited(u))s.contract[u.name]=matches(s,u)-1;
   s.run={id:++s.runs,at:now,bet:!!bet,...(MAPS.some(m=>m.id===map)?{map}:{})};return{id:s.runs,quit};
  }
@@ -229,7 +239,7 @@ const GachaCore=(()=>{
 
  /* โอกาสเฉลี่ยของระดับการันตีเมื่อรวมการันตีแล้ว = 1 / จำนวนครั้งเฉลี่ยกว่าจะได้ */
  const effective=()=>{const p=C.rates[C.pity.tier];return p/(1-Math.pow(1-p,C.pity.at));};
- const ACTIONS={summon,buy:(s,r)=>buy(s,r.id),exchange:(s,r)=>exchange(s,r.item),claim:(s,r)=>claim(s,r.id),move:(s,r)=>move(s,r.units),pay:(s,r)=>pay(s,r.name),seen,look,
+ const ACTIONS={summon,buy:(s,r)=>buy(s,r.id),exchange:(s,r)=>exchange(s,r.item),sell:(s,r)=>sell(s,r.name),claim:(s,r)=>claim(s,r.id),move:(s,r)=>move(s,r.units),pay:(s,r)=>pay(s,r.name),seen,look,
   /* ดูฉากเลื่อนยศแล้ว */
   rankseen(s){const p=RankCore.pending(s.rank);if(p)s.rank.seen=p[1];return{};}};
 
@@ -245,7 +255,7 @@ const GachaCore=(()=>{
  }
  /* เลขสุ่มจากตัวสุ่มของเบราว์เซอร์ที่เดาลำดับไม่ได้ */
  const secureRandom=()=>{const a=new Uint32Array(1);globalThis.crypto.getRandomValues(a);return a[0]/4294967296;};
- return{fresh,clean,today,dayOf,act,versus,worn,pub,limited,wage,has,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
+ return{fresh,clean,today,dayOf,act,versus,worn,pub,limited,wage,has,copies,spare,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
 })();
 /* ให้เซิร์ฟเวอร์ใช้กติกาชุดเดียวกันได้ เพราะที่นั่นแต่ละไฟล์มี scope ของตัวเอง */
 globalThis.GachaCore=GachaCore;globalThis.GachaConfig=GachaConfig;

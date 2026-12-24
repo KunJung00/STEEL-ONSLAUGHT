@@ -33,9 +33,9 @@ function SoldierRewardCard(r,big=false){
  const e=tierStyle(el('div','gcard t'+u.tier+(big?' big':''),
   el('span','tb',`TIER ${u.tier}`),el('span','art',T.laurel&&laurel(),cv,r.featured&&el('small','feat','เด่น')),GachaUI.stars(u.tier),
   el('strong','',u.name),el('span','gk',icon(roleIcon(u)),u.kind),el('span','gk dim',`เผ่า ${u.team} · ${ROLE[u.role]}`),el('span','rar',T.n),
-  r.dup?el('span','gdup','ซ้ำ',GachaUI.price({token:r.token})):el('span','gdup new','ทหารใหม่')),u.tier);
+  r.dup?el('span','gdup','ได้เพิ่มอีกใบ'):el('span','gdup new','ทหารใหม่')),u.tier);
  if(!r.dup)e.append(el('b','gnew','NEW'));
- e.setAttribute('role','img');e.setAttribute('aria-label',`${u.name} ${u.kind} ${T.n} ${u.tier} ดาว เผ่า ${u.team} ${ROLE[u.role]} ${r.dup?`ซ้ำ ได้เหรียญแลก ${r.token}`:'ทหารใหม่'}`);
+ e.setAttribute('role','img');e.setAttribute('aria-label',`${u.name} ${u.kind} ${T.n} ${u.tier} ดาว เผ่า ${u.team} ${ROLE[u.role]} ${r.dup?'ซ้ำ ได้เพิ่มอีกใบ':'ทหารใหม่'}`);
  e.paintAt=paintAt;return e;
 }
 
@@ -68,10 +68,10 @@ class SummonResultPanel{
   this.box=el('div','gresult',el('h2','','ผลการสุ่ม'),this.cards,this.sum,el('div','grow2',this.again,this.ok));this.box.hidden=true;
  }
  show(list){
-  const best=Math.max(...list.map(r=>r.tier)),L=list.slice().sort((a,b)=>b.tier-a.tier||a.dup-b.dup),news=list.filter(r=>!r.dup).length,token=list.reduce((a,r)=>a+r.token,0);
+  const best=Math.max(...list.map(r=>r.tier)),L=list.slice().sort((a,b)=>b.tier-a.tier||a.dup-b.dup),news=list.filter(r=>!r.dup).length;
   this.cards.className='gcards scroll'+(list.length===1?' one':'');
   this.cards.replaceChildren(...L.map((r,i)=>{const c=SoldierRewardCard(r,list.length===1);c.style.setProperty('--n',i);if(i===0&&(best>=3||list.length===1))c.classList.add('best');return c;}));
-  this.sum.replaceChildren(`ได้ทหาร ${list.length} ใบ · ใหม่ ${news}`,token?` · ซ้ำ ${list.length-news} ได้`:'',token?GachaUI.price({token}):'');
+  this.sum.replaceChildren(`ได้ทหาร ${list.length} ใบ · ใหม่ ${news}`,news<list.length?` · ซ้ำ ${list.length-news}`:'');
   this.box.hidden=false;this.cards.scrollTop=0;this.ok.focus({preventScroll:true});
  }
  hide(){this.box.hidden=true;this.cards.replaceChildren();}
@@ -169,8 +169,8 @@ const GachaScreen=(()=>{
    el('li','','จำนวนครั้งนับแยกตู้ และไม่หายเมื่อเปลี่ยนรอบ'),
    el('li','',`สุ่ม ${C.batch.count} ครั้งได้ ${C.batch.min} ดาวขึ้นไปอย่างน้อย 1 ใบ`),
    el('li','',`เมื่อได้ระดับที่มีทหารเด่น มีโอกาส ${pc(C.featuredShare)} ที่จะสุ่มจากกลุ่มทหารเด่น ที่เหลือสุ่มจากทหารทุกคนในระดับนั้นเท่ากัน`),
-   el('li','','ได้คนซ้ำจะเปลี่ยนเป็นเหรียญแลก: '+Object.entries(C.duplicate).map(([t,v])=>`${t} ดาว ${v}`).join(', ')),
-   el('li','','การ์ดเป็นของสะสม ไม่มีผลกับสัญญาจ้างหรือการเลือกทหารลงสนาม'),
+   el('li','','ได้คนซ้ำจะได้เพิ่มอีกใบ ขายใบซ้ำได้ที่หน้าแลกเปลี่ยน ได้เหรียญแลก: '+Object.entries(C.duplicate).map(([t,v])=>`${t} ดาว ${v}`).join(', ')),
+   el('li','','ทหาร 2 ดาวขึ้นไป มีกี่ใบใส่ในกองทัพได้กี่คน ทหาร 1 ดาวไม่จำกัด'),
    el('li','',(Account.name?'เซิร์ฟเวอร์สุ่มผลและเก็บยอดในบัญชีของคุณ':'ยอดและผลสุ่มเก็บในเครื่องนี้เท่านั้น ล้างข้อมูลเบราว์เซอร์แล้วจะหาย')+' ไม่มีการจ่ายเงินจริง'))]);
  }
  const chips=(F,all)=>el('div','gchips',...F.slice(0,all?99:4).map(u=>{const c=tierStyle(el('span','gchip',portrait(u.id),el('span','',u.name,el('small','',all?`${u.kind} · ${u.team}`:u.kind)),all&&GachaUI.stars(u.tier)),u.tier);delete c.dataset.bg;delete c.dataset.fx;return c;}));
@@ -182,11 +182,11 @@ const GachaScreen=(()=>{
  const PAGES={
   pack(s){return[el('h2','','แพ็คเกจ'),el('p','dim','ซื้อด้วยเพชรหรือเงินที่ได้จากการเล่น ไม่มีการจ่ายเงินจริง'),el('div','ggrid',...C.packs.map(p=>{const got=p.daily&&s.daily.got['pack:'+p.id],one=p.cash?C.packs.find(x=>x.cash&&x.ticket===1).cash:C.gemPerTicket,off=p.daily?0:Math.round((1-(p.cash||p.gem)/(p.ticket*one))*100),short=(p.gem||0)>s.gem||(p.cash||0)>s.cash;const b=el('button','btn'+(got||short?'':' gold'),got?'รับแล้ววันนี้':p.daily?'รับฟรี':price(p.cash?{cash:p.cash}:{gem:p.gem}));b.disabled=!!got||short;b.onclick=()=>run('buy',{id:p.id},()=>`ได้รับตั๋วสุ่ม ${p.ticket} ใบ`);
    return item('',got,off>0&&el('b','goff',`ลด ${off}%`),cur('ticket'),el('b','num gbig','×'+p.ticket),el('strong','',p.n),el('small','dim',p.d),b);}))];},
-  swap(s){const L=UNITS.filter(u=>u.tier===swapTier).sort((a,b)=>!!s.owned[a.name]-!!s.owned[b.name]||a.id-b.id),X=C.exchange,t=el('button','btn'+(s.token>=X.ticket?' gold':''),price({token:X.ticket}));t.disabled=s.token<X.ticket;t.onclick=()=>run('exchange',{item:'ticket'},()=>'ได้รับตั๋วสุ่ม 1 ใบ');
-   return[el('h2','','แลกเปลี่ยน'),el('p','dim','ได้เหรียญแลกจากการ์ดซ้ำ ใช้แลกตั๋วหรือทหารที่ยังไม่มี'),el('div','grow3',cur('ticket'),el('span','','ตั๋วสุ่ม 1 ใบ'),t),
+  swap(s){const L=UNITS.filter(u=>u.tier===swapTier).sort((a,b)=>!!GachaCore.spare(s,b)-!!GachaCore.spare(s,a)||!!s.owned[a.name]-!!s.owned[b.name]||a.id-b.id),X=C.exchange,t=el('button','btn'+(s.token>=X.ticket?' gold':''),price({token:X.ticket}));t.disabled=s.token<X.ticket;t.onclick=()=>run('exchange',{item:'ticket'},()=>'ได้รับตั๋วสุ่ม 1 ใบ');
+   return[el('h2','','แลกเปลี่ยน'),el('p','dim','ขายการ์ดใบซ้ำเป็นเหรียญแลก ใช้แลกตั๋วหรือทหารที่ยังไม่มี ใบสุดท้ายขายไม่ได้'),el('div','grow3',cur('ticket'),el('span','','ตั๋วสุ่ม 1 ใบ'),t),
     el('div','tabs',...[5,4,3,2,1].map(n=>{const b=el('button','btn'+(n===swapTier?' on':''),GachaUI.stars(n));b.setAttribute('aria-pressed',n===swapTier);b.onclick=()=>{swapTier=n;sfx('click');drawPage();};return b;})),
-    el('div','ggrid units',...L.map(u=>{const own=s.owned[u.name],c=X.unit[u.tier],b=el('button','btn sm'+(!own&&s.token>=c?' gold':''),own?`มีแล้ว ×${own}`:price({token:c}));b.disabled=!!own||s.token<c;b.setAttribute('aria-label',own?`${u.name} มีแล้ว`:`แลก ${u.name} ใช้ ${c} เหรียญ`);b.onclick=()=>run('exchange',{item:u.name},()=>`ได้รับ ${u.name}`);
-     return tierStyle(item('unit',own,el('span','art',portrait(u.id,true)),el('strong','',u.name),el('small','dim',`${u.kind} · ${u.team}`),b),u.tier);}))];},
+    el('div','ggrid units',...L.map(u=>{const own=s.owned[u.name],c=X.unit[u.tier],v=C.duplicate[u.tier],spare=GachaCore.spare(s,u),b=el('button','btn sm'+(spare||!own&&s.token>=c?' gold':''),...(spare?[el('span','','ขาย 1'),price({token:v})]:[own?`มีแล้ว ×${own}`:price({token:c})]));b.disabled=spare?false:!!own||s.token<c;b.setAttribute('aria-label',spare?`ขาย ${u.name} 1 ใบ ได้ ${v} เหรียญ`:own?`${u.name} มีแล้ว`:`แลก ${u.name} ใช้ ${c} เหรียญ`);b.onclick=()=>spare?run('sell',{name:u.name},()=>`ขาย ${u.name} 1 ใบ ได้เหรียญแลก ${v}`):run('exchange',{item:u.name},()=>`ได้รับ ${u.name}`);
+     return tierStyle(item('unit',own&&!spare,el('span','art',portrait(u.id,true)),el('strong','',u.name),el('small','dim',`${u.kind} · ${u.team}${own?` · ×${own}`:''}`),b),u.tier);}))];},
   mission(s){const row=m=>{const p=GachaCore.progress(s,m),got=GachaCore.claimed(s,m),ok=!got&&p>=m.goal,b=el('button','btn sm'+(ok?' gold':''),got?'รับแล้ว':ok?'รับรางวัล':'ยังไม่ครบ');b.disabled=!ok;b.onclick=()=>run('claim',{id:m.id},()=>'รับรางวัลแล้ว');const f=el('i');f.style.width=p/m.goal*100+'%';return el('div','gmis'+(got?' off':''),el('div','',el('b','',m.n),el('div','seg gold',f)),el('span','num',`${p}/${m.goal}`),price(m),b);};
    return[el('h2','','ภารกิจ'),el('p','dim',`แมตช์จัดอันดับและจับคู่กับคน ชนะได้ ${C.battle.win.gem} เพชร กับเงิน ${C.battle.win.cash} แพ้ได้ ${C.battle.lose.gem} เพชร กับเงิน ${C.battle.lose.cash}`),el('b','goldt','ประจำวัน'),...C.missions.filter(m=>m.daily).map(row),el('b','goldt','สะสม'),...C.missions.filter(m=>!m.daily).map(row)];}
  };

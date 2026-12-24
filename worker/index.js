@@ -82,7 +82,7 @@ const byName = (env, id) => env.DB.prepare('SELECT * FROM players WHERE name_key
 const allow = row => { if (row.banned_at) throw new Fail(403, 'banned', 'บัญชีนี้ถูกระงับ: ' + row.ban_note); return row; };
 async function checkPass(env, c) { const row = await byName(env, c.id); if (!row || !same(row.pass, await seal(row.salt, c.key))) throw badLogin(); return allow(row); }
 /* คำสั่งที่ราคาหรือรางวัลเปลี่ยนได้ ต้องคิดจากค่าชุดเดียวกับที่ผู้เล่นเห็น */
-const PRICED = new Set(['summon', 'buy', 'exchange', 'claim', 'pay']);
+const PRICED = new Set(['summon', 'buy', 'exchange', 'sell', 'claim', 'pay']);
 
 const ROUTES = {
   async 'POST signup'(req, env) {

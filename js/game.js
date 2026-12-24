@@ -2128,8 +2128,9 @@ const fit=u=>net&&!net.free?Account.matches(u):Account.has(u)?Infinity:0;
 const cost=list=>list.reduce((s,i)=>s+UNITS[i].cost,0);
 const cardCost=a=>(a.cards||[]).reduce((s,k)=>s+SUPPORT[k].cost,0);
 const spent=()=>cost(army.field)+cost(army.reserve)+cardCost(army)+ICOST[intel];
-/* จำนวนที่ยังซื้อเพิ่มได้ ตามงบหรือเพดานสำรอง */
-const available=id=>{const m=BUDGET-spent(),n=Math.floor((toReserve?Math.min(m,RES_MAX-cost(army.reserve)):m)/UNITS[id].cost);return Math.max(0,n);};
+const inArmy=(a,id)=>[...a.field,...a.reserve].filter(i=>i===id).length;
+/* จำนวนที่ยังซื้อเพิ่มได้ ตามงบ เพดานสำรอง และจำนวนใบที่มี */
+const available=id=>{const m=BUDGET-spent(),n=Math.floor((toReserve?Math.min(m,RES_MAX-cost(army.reserve)):m)/UNITS[id].cost);return Math.max(0,Math.min(n,Account.copies(UNITS[id])-inArmy(army,id)));};
 /* สร้างฉากใช้เวลาครู่หนึ่ง จึงแสดงหน้าโหลดก่อน */
 const beginPrep=(t,side,map)=>{Online.leaveQueue();withLand(t,map,()=>startPrep(t,side));};
 function withLand(t,map,fn){
@@ -2148,6 +2149,7 @@ function startPrep(t,side){
 }
 function place(id){
  const u=UNITS[id];if(!Account.has(u))return toast(`ยังไม่มี ${u.name} สุ่มจากกาชาเพื่อปลดล็อก`);if(!fit(u)){openInfo(id,null);return toast(`${u.name} หมดสัญญา จ่ายเงินเดือนก่อนลงรบ`);}
+ if(inArmy(army,id)>=Account.copies(u))return toast(`มี ${u.name} ${Account.copies(u)} ใบ ใส่เพิ่มไม่ได้`);
  if(spent()+u.cost>BUDGET)return toast('งบไม่พอ');
  if(toReserve){if(cost(army.reserve)+u.cost>RES_MAX)return toast(`สำรองได้ไม่เกิน ${RES_MAX}`);army.reserve.push(id);}
  else army.field.push(id);
@@ -2228,7 +2230,8 @@ function preset(key){
  let money=BUDGET-ICOST[intel]-cardCost(next),res=0,miss=0;
  /* รอบฝึกใช้ T1 เสมอ จังหวะปะทะจึงตรงกับบทสอนไม่ว่าสะสมใครไว้ */
  const free=kind=>ofKind(kind,t).filter(u=>drill?u.tier===1:fit(u));
- const take=kind=>{let L=free(kind);if(!L.length)L=free(kind=STAND_IN[CLASSES[kind][0]]);const price=CLASSES[kind][2];if(!L.length||price>money)return null;const n=used[kind]=(used[kind]||0)+1;return L[(n-1)%L.length];};
+ const left=kind=>free(kind).filter(u=>inArmy(next,u.id)<Account.copies(u));
+ const take=kind=>{let L=left(kind);if(!L.length)L=left(kind=STAND_IN[CLASSES[kind][0]]);const price=CLASSES[kind][2];if(!L.length||price>money)return null;const n=used[kind]=(used[kind]||0)+1;return L[(n-1)%L.length];};
  for(const kind of['Veteran Rifleman','Rifleman','Rifleman','Aidman']){const u=res<500&&take(kind);if(u){next.reserve.push(u.id);res+=u.cost;money-=u.cost;}}
  for(let i=0;miss<seq.length;i++){const u=take(seq[i%seq.length]);if(u){next.field.push(u.id);money-=u.cost;miss=0;}else miss++;}
  army=next;select(null);closeInfo();refresh();sfx('confirm');

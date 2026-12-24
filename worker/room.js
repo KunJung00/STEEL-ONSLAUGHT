@@ -11,7 +11,7 @@ const { GachaCore: K, RankCore: R, VERSUS, Versus, Duel, MAPS, TYPES, UNITS } = 
 const WAIT = 15 * 6e4, GRACE = 3e4, SLACK = 15e3, LIMIT = 9 * 6e4, REST = 5 * 6e4, LEAD = 1000, ORDERS = 400, SEEK = 4000;
 const other = s => s === 'att' ? 'def' : 'att', any = L => L[K.secureRandom() * L.length | 0];
 const teamOf = a => { const L = new Set([...a.field, ...a.reserve].map(i => UNITS[i].team)); return L.size === 1 ? [...L][0] : 'mix'; };
-const names = a => [...new Set([...a.field, ...a.reserve])].map(i => UNITS[i].name);
+const names = a => [...a.field, ...a.reserve].map(i => UNITS[i].name);
 
 /* คิวจับคู่ มีตัวเดียวทั้งเกม เก็บเฉพาะห้องที่มีคนรออยู่คนเดียว */
 export class Lobby extends DurableObject {

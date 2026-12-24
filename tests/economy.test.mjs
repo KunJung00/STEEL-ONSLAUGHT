@@ -38,7 +38,7 @@ test('เจอคนเดิมซ้ำ: รางวัลไม่เกิ
 });
 test('ออกกลางคันไม่ได้อะไร และปิดรอบนั้นเลย',()=>{const g=make();assert.equal(fight(g,false,{quit:true}).cash,0);assert.deepEqual([g.disk.cash,g.disk.xp,g.disk.battles,g.disk.run],[0,0,0,null]);});
 test('สัญญาลดคนละหนึ่งต่อรอบ หมดแล้วลงรบไม่ได้ จ่ายเงินเดือนแล้วลงได้',()=>{
- const u=T(3),g=make({cash:C.contract.wage[3],owned:{[u.name]:1}});for(let i=C.contract.free;i>0;i--){assert.equal(K.matches(g.disk,u),i);fight(g,false,{army:[u.name,u.name,T(1).name]});}
+ const u=T(3),g=make({cash:C.contract.wage[3],owned:{[u.name]:2}});for(let i=C.contract.free;i>0;i--){assert.equal(K.matches(g.disk,u),i);fight(g,false,{army:[u.name,u.name,T(1).name]});}
  assert.equal(K.matches(g.disk,u),0);const old=plain(g.disk);code(()=>start(g,{room:'Qx',army:[u.name]}),'contract');assert.equal(K.unfit(g.disk,[u.name]),'contract');assert.equal(K.unfit(g.disk,[u.name],true),'');assert.deepEqual(g.disk,old);
  assert.equal(g.p.request('pay',{name:u.name}).left,C.contract.add);assert.equal(old.cash-g.disk.cash,C.contract.wage[3]);fight(g,true,{army:[u.name]});assert.equal(K.matches(g.disk,u),C.contract.add-1);
 });
@@ -62,4 +62,8 @@ test('โปรไฟล์ใช้ได้เฉพาะของที่�
  const u=T(4).name,g=make();g.p.request('look',{avatar:T(1).name,region:'north'});assert.deepEqual([g.disk.look.avatar,g.disk.look.region],[T(1).name,'north']);
  for(const r of[{avatar:u},{frame:'frame-0'},{banner:'frame-0'},{region:'mars'},{region:'constructor'},{region:['north']},{frame:5},{x:1},{}])code(()=>g.p.request('look',r),'look');
  const h=make({owned:{[u]:1},rank:{...K.fresh().rank,season:1,top:15}});h.p.request('look',{avatar:u,frame:'frame-5',fx:'fx-5'});code(()=>h.p.request('look',{frame:'frame-6'}),'look');code(()=>h.p.request('look',{medal:'medal-1'}),'look');h.p.request('look',{frame:''});assert.equal(h.disk.look.frame,'');
+});
+test('ทหารระดับ 2 ขึ้นไปใส่ได้เท่าจำนวนใบ ระดับ 1 ไม่จำกัด',()=>{
+ for(const n of[2,3,4,5]){const u=T(n),g=make({owned:{[u.name]:2}});assert.equal(K.unfit(g.disk,[u.name,u.name]),'');for(const free of[false,true])assert.equal(K.unfit(g.disk,[u.name,u.name,u.name],free),'copies');code(()=>start(g,{room:'Qx',army:[u.name,u.name,u.name]}),'copies');}
+ assert.equal(K.unfit(make().disk,Array(50).fill(T(1).name)),'');
 });

@@ -47,10 +47,10 @@ test('คำสั่งที่แต่งขึ้นถูกปฏิเ�
  code(()=>g.p.request('summon',{banner:'x',count:1}),'banner');for(const a of['grant','constructor','__proto__'])code(()=>g.p.request(a,{}),'item');
  code(()=>g.p.request('exchange',{item:'toString'}),'item');assert.deepEqual(g.disk,old);
 });
-test('คนซ้ำได้เหรียญ คนใหม่ติดป้าย และประวัติจำกัดจำนวน',()=>{
- const g=make({ticket:1000}),own={};let token=0;
- for(let i=0;i<30;i++)for(const r of g.p.request('summon',{banner:'recruit',count:10}).results){assert.equal(r.dup,!!own[r.unit.name]);assert.equal(r.token,r.dup?C.duplicate[r.tier]:0);own[r.unit.name]=(own[r.unit.name]||0)+1;token+=r.token;}
- assert.deepEqual(g.disk.owned,own);assert.equal(g.disk.token,token);assert.equal(g.disk.hist.length,C.history);assert.equal(Object.keys(g.disk.unseen).length,Object.keys(own).length);
+test('คนซ้ำได้เพิ่มอีกใบ คนใหม่ติดป้าย และประวัติจำกัดจำนวน',()=>{
+ const g=make({ticket:1000}),own={};
+ for(let i=0;i<30;i++)for(const r of g.p.request('summon',{banner:'recruit',count:10}).results){assert.equal(r.dup,!!own[r.unit.name]);own[r.unit.name]=(own[r.unit.name]||0)+1;}
+ assert.deepEqual(g.disk.owned,own);assert.equal(g.disk.token,0);assert.equal(g.disk.hist.length,C.history);assert.equal(Object.keys(g.disk.unseen).length,Object.keys(own).length);
  g.p.request('seen');assert.deepEqual(g.disk.unseen,{});
 });
 test('แพ็คเกจ แลกเปลี่ยน และภารกิจ รับซ้ำไม่ได้ และเริ่มใหม่ในวันถัดไป',()=>{
@@ -63,4 +63,13 @@ test('แพ็คเกจ แลกเปลี่ยน และภารก
 test('ข้อมูลที่เสียกลับเป็นค่าที่ใช้ได้ และบันทึกไม่ได้ก็ยังเล่นต่อได้',()=>{
  for(const bad of[null,5,'x',[],{v:9},{v:1,gem:-5,ticket:1.5,token:'9',owned:{Nobody:3,Jade:-1},hist:[null,{n:'zz'}],pity:{recruit:9999},daily:7}]){const s=K.clean(bad);assert.ok(s.gem>=0&&Number.isInteger(s.ticket)&&Number.isInteger(s.token));assert.equal(Object.keys(s.owned).length,0);assert.equal(s.hist.length,0);}
  const p=K.localProvider({read:()=>null,write:()=>false,now:()=>NOW,rng:seeded(3)});p.request('summon',{banner:'recruit',count:1});p.request('summon',{banner:'recruit',count:1});assert.equal(p.state().ticket,C.start.ticket-2);assert.equal(p.state().pulls,2);
+});
+test('ขายได้เฉพาะใบซ้ำ ใบสุดท้ายขายไม่ได้',()=>{
+ const g=make({owned:{Jade:3},paid:{}}),tier=UNITS.find(u=>u.name==='Jade').tier;
+ g.p.request('sell',{name:'Jade'});g.p.request('sell',{name:'Jade'});assert.deepEqual([g.disk.owned.Jade,g.disk.token],[1,2*C.duplicate[tier]]);
+ code(()=>g.p.request('sell',{name:'Jade'}),'spare');code(()=>g.p.request('sell',{name:'Raven'}),'spare');code(()=>g.p.request('sell',{name:'toString'}),'item');
+});
+test('ใบซ้ำที่ได้เหรียญไปแล้วในข้อมูลรุ่นก่อน ขายซ้ำไม่ได้',()=>{
+ const s=K.clean({v:1,owned:{Jade:4}});assert.equal(s.paid.Jade,3);assert.equal(K.spare(s,K.unit('Jade')),0);
+ s.owned.Jade++;const again=K.clean(s);assert.equal(again.paid.Jade,3);assert.equal(K.spare(again,K.unit('Jade')),1);
 });
