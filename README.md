@@ -25,9 +25,19 @@ npm run deploy           # ขึ้นเว็บจริง
 npx cf d1 migrations apply <id>
 ```
 
+### หน้าผู้ดูแล
+
+อยู่ที่ `/admin` ให้สิทธิ์บัญชีเกมที่สมัครแล้วด้วยคำสั่งนี้ (ชื่อเป็นตัวพิมพ์เล็ก) เปลี่ยนเป็น `admin = 0` เพื่อถอนสิทธิ์
+
+```sh
+npx cf d1 query <id> --sql "UPDATE players SET admin = 1 WHERE name_key = 'ชื่อบัญชี'"
+```
+
+ในเครื่อง ใช้ `npm run dev -- 8788 ชื่อบัญชี` แล้วเปิด http://localhost:8788/admin
+
 เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ตั้งค่าใน `cloudflare.config.ts`
 
-`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `sw.js`, `_headers` (หัวข้อความปลอดภัย), `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
+`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `admin.html`, `sw.js`, `_headers` (หัวข้อความปลอดภัย), `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
 
 ## โครงสร้าง
 
@@ -41,6 +51,8 @@ npx cf d1 migrations apply <id>
 - `js/rank-core.js`, `js/rank-ui.js`, `js/rank-art.js`, `js/rank-scene.js`, `css/rank.css` แรงค์: กติกา หน้าจอ ตรายศ และฉากเลื่อนยศ
 - `js/tutorial.js`, `css/tutorial.css` ฝึกเล่นทีละขั้น
 - `js/online.js`, `worker/room.js` เล่นกับคน: ฝั่งเกม และห้องกับการจับคู่บนเซิร์ฟเวอร์
+- `js/live.js` ค่าของเกมที่ผู้ดูแลปรับได้
+- `admin.html`, `js/admin.js`, `css/admin.css`, `worker/admin.js` หน้าผู้ดูแลและ API
 - `worker/index.js`, `worker/store.js`, `migrations/` API และฐานข้อมูลของบัญชี
 - `js/three.min.js` Three.js r128
 - `sw.js` เก็บไฟล์ไว้เล่นออฟไลน์

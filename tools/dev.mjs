@@ -1,4 +1,4 @@
-/* เปิดเกมพร้อมเซิร์ฟเวอร์บัญชีในเครื่อง: npm run dev [-- พอร์ต]
+/* เปิดเกมพร้อมเซิร์ฟเวอร์บัญชีในเครื่อง: npm run dev [-- พอร์ต ชื่อบัญชีที่จะให้เป็นผู้ดูแล]
    ใช้ workerd ตัวเดียวกับของจริง ฐานข้อมูลอยู่ที่ .cloudflare/state ไม่แตะข้อมูลบนเว็บ */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,5 +23,6 @@ export async function serve({port=0,persist,assets=true,limits=true}={}){
  return{mf,db,url};
 }
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
- const{url}=await serve({port:+(process.argv[2]||8788),persist:path.join(root,'.cloudflare/state')});console.log(`เปิด http://localhost:${url.port}  แก้ js/ css/ แล้วโหลดหน้าใหม่ได้เลย แก้ worker/ ต้องเปิดคำสั่งนี้ใหม่`);
+ const{url,db}=await serve({port:+(process.argv[2]||8788),persist:path.join(root,'.cloudflare/state')});console.log(`เปิด http://localhost:${url.port}  แก้ js/ css/ แล้วโหลดหน้าใหม่ได้เลย แก้ worker/ ต้องเปิดคำสั่งนี้ใหม่`);
+ const name=process.argv[3];if(name){const r=await db.prepare('UPDATE players SET admin=1 WHERE name_key=?').bind(name.normalize('NFC').toLowerCase()).run();console.log(r.meta.changes?`${name} เป็นผู้ดูแลแล้ว เปิด http://localhost:${url.port}/admin`:`ไม่พบบัญชี ${name} สมัครในเกมก่อนแล้วเปิดคำสั่งนี้ใหม่`);}
 }

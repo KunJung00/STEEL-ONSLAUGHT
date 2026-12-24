@@ -2,10 +2,19 @@
 import '../js/sim.js';
 import '../js/rank-core.js';
 import '../js/gacha-core.js';
+import '../js/live.js';
 
-const K = globalThis.GachaCore;
+const { GachaCore: K, Live } = globalThis, TTL = 3e4;
+/* ค่าที่ผู้ดูแลปรับ อ่านใหม่ทุก TTL ต่อเครื่องเซิร์ฟเวอร์ ค่าใหม่จึงมีผลครบทุกที่ในราว 30 วินาที  fresh = อ่านทันที
+   ฐานข้อมูลอ่านไม่ได้ให้ใช้ชุดล่าสุดที่เคยอ่าน ถ้ายังไม่เคยอ่านให้หยุด เพราะราคาอาจผิด */
+let read = 0;
+export async function live(env, fresh) {
+  if (!fresh && Date.now() - read < TTL) return;
+  try { const r = await env.DB.prepare('SELECT rev, data FROM settings WHERE id = 1').first(); if (r.rev !== Live.rev) Live.apply(r.rev, JSON.parse(r.data)); read = Date.now(); }
+  catch (e) { if (fresh || !read) throw e; console.error(JSON.stringify({ message: 'settings read failed', error: String(e) })); }
+}
 export const parse = row => K.today(K.clean(JSON.parse(row.state)), Date.now());
-export const load = (env, id) => env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
+export const load = async (env, id) => { await live(env); return env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first(); };
 
 /* แก้ยอดด้วย fn(state) บันทึกได้เมื่อ rev ยังไม่เปลี่ยนเท่านั้น ถ้าชนกันให้อ่านใหม่แล้วทำอีกครั้ง  row = แถวที่เพิ่งอ่านมา ถ้ามี
    more(result, state) คืนคำสั่งที่ต้องบันทึกพร้อมยอดในธุรกรรมเดียวกัน แต่ละคำสั่งต้องลงท้ายด้วย WHERE changes() = 1 จึงข้ามเองเมื่อยอดบันทึกไม่ได้ */

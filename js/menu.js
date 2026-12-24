@@ -55,7 +55,8 @@ const Menu=(()=>{
  const line=(ic,t,d,act,fn,hot)=>{const e=el(fn?'button':'div','mline'+(hot?' hot':''),icon(ic,'big'),el('span','',el('b','',t),el('small','',d)),act&&el('i','',act));if(fn)e.onclick=fn;return e;};
  /* ข้อความสร้างจากสถานะจริง ทำแล้วหายเอง */
  function mail(){
-  const s=Account.state(),r=s.rank,L=[],p=RankCore.pending(r),ready=M.filter(m=>GachaCore.claimable(s,m)),news=Object.keys(s.unseen).length,last=r.past[0];
+  const s=Account.state(),r=s.rank,L=[],p=RankCore.pending(r),ready=M.filter(m=>GachaCore.claimable(s,m)),news=Object.keys(s.unseen).length,last=r.past[0],note=Live.site.notice;
+  if(note)L.push({ic:'info',t:'ประกาศ',d:note,hot:load('notice')!==note});
   if(p)L.push({ic:'up',t:`เลื่อนเป็น ${RankCore.at(p[1]).n}`,d:'ยังไม่ได้ดูฉากเลื่อนยศ',a:'ดู',f:()=>Promotion.play(p[0],p[1]),hot:true});
   if(GachaCore.packFree(s))L.push({ic:'ticket',t:'เสบียงประจำวันมาถึงแล้ว',d:'ตั๋วสุ่มฟรี 1 ใบ รับได้วันละครั้ง',a:'รับ',f:()=>GachaScreen.open('pack'),hot:true});
   for(const m of ready)L.push({ic:'task',t:'ภารกิจสำเร็จ: '+m.n,d:'รางวัล '+['gem','ticket'].filter(k=>m[k]).map(k=>`${GachaUI.CUR[k][0]} ${m[k]}`).join(' '),a:'รับ',f:()=>GachaScreen.open('mission'),hot:true});
@@ -75,7 +76,7 @@ const Menu=(()=>{
   more:()=>[line('star','บัญชีผู้เล่น',Account.name?`เข้าสู่ระบบเป็น ${Account.name}`:'เข้าสู่ระบบ สมัคร หรือเปลี่ยนรูป','',()=>AccountUI.open()),line('cal','ปฏิทินกิจกรรม','ภารกิจ อีเวนต์ ตู้กาชา และฤดูกาล','',()=>show('cal','cal','ปฏิทินกิจกรรม')),line('list','ประวัติการรบ','ทุกโหมดที่เล่นบนเครื่องนี้','',()=>{drawHistory();open_('history');}),line('info','ฝึกเล่น','มีคนพาเล่นทีละขั้น','',()=>Tutorial.start()),line('eye','คู่มือ','กติกา สูตรจัดทัพ และการควบคุม','',()=>openGuide()),
    line(SET.muted?'mute':'sound',SET.muted?'เปิดเสียง':'ปิดเสียง','เสียงทั้งหมดในเกม','',()=>{SET.muted=!SET.muted;save();if(!SET.muted)sfx('switch');show('more','menu','เมนูเพิ่มเติม');})]
  };
- $('minbox').onclick=()=>show('inbox','mail','กล่องข้อความ');$('mcal').onclick=()=>show('cal','cal','ปฏิทินกิจกรรม');$('mmore').onclick=()=>show('more','menu','เมนูเพิ่มเติม');
+ $('minbox').onclick=()=>{show('inbox','mail','กล่องข้อความ');store('notice',Live.site.notice);times();};$('mcal').onclick=()=>show('cal','cal','ปฏิทินกิจกรรม');$('mmore').onclick=()=>show('more','menu','เมนูเพิ่มเติม');
 
  /* แถบทองตามปุ่มที่ชี้หรือโฟกัส */
  for(const b of $('mnav').children)b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')b.focus({preventScroll:true});});

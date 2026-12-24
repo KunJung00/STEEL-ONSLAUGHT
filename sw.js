@@ -1,6 +1,6 @@
 /* เล่นออฟไลน์: เก็บไฟล์ทั้งเกมไว้ในเครื่องหลังเปิดเว็บครั้งแรก
    มีเน็ตใช้ไฟล์จากเว็บเสมอ (จึงได้เวอร์ชันล่าสุด) ไม่มีเน็ตจึงใช้ไฟล์ที่เก็บไว้
-   เพิ่มหรือลบไฟล์เกมแล้วต้องแก้รายการนี้ npm test ตรวจให้ */
+   เพิ่มหรือลบไฟล์เกมแล้วต้องแก้รายการนี้ npm test ตรวจให้  หน้าผู้ดูแล (admin.*) ไม่เก็บ เพราะต้องใช้ข้อมูลสดเสมอ */
 const CACHE='steel-onslaught';
 const SFX=`
  assault1 assault2 assault3 autogun1 autogun2 back battle belt_in belt_out bolt1 bolt2 bolt3 bolt_in bolt_out
@@ -12,7 +12,7 @@ const SFX=`
 const FILES=['./',
  ...['tokens','components','screens','responsive','gacha','account','menu','rank','tutorial'].map(n=>`css/${n}.css`),
  ...['chakra-500-latin','chakra-500-thai','chakra-700-latin','chakra-700-thai','saira-700-latin'].map(n=>`css/fonts/${n}.woff2`),
- ...['three.min','sim','game','rank-core','gacha-core','account','gacha-scene','lobby','gacha','rank-art','rank-ui','rank-scene','account-ui','online','menu','tutorial'].map(n=>`js/${n}.js`),
+ ...['three.min','sim','game','rank-core','gacha-core','live','login-key','account','gacha-scene','lobby','gacha','rank-art','rank-ui','rank-scene','account-ui','online','menu','tutorial'].map(n=>`js/${n}.js`),
  ...['logo','favicon','apple-touch-icon'].map(n=>`assets/logo/${n}.png`),
  ...SFX.map(n=>`assets/sfx/${n}.mp3`)];
 const KNOWN=new Set(FILES.map(f=>new URL(f,self.location).href));

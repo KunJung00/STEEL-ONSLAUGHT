@@ -15,20 +15,17 @@ const Account=(()=>{
   catch(e){throw fail('offline','ต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่');}
   if(r.ok)return d;if(d.code==='session'&&me)set(null);throw fail(d.code,d.error);
  }
- /* รหัสผ่านไม่ออกจากเครื่อง ส่งเฉพาะค่าที่แปลงแล้ว เปลี่ยนจำนวนรอบหรือ salt แล้วบัญชีเดิมจะเข้าไม่ได้ */
- async function keyOf(name,pass){
-  const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pass.normalize('NFC')),'PBKDF2',false,['deriveBits']);
-  const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:e.encode('steel-onslaught:'+name.normalize('NFC').toLowerCase())},k,256);
-  return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
- }
- const enter=async(path,name,pass,more)=>{name=name.trim();const d=await call(path,{...more,name,key:await keyOf(name,pass)});set({name:d.name,state:d.state});return d;};
+ /* ค่าของเกมที่ผู้ดูแลปรับ ใช้ชุดที่จำไว้ก่อน แล้วถามชุดล่าสุดจากเซิร์ฟเวอร์ ต่อไม่ได้ก็เล่นด้วยชุดเดิม */
+ {const v=can&&load('live');if(v)Live.apply(v.rev,v.values);}
+ const tune=()=>can?call('live').then(v=>{if(v.rev===Live.rev)return;Live.apply(v.rev,v.values);store('live',v);cache=null;for(const f of watch)f();}).catch(()=>{}):Promise.resolve();
+ const enter=async(path,name,pass,more)=>{name=name.trim();const d=await call(path,{...more,name,key:await loginKey(name,pass)});set({name:d.name,state:d.state});return d;};
  /* คำสั่งไปเซิร์ฟเวอร์ทีละรายการตามลำดับ ยอดที่แสดงจึงไม่ย้อนกลับ */
  function queue(fn){const p=line.then(fn);line=p.catch(()=>{});return p;}
  const units=(k,v)=>k==='unit'?GachaCore.unit(v):v;
  function send(action,data){
   const who=me.name;
   return queue(async()=>{if(!me||me.name!==who)throw fail('session','หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
-   const d=await call('act',{action,data});if(me&&me.name===who)set({name:who,state:d.state});
+   const d=await call('act',{action,data,live:Live.rev}).catch(async e=>{if(e.code==='live')await tune();throw e;});if(me&&me.name===who)set({name:who,state:d.state});
    return{...JSON.parse(JSON.stringify(d.result),units),state:d.state};});
  }
  const state=()=>me?GachaCore.today(GachaCore.clean(me.state),Date.now()):guest.state();
@@ -42,13 +39,14 @@ const Account=(()=>{
   return Object.keys(own).filter(n=>!s.owned[n]).map(GachaCore.unit).filter(u=>GachaConfig.move[u.tier]).sort((a,b)=>b.tier-a.tier||own[b.name]-own[a.name]);
  }
 
+ tune();setInterval(tune,3e5);
  return{can,state,request,movable,get name(){return me&&me.name;},onchange:f=>watch.push(f),
   /* has = มีทหารคนนี้ให้ใช้  matches = จำนวนแมตช์ที่ลงรบได้ ไม่มีทหารคือ 0 */
   has:u=>GachaCore.has(peek(),u),matches:u=>GachaCore.has(peek(),u)?GachaCore.matches(peek(),u):0,
   signup:(n,p)=>enter('signup',n,p),login:(n,p)=>enter('login',n,p),recover:(n,p,code)=>enter('recover',n,p,{code}),
   logout:()=>queue(async()=>{await call('logout',{});set(null);}),
-  recode:pass=>queue(async()=>(await call('recode',{key:await keyOf(me.name,pass)})).code),
-  remove:pass=>queue(async()=>{await call('delete',{key:await keyOf(me.name,pass)});set(null);}),
+  recode:pass=>queue(async()=>(await call('recode',{key:await loginKey(me.name,pass)})).code),
+  remove:pass=>queue(async()=>{await call('delete',{key:await loginKey(me.name,pass)});set(null);}),
   /* แรงค์: ตารางอันดับ ประวัติแมตช์ และเพื่อน อ่านจากเซิร์ฟเวอร์ทุกครั้ง */
   board:q=>call('board?'+new URLSearchParams(q)),games:page=>call('matches?page='+page),friends:()=>call('friends'),friend:(name,remove)=>call('friend',{name,...(remove?{remove}:{})}),
   sync:()=>me?queue(async()=>{if(me){const d=await call('me');set({name:d.name,state:d.state});}}).catch(()=>{}):Promise.resolve()

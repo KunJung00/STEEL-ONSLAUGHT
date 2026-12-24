@@ -63,12 +63,12 @@ test('จำนวนเครื่องที่ล็อกอินค้�
  const big=await fetch(new URL('/api/login',S.url),{method:'POST',duplex:'half',headers:{Origin:S.url.origin},body:new ReadableStream({start(x){for(let i=0;i<40;i++)x.enqueue(new Uint8Array(1024).fill(65));x.close();}})});assert.equal(big.status,413);await big.text();
 });
 test('หน้าเว็บอยู่ใต้ CSP: ไม่มีสคริปต์ฝังในหน้าและไม่โหลดจากโดเมนอื่น',async()=>{
- const fs=await import('node:fs'),read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8'),h=read('index.html');assert.ok(!/<script(?![^>]*\ssrc=)|\son[a-z]+=|javascript:/i.test(h));assert.ok(!/(?:src|href)="(?:https?:)?\/\//.test(h));assert.match(read('_headers'),/script-src 'self';/);
+ const fs=await import('node:fs'),read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8'),L=['index.html','admin.html'].map(read);for(const h of L){assert.ok(!/<script(?![^>]*\ssrc=)|\son[a-z]+=|javascript:/i.test(h));assert.ok(!/(?:src|href)="(?:https?:)?\/\//.test(h));}assert.match(read('_headers'),/script-src 'self';/);
  for(const f of fs.readdirSync(new URL('../js/',import.meta.url)).filter(f=>f!=='three.min.js'))assert.ok(!/\beval\(|new Function\(|innerHTML|insertAdjacentHTML|document\.write/.test(read('js/'+f)),f);
 });
 test('รายการไฟล์ขึ้นเว็บ',async()=>{
  const{allowed}=await import('../tools/build.mjs'),fs=await import('node:fs'),ok=allowed(fs.readFileSync(new URL('../.assetsignore',import.meta.url),'utf8'));
- for(const f of['index.html','js','js/sim.js','_headers','assets','assets/sfx','assets/logo'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
+ for(const f of['index.html','admin.html','js','js/sim.js','_headers','assets','assets/sfx','assets/logo'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
 });
 test('ย้ายทหารจากโหมดแขก: ครั้งเดียว ไม่เกินเพดาน และไม่มีอย่างอื่นตามมา',async()=>{
  await import('../js/sim.js');await import('../js/rank-core.js');await import('../js/gacha-core.js');const C={1:10,2:6,3:3,4:1},of=(t,n)=>globalThis.UNITS.filter(u=>u.tier===t).slice(0,n).map(u=>u.name);

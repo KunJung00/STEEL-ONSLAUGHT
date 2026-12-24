@@ -3,10 +3,11 @@
 import '../js/sim.js';
 import '../js/rank-core.js';
 import '../js/gacha-core.js';
-import { change, parse } from './store.js';
+import { admin } from './admin.js';
+import { change, live, parse } from './store.js';
 export { Lobby, Room } from './room.js';
 
-const { GachaCore: K, RankCore: R, RankConfig, VERSUS, MAPS, TYPES } = globalThis;
+const { GachaCore: K, RankCore: R, RankConfig, Live, VERSUS, MAPS, TYPES } = globalThis;
 const DAY = 864e5, SESSION_DAYS = 30, SESSIONS = 10, COOKIE = '__Host-so', PAGE = 20, PAGES = 500, FRIENDS = 100, MAX_BODY = 16384;
 /* อังกฤษ ไทย ตัวเลข และ _ เท่านั้น ชื่อที่หน้าตาเหมือนกันแต่คนละอักษรจึงปลอมกันไม่ได้ */
 const NAME = /^[A-Za-z0-9_\u0E01-\u0E3A\u0E40-\u0E4E\u0E50-\u0E59]{3,16}$/, KEY = /^[0-9a-f]{64}$/;
@@ -58,17 +59,18 @@ async function credentials(req, env, secret = 'key') {
   return { ...b, name, id: name.toLowerCase() };
 }
 
-async function openSession(env, id) {
+/* admin = เวลาที่ใช้หน้าผู้ดูแลได้ถึง 0 คือใช้ไม่ได้ */
+async function openSession(env, id, admin = 0) {
   const token = random(32), now = Date.now();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
-    env.DB.prepare('INSERT INTO sessions (token, player_id, expires_at) VALUES (?, ?, ?)').bind(await sha(token), id, now + SESSION_DAYS * DAY),
+    env.DB.prepare('INSERT INTO sessions (token, player_id, expires_at, admin_until) VALUES (?, ?, ?, ?)').bind(await sha(token), id, now + SESSION_DAYS * DAY, admin),
     env.DB.prepare(`DELETE FROM sessions WHERE player_id = ?1 AND token NOT IN (SELECT token FROM sessions WHERE player_id = ?1 ORDER BY expires_at DESC LIMIT ${SESSIONS})`).bind(id)
   ]);
   return cookie(token, SESSION_DAYS * 86400);
 }
 async function player(req, env) {
-  const t = tokenOf(req), row = t && await env.DB.prepare('SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token = ? AND s.expires_at > ?').bind(await sha(t), Date.now()).first();
+  const t = tokenOf(req), row = t && await env.DB.prepare('SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token = ? AND s.expires_at > ? AND p.banned_at = 0').bind(await sha(t), Date.now()).first();
   if (!row) throw new Fail(401, 'session', 'หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
   return row;
 }
@@ -76,9 +78,15 @@ async function player(req, env) {
 const pageOf = url => Math.min(PAGES, Math.max(0, Math.trunc(+url.searchParams.get('page')) || 0));
 const maybe = (req, env) => tokenOf(req) ? player(req, env).catch(e => { if (e instanceof Fail) return null; throw e; }) : null;
 const byName = (env, id) => env.DB.prepare('SELECT * FROM players WHERE name_key = ?').bind(id).first();
+/* แจ้งว่าถูกระงับเฉพาะคนที่พิสูจน์ตัวตนแล้ว */
+const allow = row => { if (row.banned_at) throw new Fail(403, 'banned', 'บัญชีนี้ถูกระงับ: ' + row.ban_note); return row; };
+async function checkPass(env, c) { const row = await byName(env, c.id); if (!row || !same(row.pass, await seal(row.salt, c.key))) throw badLogin(); return allow(row); }
+/* คำสั่งที่ราคาหรือรางวัลเปลี่ยนได้ ต้องคิดจากค่าชุดเดียวกับที่ผู้เล่นเห็น */
+const PRICED = new Set(['summon', 'buy', 'exchange', 'claim', 'pay']);
 
 const ROUTES = {
   async 'POST signup'(req, env) {
+    if (!Live.site.signup) throw new Fail(503, 'closed', 'ปิดรับสมัครบัญชีใหม่ชั่วคราว');
     const c = await credentials(req, env), salt = random(16), code = newCode(), state = K.today(K.fresh(), Date.now());
     const row = await env.DB.prepare('INSERT INTO players (name, name_key, salt, pass, recovery, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (name_key) DO NOTHING RETURNING id')
       .bind(c.name, c.id, salt, await seal(salt, c.key), await seal(salt, plainCode(code)), JSON.stringify(state), Date.now()).first();
@@ -86,14 +94,14 @@ const ROUTES = {
     return json({ name: c.name, state, code }, 201, await openSession(env, row.id));
   },
   async 'POST login'(req, env) {
-    const c = await credentials(req, env), row = await byName(env, c.id);
-    if (!row || !same(row.pass, await seal(row.salt, c.key))) throw badLogin();
+    const c = await credentials(req, env), row = await checkPass(env, c);
     return json({ name: row.name, state: K.pub(parse(row)) }, 200, await openSession(env, row.id));
   },
   /* ตั้งรหัสใหม่ด้วยรหัสกู้คืน รหัสกู้คืนใช้ได้ครั้งเดียว และทุกเครื่องที่ล็อกอินอยู่หลุดหมด */
   async 'POST recover'(req, env) {
     const c = await credentials(req, env), row = await byName(env, c.id), code = newCode();
     if (!row || !same(row.recovery, await seal(row.salt, plainCode(c.code)))) throw new Fail(401, 'code', 'ชื่อผู้ใช้หรือรหัสกู้คืนไม่ถูกต้อง');
+    allow(row);
     const salt = random(16), done = await env.DB.prepare('UPDATE players SET salt = ?, pass = ?, recovery = ? WHERE id = ? AND recovery = ?')
       .bind(salt, await seal(salt, c.key), await seal(salt, plainCode(code)), row.id, row.recovery).run();
     if (!done.meta.changes) throw new Fail(401, 'code', 'ชื่อผู้ใช้หรือรหัสกู้คืนไม่ถูกต้อง');
@@ -134,8 +142,10 @@ const ROUTES = {
   async 'POST act'(req, env) {
     const row = await player(req, env), b = await body(req);
     await limit(env.ACT_LIMIT, 'id:' + row.id);
+    const seen = +b.live || 0, moved = () => PRICED.has(b.action) && seen !== Live.rev;
+    if (moved()) await live(env, true);
     try {
-      const { result, state } = await change(env, row.id, s => K.act(s, b.action, b.data, Date.now(), K.secureRandom), row);
+      const { result, state } = await change(env, row.id, s => { if (moved()) throw new Fail(409, 'live', 'ราคาหรือรางวัลเพิ่งเปลี่ยน ตรวจอีกครั้งแล้วลองใหม่'); return K.act(s, b.action, b.data, Date.now(), K.secureRandom); }, row);
       /* ส่งทหารเป็นชื่อ เกมค้นข้อมูลเองจากรายชื่อของตัวเอง */
       return json({ result: JSON.parse(JSON.stringify(result, (k, v) => k === 'unit' ? v.name : v)), state: K.pub(state) });
     } catch (e) { if (typeof e.code === 'string') throw new Fail(409, e.code, e.message); throw e; }
@@ -147,6 +157,7 @@ const ROUTES = {
     if (b.rules !== VERSUS.rules) throw new Fail(409, 'rules', 'เกมในเครื่องเป็นคนละรุ่นกับเซิร์ฟเวอร์ โหลดหน้าใหม่แล้วลองอีกครั้ง');
     /* ห้องจากคิวเข้าได้เฉพาะคนที่คิวส่งมา รู้รหัสห้องอย่างเดียวเข้าไม่ได้ จึงนัดคู่กันเองไม่ได้ */
     if (b.mode === 'ranked' || b.mode === 'quick') {
+      if (!Live.site[b.mode]) throw new Fail(503, 'closed', 'ปิดจับคู่โหมดนี้ชั่วคราว ดูประกาศในกล่องข้อความ');
       const ranked = b.mode === 'ranked', s = parse(row), rp = ranked ? R.rating(s.rank) : null, net = await netOf(req), avoid = ranked ? K.worn(s) : [];
       for (let i = 0; i < 4; i++) { const code = await ctx.exports.Lobby.getByName('main').pair((ranked ? 'R' : 'Q') + random(8).toUpperCase(), row.id, rp, Date.now(), net, avoid); if (await ctx.exports.Room.getByName(code).admit(code, row.id)) return json({ code }); }
       throw new Fail(503, 'busy', 'จับคู่ไม่สำเร็จ ลองอีกครั้ง');
@@ -179,7 +190,7 @@ const ROUTES = {
     if (scope === 'friends' && !row) throw new Fail(401, 'login', 'เข้าสู่ระบบเพื่อดูอันดับเพื่อน');
     if (scope === 'region' && !region) return json({ season, page: 0, pages: 0, rows: [], me: null, region });
     /* ?1 = ฤดูกาล ?2 = ผู้เล่นหรือภูมิภาค */
-    const key = scope === 'friends' ? row.id : scope === 'region' ? region : 0, where = 'r.season = ?1 AND ' + { global: '?2 = 0', friends: '(r.player_id = ?2 OR r.player_id IN (SELECT friend_id FROM friends WHERE player_id = ?2))', region: 'p.region = ?2' }[scope];
+    const key = scope === 'friends' ? row.id : scope === 'region' ? region : 0, where = 'r.season = ?1 AND p.banned_at = 0 AND ' + { global: '?2 = 0', friends: '(r.player_id = ?2 OR r.player_id IN (SELECT friend_id FROM friends WHERE player_id = ?2))', region: 'p.region = ?2' }[scope];
     const from = `FROM rank_seasons r JOIN players p ON p.id = r.player_id WHERE ${where}`;
     const [list, count, mine] = await env.DB.batch([
       env.DB.prepare(`SELECT p.id, p.name, p.look, r.rp, r.wins, r.losses ${from} ORDER BY r.rp DESC, r.player_id LIMIT ${PAGE} OFFSET ?3`).bind(season, key, page * PAGE),
@@ -213,11 +224,15 @@ const ROUTES = {
     }
     return json({ name: f.name });
   },
+  /* ค่าของเกมที่ผู้ดูแลปรับ ทุกคนอ่านได้ รวมผู้เล่นแขก */
+  async 'GET live'() { return json({ rev: Live.rev, values: Live.values }); },
   async 'GET friends'(req, env) {
     const row = await player(req, env); await limit(env.ACT_LIMIT, 'get:' + row.id);
     return json({ friends: (await env.DB.prepare('SELECT p.name FROM friends f JOIN players p ON p.id = f.friend_id WHERE f.player_id = ? ORDER BY p.name_key').bind(row.id).all()).results.map(p => p.name) });
   }
 };
+
+Object.assign(ROUTES, admin({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf }));
 
 export default {
   async fetch(req, env, ctx) {
@@ -227,6 +242,7 @@ export default {
       if (!run) throw new Fail(404, 'path', 'ไม่พบหน้านี้');
       /* workers.dev ของบัญชีเดียวกันนับเป็นเว็บเดียวกัน SameSite จึงไม่พอ ต้องตรวจ Origin ด้วย */
       if (req.method === 'POST' && req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
+      await live(env);
       return await run(req, env, ctx);
     } catch (e) {
       if (e instanceof Fail) return json({ code: e.code, error: e.message }, e.status, e.code === 'session' ? cookie('', 0) : {});
