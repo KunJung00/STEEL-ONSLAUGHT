@@ -20,6 +20,9 @@ const GachaConfig={
  /* ได้คนซ้ำแล้วเปลี่ยนเป็นเหรียญแลก และราคาแลกตามระดับ */
  duplicate:{1:2,2:5,3:15,4:60,5:200},
  exchange:{ticket:40,unit:{1:10,2:25,3:80,4:300,5:900}},
+ /* ย้ายทหารจากโหมดแขกเข้าบัญชีได้ครั้งเดียว ไม่เกินจำนวนนี้ต่อระดับ รวมเท่ากับผลเฉลี่ยของการสุ่ม 20 ครั้งแรก
+    ข้อมูลแขกแก้เองได้และเซิร์ฟเวอร์ตรวจไม่ได้ เพดานนี้ทำให้คนที่แก้ได้ไม่มากกว่าคนอื่น */
+ move:{1:10,2:6,3:3,4:1},
  /* รางวัลหลังรบ ได้เฉพาะรอบที่เซิร์ฟเวอร์จับคู่ให้และตัดสินเอง (แมตช์จัดอันดับกับจับคู่ทั่วไป) รบกับบอตและห้องเพื่อนไม่ได้อะไร */
  battle:{win:{gem:160,cash:500},lose:{gem:60,cash:200}},
  /* เจอคนเดิมซ้ำในวันเดียวกัน ได้รางวัลไม่เกิน reward รอบ และคิด RP ไม่เกิน rank นัด กันปั๊มด้วยหลายบัญชี */
@@ -70,7 +73,7 @@ const GachaConfig={
 const GachaCore=(()=>{
  const C=GachaConfig,TIER_IDS=Object.keys(C.rates).map(Number),BY=new Map(UNITS.map(u=>[u.name,u])),DAY=864e5;
  const CUR=['gem','ticket','token','cash'],banner=id=>C.banners.find(b=>b.id===id);
- const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้'};
+ const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
  const fail=code=>{const e=new Error(ERR[code]||code);e.code=code;throw e;};
 
  /* ---------- สถานะผู้เล่น: คลังเก็บด้วยชื่อ เพราะรหัส SO- เลื่อนได้เมื่อเพิ่มทหารกลางรายการ ---------- */
@@ -147,6 +150,13 @@ const GachaCore=(()=>{
   if(item==='ticket'){if(s.token<C.exchange.ticket)fail('token');s.token-=C.exchange.ticket;s.ticket++;return{ticket:1};}
   const u=BY.get(item);if(!u)fail('item');if(s.owned[u.name])fail('claimed');const cost=C.exchange.unit[u.tier];if(s.token<cost)fail('token');s.token-=cost;return{unit:u,...grant(s,u)};
  }
+ /* names = ทหารที่ผู้เล่นเลือกย้ายจากโหมดแขก คนที่บัญชีมีแล้วไม่นับ จึงไม่ได้เหรียญจากตัวซ้ำ */
+ function move(s,names){
+  if(s.once.guest)fail('moved');if(!Array.isArray(names)||names.length>200)fail('item');
+  const L=[...new Set(names)].map(n=>BY.get(n)||fail('item')).filter(u=>!s.owned[u.name]),n={};if(!L.length)fail('item');
+  for(const u of L)if((n[u.tier]=(n[u.tier]||0)+1)>(C.move[u.tier]||0))fail('move');
+  for(const u of L)grant(s,u);s.once.guest=1;return{moved:L.length};
+ }
  const progress=(s,m)=>Math.min(m.goal,m.daily?s.daily.n[m.key]||0:m.key==='owned'?Object.keys(s.owned).length:s[m.key]||0);
  const claimed=(s,m)=>!!(m.daily?s.daily.got[m.id]:s.once[m.id]);
  const claimable=(s,m)=>!claimed(s,m)&&progress(s,m)>=m.goal;
@@ -219,7 +229,7 @@ const GachaCore=(()=>{
 
  /* โอกาสเฉลี่ยของระดับการันตีเมื่อรวมการันตีแล้ว = 1 / จำนวนครั้งเฉลี่ยกว่าจะได้ */
  const effective=()=>{const p=C.rates[C.pity.tier];return p/(1-Math.pow(1-p,C.pity.at));};
- const ACTIONS={summon,buy:(s,r)=>buy(s,r.id),exchange:(s,r)=>exchange(s,r.item),claim:(s,r)=>claim(s,r.id),pay:(s,r)=>pay(s,r.name),seen,look,
+ const ACTIONS={summon,buy:(s,r)=>buy(s,r.id),exchange:(s,r)=>exchange(s,r.item),claim:(s,r)=>claim(s,r.id),move:(s,r)=>move(s,r.units),pay:(s,r)=>pay(s,r.name),seen,look,
   /* ดูฉากเลื่อนยศแล้ว */
   rankseen(s){const p=RankCore.pending(s.rank);if(p)s.rank.seen=p[1];return{};}};
 

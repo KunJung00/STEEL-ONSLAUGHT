@@ -7,6 +7,7 @@
 .txt:focus-visible{border-color:var(--gold);outline:none}.ferr:empty{display:none}
 .awal{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}.awal span{display:grid;justify-items:center;padding:.4rem .1rem;background:#0d0f11;border:1px solid #3a4045}.awal b{font-size:1.2rem}.awal small{font-size:.75rem}
 .acode{display:block;text-align:center;font-size:1.7rem;padding:.6rem .2rem;background:#0c0e10;border:2px dashed var(--gold);user-select:all;-webkit-user-select:all}
+.amove{display:grid;gap:.3rem}.amove .afaces{max-height:none;margin:0;grid-template-columns:repeat(auto-fill,minmax(4.2rem,1fr))}.amove .afaces button{aspect-ratio:auto;padding:.1rem .1rem .25rem}.amove .afaces canvas{height:auto}.amove .afaces button:not(.on) canvas{opacity:.45}.amove .afaces small{display:block;font:500 .7rem/1.15 var(--body);overflow-wrap:anywhere}
 .adel summary{cursor:pointer;padding:.5rem 0}.adel[open]{display:grid;gap:.5rem}
 
 .pact{display:flex;align-items:center;gap:.6rem;margin-top:.5rem;padding:.35rem .5rem;background:#0d0f11;border:1px solid #3a4045;font-size:.9rem;font-weight:700}.pact>span{flex:1;min-width:0}.pact>.ic{color:var(--gold)}.pact small{display:block;font-weight:500}.pact .btn{white-space:nowrap}

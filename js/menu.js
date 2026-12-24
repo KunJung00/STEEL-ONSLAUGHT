@@ -61,6 +61,7 @@ const Menu=(()=>{
   for(const m of ready)L.push({ic:'task',t:'ภารกิจสำเร็จ: '+m.n,d:'รางวัล '+['gem','ticket'].filter(k=>m[k]).map(k=>`${GachaUI.CUR[k][0]} ${m[k]}`).join(' '),a:'รับ',f:()=>GachaScreen.open('mission'),hot:true});
   if(news)L.push({ic:'guard',t:`ทหารใหม่ ${news} คนเข้าคลัง`,d:'ดูการ์ดและความสามารถ',a:'ดู',f:()=>$('mfaction').onclick(),hot:true});
   if(last)L.push({ic:'star',t:`จบฤดูกาล ${last.s} แล้ว`,d:last.i<0?'จัดอันดับไม่ครบ จึงไม่มีเหรียญ':`จบที่ ${RankCore.at(last.i).n} ${fmt(last.rp)} RP ได้เหรียญฤดูกาล`,a:'ดู',f:()=>RankUI.open(last.i<0?'season':'gifts')});
+  if(Account.movable().length)L.push({ic:'up',t:'ย้ายทหารจากโหมดแขก',d:'เลือกทหารที่สะสมไว้ในเครื่องนี้เข้าบัญชีได้หนึ่งครั้ง',a:'เลือก',hot:true,f:()=>AccountUI.open()});
   if(!Account.name&&Account.can)L.push({ic:'lock',t:'สมัครบัญชีเพื่อเล่นแรงค์',d:'บัญชีเก็บยอดไว้บนเซิร์ฟเวอร์ เล่นต่อได้ทุกเครื่อง',a:'สมัคร',f:()=>AccountUI.open()});
   return L;
  }

@@ -63,3 +63,10 @@ test('รายการไฟล์ขึ้นเว็บ',async()=>{
  const{allowed}=await import('../tools/build.mjs'),fs=await import('node:fs'),ok=allowed(fs.readFileSync(new URL('../.assetsignore',import.meta.url),'utf8'));
  for(const f of['index.html','js','js/sim.js','_headers','assets','assets/sfx','assets/logo'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
 });
+test('ย้ายทหารจากโหมดแขก: ครั้งเดียว ไม่เกินเพดาน และไม่มีอย่างอื่นตามมา',async()=>{
+ await import('../js/sim.js');await import('../js/rank-core.js');await import('../js/gacha-core.js');const C={1:10,2:6,3:3,4:1},of=(t,n)=>globalThis.UNITS.filter(u=>u.tier===t).slice(0,n).map(u=>u.name);
+ const c=await join('Mover');for(const units of[of(5,1),of(4,2),of(3,4),of(2,7),of(1,11)])assert.equal((await act(c,'move',{units})).code,'move');for(const units of[null,[],['x'],'Ridge',[{}],Array(201).fill('Ridge')])assert.equal((await act(c,'move',{units})).code,'item');
+ assert.deepEqual((await c.call('me')).state.owned,{});const all=[1,2,3,4].flatMap(t=>of(t,C[t])),L=await Promise.all([1,2,3].map(()=>act(c,'move',{units:[...all,...all],cash:1e9,gem:1e9,xp:1e9})));
+ assert.equal(L.filter(r=>r.status===200).length,1);const s=(await c.call('me')).state;assert.deepEqual(Object.keys(s.owned).sort(),[...all].sort());assert.deepEqual([s.cash,s.gem,s.ticket,s.token,s.xp,s.pulls],[0,1600,10,0,0,0]);assert.ok(Object.values(s.owned).every(n=>n===1));
+ assert.equal((await act(c,'move',{units:of(1,20).slice(12,13)})).code,'moved');
+});

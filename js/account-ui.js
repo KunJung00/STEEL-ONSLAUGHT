@@ -17,7 +17,7 @@ const AccountUI=(()=>{
  function twice(v){if(v.pass.length<8)throw new Error('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว');if(v.pass!==v.again)throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');}
  const VIEW={
   login:()=>[form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสผ่าน','pass','password','current-password')],'เข้าสู่ระบบ',v=>Account.login(v.user,v.pass)),btn('sm','','ลืมรหัสผ่าน',()=>go('recover'))],
-  signup:()=>[form([user(),...fresh()],'สมัคร',async v=>{twice(v);code=(await Account.signup(v.user,v.pass)).code;}),el('p','hint','บัญชีใหม่เริ่มต้นใหม่ทั้งหมด ข้อมูลแบบแขกยังอยู่ในเครื่องนี้และกลับมาเล่นต่อได้เมื่อออกจากระบบ')],
+  signup:()=>[form([user(),...fresh()],'สมัคร',async v=>{twice(v);code=(await Account.signup(v.user,v.pass)).code;}),el('p','hint','สมัครแล้วเลือกย้ายทหารจากโหมดแขกเข้าบัญชีได้หนึ่งครั้ง เงิน เพชร ตั๋ว และเลเวลเริ่มใหม่ ข้อมูลแบบแขกยังอยู่ในเครื่องนี้')],
   recover:()=>[el('p','hint','ใช้รหัสกู้คืนที่ได้ตอนสมัคร ตั้งรหัสผ่านใหม่แล้วทุกเครื่องจะออกจากระบบ'),form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสกู้คืน','code','text','off'),...fresh()],'ตั้งรหัสผ่านใหม่',async v=>{twice(v);code=(await Account.recover(v.user,v.pass,v.code)).code;}),btn('sm','','กลับไปหน้าเข้าสู่ระบบ',()=>go('login'))]
  };
  const go=v=>{if(busy)return;view=v;sfx('click');draw();};
@@ -34,14 +34,32 @@ const AccountUI=(()=>{
  }
  function faces(s){const L=UNITS.filter(u=>u.tier===1||s.owned[u.name]),now=GachaCore.avatarOf(s.look);
   return el('div','',el('small','dim','ใช้ทหารระดับ 1 หรือทหารที่สะสมจากกาชาได้'),el('div','afaces scroll',...L.map(u=>{const b=el('button',u===now?'on':'',portrait(u.id));b.setAttribute('aria-label',u.name);b.title=u.name;b.onclick=async()=>{b.disabled=true;try{await Account.request('look',{avatar:u.name});picking=false;sfx('confirm');draw();}catch(e){b.disabled=false;sfx('error');}};return b;})));}
+ /* ---------- ย้ายทหารจากโหมดแขก ---------- */
+ /* chosen = ชื่อทหารที่เลือก เลือกให้เต็มเพดานก่อน แตะเพื่อเปลี่ยน */
+ let moving=false,chosen=null;
+ function startMove(){const n={};chosen=new Set(Account.movable().filter(u=>(n[u.tier]=(n[u.tier]||0)+1)<=GachaConfig.move[u.tier]).map(u=>u.name));moving=true;}
+ function mover(L){
+  const C=GachaConfig.move,err=el('p','bad ferr'),yes=btn('gold','check',`ย้าย ${chosen.size} คน`,async()=>{
+   if(busy)return;busy=yes.disabled=no.disabled=true;err.textContent='';
+   try{await Account.request('move',{units:[...chosen]});moving=busy=false;sfx('confirm');draw();}catch(e){busy=no.disabled=false;yes.disabled=!chosen.size;err.textContent=e.message;sfx('error');}});
+  const no=btn('','','ไว้ทีหลัง',()=>{moving=false;sfx('click');draw();});err.setAttribute('role','alert');yes.disabled=!chosen.size;
+  const group=t=>{const U=L.filter(u=>u.tier===t),on=U.filter(u=>chosen.has(u.name));
+   return el('div','amove',el('b','',`ระดับ ${t}`,el('span','num dim',` เลือก ${on.length} / ${Math.min(C[t],U.length)}`)),el('div','afaces',...U.map(u=>{
+    const have=chosen.has(u.name),b=el('button',have?'on':'',portrait(u.id),el('small','',u.name));b.type='button';b.setAttribute('aria-pressed',have);b.title=u.name;
+    b.onclick=()=>{if(busy)return;const top=$('abody').scrollTop;if(have)chosen.delete(u.name);else{if(on.length>=C[t])chosen.delete(on[on.length-1].name);chosen.add(u.name);}sfx('click');draw();$('abody').scrollTop=top;[...$('abody').querySelectorAll('.amove button')].find(x=>x.title===u.name)?.focus();};return b;})));};
+  return[el('b','goldt','ย้ายทหารจากโหมดแขก'),el('p','hint','ย้ายได้ครั้งเดียวต่อบัญชี แตะเพื่อเลือกหรือเอาออก ทหารระดับ 5 เงิน เพชร ตั๋ว และเลเวลย้ายไม่ได้ ข้อมูลแบบแขกในเครื่องนี้ไม่หาย'),
+   ...[4,3,2,1].filter(t=>L.some(u=>u.tier===t)).map(group),err,yes,no];
+ }
+ function offer(){const n=Account.movable().length;if(!n)return null;return el('div','pact',icon('up'),el('span','','มีทหารในโหมดแขก',el('small','dim','ย้ายเข้าบัญชีนี้ได้หนึ่งครั้ง')),btn('sm gold','','เลือกทหาร',()=>{startMove();sfx('click');draw();}));}
  function profile(){
+  if(moving){const L=Account.movable();if(L.length)return mover(L);moving=false;}
   const out=btn('','exit','ออกจากระบบ',async()=>{if(busy)return;busy=true;try{await Account.logout();view='login';sfx('back');}catch(e){note.textContent=e.message;sfx('error');}busy=false;if(!Account.name)draw();}),note=el('p','bad ferr');note.setAttribute('role','alert');
   const d=el('details','adel',el('summary','dim','ลบบัญชี'),el('p','hint','ลบชื่อ ยอดเงิน แรงค์ ประวัติ และทหารทั้งหมดถาวร กู้คืนไม่ได้'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ลบบัญชีถาวร',async v=>{await Account.remove(v.pass);view='login';}));d.querySelector('button').classList.replace('gold','armed');
-  return[stats(),out,note,d];
+  return[stats(),offer(),out,note,d].filter(Boolean);
  }
  function showCode(){
   const c=el('output','acode num',code),copy=btn('','list','คัดลอก',()=>navigator.clipboard.writeText(code).then(()=>{copy.lastChild.textContent='คัดลอกแล้ว';sfx('confirm');},()=>{getSelection().selectAllChildren(c);}));
-  return[el('b','goldt','รหัสกู้คืนของคุณ'),c,el('p','','จดหรือเก็บไว้ในที่ปลอดภัย ถ้าลืมรหัสผ่านต้องใช้รหัสนี้เท่านั้น และจะไม่แสดงอีก'),copy,btn('gold','check','เก็บรหัสแล้ว',()=>{code='';sfx('confirm');draw();})];
+  return[el('b','goldt','รหัสกู้คืนของคุณ'),c,el('p','','จดหรือเก็บไว้ในที่ปลอดภัย ถ้าลืมรหัสผ่านต้องใช้รหัสนี้เท่านั้น และจะไม่แสดงอีก'),copy,btn('gold','check','เก็บรหัสแล้ว',()=>{code='';if(Account.movable().length)startMove();sfx('confirm');draw();})];
  }
  function draw(){
   $('atitle').textContent=Account.name||'บัญชีผู้เล่น';
@@ -84,7 +102,7 @@ const AccountUI=(()=>{
   const p=RankCore.pending(s.rank);if(up&&p)setTimeout(()=>{if(my===turn&&phase==='end'&&nav[nav.length-1]==='report')Promotion.play(p[0],p[1]);},reduce?600:1900);
  }
 
- function open(){if(!Account.name&&!code)view='login';picking=false;draw();open_('account');Account.sync();}
+ function open(){if(!Account.name&&!code)view='login';picking=moving=false;draw();open_('account');Account.sync();}
  Account.onchange(()=>{GachaScreen.badge();if(nav[nav.length-1]==='account'&&!busy&&!code)draw();});
  Account.sync();
  return{pact,reward,open};

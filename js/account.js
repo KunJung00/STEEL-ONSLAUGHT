@@ -36,7 +36,13 @@ const Account=(()=>{
  const peek=()=>{if(!cache){cache=state();queueMicrotask(()=>cache=null);}return cache;};
  async function request(action,data={}){if(me)return send(action,data);const r=guest.request(action,data);cache=null;for(const f of watch)f();return r;}
 
- return{can,state,request,get name(){return me&&me.name;},onchange:f=>watch.push(f),
+ /* ทหารในโหมดแขกที่ย้ายเข้าบัญชีนี้ได้ ระดับสูงและมีหลายใบมาก่อน ว่าง = ไม่มีอะไรให้ย้ายหรือย้ายไปแล้ว */
+ function movable(){
+  if(!me)return[];const s=peek(),own=s.once.guest?{}:guest.state().owned;
+  return Object.keys(own).filter(n=>!s.owned[n]).map(GachaCore.unit).filter(u=>GachaConfig.move[u.tier]).sort((a,b)=>b.tier-a.tier||own[b.name]-own[a.name]);
+ }
+
+ return{can,state,request,movable,get name(){return me&&me.name;},onchange:f=>watch.push(f),
   /* has = มีทหารคนนี้ให้ใช้  matches = จำนวนแมตช์ที่ลงรบได้ ไม่มีทหารคือ 0 */
   has:u=>GachaCore.has(peek(),u),matches:u=>GachaCore.has(peek(),u)?GachaCore.matches(peek(),u):0,
   signup:(n,p)=>enter('signup',n,p),login:(n,p)=>enter('login',n,p),recover:(n,p,code)=>enter('recover',n,p,{code}),
