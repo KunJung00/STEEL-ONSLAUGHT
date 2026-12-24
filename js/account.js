@@ -38,13 +38,15 @@ const Account=(()=>{
    return{...JSON.parse(JSON.stringify(d.result),units),state:d.state};});
  }
  const state=()=>me?GachaCore.today(GachaCore.clean(me.state),Date.now()):guest.state();
+ /* อ่านสถานะครั้งเดียวต่อการวาดหนึ่งรอบ */
+ const peek=()=>{if(!cache){cache=state();queueMicrotask(()=>cache=null);}return cache;};
  async function request(action,data={}){if(me)return send(action,data);const r=guest.request(action,data);cache=null;for(const f of watch)f();return r;}
 
  /* ---------- รอบรบ ---------- */
  let run=null;
  return{can,state,request,get name(){return me&&me.name;},onchange:f=>watch.push(f),
-  /* จำนวนแมตช์ที่เหลือในสัญญา อ่านสถานะครั้งเดียวต่อการวาดหนึ่งรอบ */
-  matches(u){if(!cache){cache=state();queueMicrotask(()=>cache=null);}return GachaCore.matches(cache,u);},
+  /* has = มีทหารคนนี้ให้ใช้  matches = จำนวนแมตช์ที่ลงรบได้ ไม่มีทหารคือ 0 */
+  has:u=>GachaCore.has(peek(),u),matches:u=>GachaCore.has(peek(),u)?GachaCore.matches(peek(),u):0,
   signup:(n,p)=>enter('signup',n,p),login:(n,p)=>enter('login',n,p),recover:(n,p,code)=>enter('recover',n,p,{code}),
   logout:()=>queue(async()=>{await call('logout',{});set(null);}),
   remove:pass=>queue(async()=>{await call('delete',{key:await keyOf(me.name,pass)});set(null);}),

@@ -214,7 +214,7 @@ const GachaScreen=(()=>{
  /* จุดแจ้งบนเมนูหลัก: มีของฟรีหรือภารกิจรอรับ */
  const mark=el('b','gdot','!');mark.title='มีของรอรับ';$('mgacha').append(mark);const mark3=mark.cloneNode(true);mark3.title='มีรางวัลรอรับ';$('mmissions').append(mark3);const mark2=el('b','gdot','!');mark2.title='มีทหารใหม่';$('mfaction').append(mark2);
  function badge(){const s=GachaService.state();const f=dots(s);mark.hidden=!f.pack;mark3.hidden=!f.mission;mark2.hidden=!Object.keys(s.unseen).length;}
- $('mgacha').onclick=()=>open();$('mmissions').onclick=()=>open('mission');$('mfaction').onclick=()=>{fresh_=new Set(Object.keys(GachaService.state().unseen));drawFaction();open_('faction');if(fresh_.size)GachaService.request('seen').catch(()=>{});badge();};
+ $('mgacha').onclick=()=>open();$('mmissions').onclick=()=>open('mission');$('mfaction').onclick=()=>{fresh_=new Set(Object.keys(GachaService.state().unseen));drawFaction(false);open_('faction');if(fresh_.size)GachaService.request('seen').catch(()=>{});badge();};
  badge();
  let owned_=null;
  return{note,open,badge,active:()=>nav[nav.length-1]==='gacha',
@@ -224,7 +224,7 @@ const GachaScreen=(()=>{
   escape(){if(nav[nav.length-1]!=='gacha')return false;if(!dlg.hidden)closeDlg();else if(ui.ctl.done)ui.ctl.close();else if(ui.ctl.busy)ui.ctl.finish();else if(tab!==entry)go(entry);else leave();return true;},
   /* คลังในหน้าการ์ดทหาร อ่านครั้งเดียวต่อการวาดหนึ่งรอบ */
   ownedTag(t){if(!owned_){owned_=GachaService.state().owned;queueMicrotask(()=>owned_=null);}const n=owned_[t.name];return n?el('b','gown'+(fresh_.has(t.name)?' new':''),fresh_.has(t.name)?'ใหม่':`มีแล้ว ×${n}`):null;},
-  ownedText:()=>`สะสมแล้ว ${Object.keys(GachaService.state().owned).length}/${UNITS.length}`,
+  owned:()=>GachaService.state().owned,
   ui};
 })();
 addEventListener('keydown',e=>{if(!GachaScreen.active()||e.repeat||e.key!==' '&&e.key!=='Enter')return;const c=GachaScreen.ui.ctl;if(c.busy&&!c.done&&!(e.target.closest&&e.target.closest('.gskip'))){e.preventDefault();c.tap();}});

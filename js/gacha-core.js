@@ -68,7 +68,7 @@ const GachaConfig={
 const GachaCore=(()=>{
  const C=GachaConfig,TIER_IDS=Object.keys(C.rates).map(Number),BY=new Map(UNITS.map(u=>[u.name,u])),DAY=864e5;
  const CUR=['gem','ticket','token','cash'],banner=id=>C.banners.find(b=>b.id===id);
- const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้'};
+ const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้'};
  const fail=code=>{const e=new Error(ERR[code]||code);e.code=code;throw e;};
 
  /* ---------- สถานะผู้เล่น: คลังเก็บด้วยชื่อ เพราะรหัส SO- เลื่อนได้เมื่อเพิ่มทหารกลางรายการ ---------- */
@@ -154,10 +154,14 @@ const GachaCore=(()=>{
  }
  /* ---------- สัญญาจ้าง ---------- */
  const limited=u=>!!u&&Object.hasOwn(C.contract.wage,u.tier),wage=u=>C.contract.wage[u.tier]||0;
- /* จำนวนแมตช์ที่ยังลงรบได้ */
+ /* ลงรบได้เฉพาะทหารที่สะสมแล้ว ระดับที่ไม่มีสัญญา (T1) ใช้ได้ทุกคนเสมอ */
+ const has=(s,u)=>!limited(u)||!!s.owned[u.name];
+ /* จำนวนแมตช์ที่เหลือในสัญญา ไม่ดูว่ามีทหารหรือไม่ */
  const matches=(s,u)=>!limited(u)?Infinity:Object.hasOwn(s.contract,u.name)?s.contract[u.name]:C.contract.free;
+ /* เหตุผลที่กองทัพนี้ลงรบไม่ได้ '' = ลงได้ ห้องเล่นกับคนใช้ตัวเดียวกัน */
+ const unfit=(s,names)=>{const L=names.map(n=>BY.get(n));return L.some(u=>!has(s,u))?'owned':L.some(u=>!matches(s,u))?'contract':'';};
  function pay(s,name){
-  const u=BY.get(name);if(!limited(u))fail('item');const n=matches(s,u)+C.contract.add,cash=wage(u);if(n>C.contract.max)fail('full');if(cash>s.cash)fail('cash');
+  const u=BY.get(name);if(!limited(u))fail('item');if(!has(s,u))fail('owned');const n=matches(s,u)+C.contract.add,cash=wage(u);if(n>C.contract.max)fail('full');if(cash>s.cash)fail('cash');
   s.cash-=cash;s.contract[u.name]=n;return{unit:u,left:n};
  }
 
@@ -169,7 +173,7 @@ const GachaCore=(()=>{
  /* หักสัญญาคนละหนึ่งแมตช์ไม่ว่าจะส่งกี่คน รอบก่อนที่ยังไม่จบถือว่าออกกลางคัน */
  function start(s,{army,bet,map},now){
   if(!Array.isArray(army)||!army.length||army.length>200)fail('army');const L=[...new Set(army)].map(n=>BY.get(n)||fail('army'));
-  if(L.some(u=>!matches(s,u)))fail('contract');const quit=abandon(s);
+  const bad=unfit(s,L.map(u=>u.name));if(bad)fail(bad);const quit=abandon(s);
   for(const u of L)if(limited(u))s.contract[u.name]=matches(s,u)-1;
   s.run={id:++s.runs,at:now,bet:!!bet,...(MAPS.some(m=>m.id===map)?{map}:{})};return{id:s.runs,quit};
  }
@@ -223,7 +227,7 @@ const GachaCore=(()=>{
  }
  /* เลขสุ่มจากตัวสุ่มของเบราว์เซอร์ที่เดาลำดับไม่ได้ */
  const secureRandom=()=>{const a=new Uint32Array(1);globalThis.crypto.getRandomValues(a);return a[0]/4294967296;};
- return{fresh,clean,today,act,versus,limited,wage,matches,levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
+ return{fresh,clean,today,act,versus,limited,wage,has,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
 })();
 /* ให้เซิร์ฟเวอร์ใช้กติกาชุดเดียวกันได้ เพราะที่นั่นแต่ละไฟล์มี scope ของตัวเอง */
 globalThis.GachaCore=GachaCore;

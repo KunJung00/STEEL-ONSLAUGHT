@@ -27,9 +27,9 @@ test('ชื่อซ้ำ ชื่อผิดรูป และคำขอ
 });
 test('คำขอข้ามเว็บถูกปฏิเสธ แม้มีคุกกี้',async()=>{const c=await join('Origin');for(const Origin of['https://other.kunjung.workers.dev','null'])assert.equal((await c.call('act',{action:'seen'},{Origin})).code,'origin');});
 test('ยอดอยู่บนเซิร์ฟเวอร์ ส่งยอดหรือเวลาปลอมไม่มีผล',async()=>{
- const c=await join('Money');let r=await act(c,'summon',{banner:'recruit',count:10,ticket:999});assert.equal(r.result.results.length,10);assert.equal(typeof r.result.results[0].unit,'string');assert.equal(r.state.ticket,1);
+ const c=await join('Money');assert.equal((await act(c,'start',{army:['Ridge','Jade']})).code,'owned');let r=await act(c,'summon',{banner:'recruit',count:10,ticket:999});assert.equal(r.result.results.length,10);assert.equal(typeof r.result.results[0].unit,'string');assert.equal(r.state.ticket,1);
  for(const a of['grant','constructor','__proto__',null])assert.equal((await act(c,a,{cash:1e9})).code,'item');assert.equal((await act(c,'summon',null)).status,409);
- r=await act(c,'start',{army:['Ridge','Jade']});assert.equal(r.state.contract.Jade,2);assert.equal((await act(c,'finish',{id:r.result.id,win:true,at:0})).code,'battle');
+ await S.db.prepare("UPDATE players SET state=json_set(state,'$.owned.Jade',1) WHERE name='Money'").run();r=await act(c,'start',{army:['Ridge','Jade']});assert.equal(r.state.contract.Jade,2);assert.equal((await act(c,'finish',{id:r.result.id,win:true,at:0})).code,'battle');
  await S.db.prepare("UPDATE players SET state=json_set(state,'$.run.at',1) WHERE name='Money'").run();r=await act(c,'finish',{id:r.result.id,win:true});assert.deepEqual([r.result.cash,r.result.xp,r.state.cash],[500,100,500]);
  for(const a of['versus','rank','apply'])assert.equal((await act(c,a,{result:'win'})).code,'item');assert.equal((await c.call('me')).state.rank.rp,0);
 });

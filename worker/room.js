@@ -177,7 +177,7 @@ export class Room extends DurableObject {
   async ready(s, m) {
     const r = this.r, round = r.round, army = Versus.army(m.army), deny = why => this.send(s, { t: 'deny', why }); if (!army) return deny('กองทัพไม่ถูกต้อง');
     const row = await load(this.env, s.id), state = row && parse(row); if (this.r !== r || r.round !== round || r.stage !== 'prep' || s.army) return;
-    if (!state || names(army).some(n => !K.matches(state, K.unit(n)))) return deny('มีทหารหมดสัญญาในกองทัพ');
+    const bad = state ? K.unfit(state, names(army)) : 'army'; if (bad) return deny(K.why(bad));
     s.army = army; s.wager = s.side === 'att' && !!m.wager; this.send(s, { t: 'ready' }); this.tell(other(s.side), { t: 'foe', ready: true });
     await this.save(); if (r.seats.every(a => a.army)) await this.begin();
   }

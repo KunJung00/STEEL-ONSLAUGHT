@@ -12,6 +12,7 @@ test('ห้องส่วนตัว: เล่นจนจบ กลับ�
  assert.deepEqual([p.side,q.side,p.foe,q.foe,p.map,p.type],['att','def','Bravo','Alpha','desert','cap']);
  assert.equal((await match(C,{mode:'join',code})).code,'full');
  a.send({t:'ready',army:{field:[0],reserve:[],cards:['x']}});assert.ok((await a.got('deny')).why);
+ a.send({t:'ready',army:army(['Jade','Ridge'])});assert.match((await a.got('deny')).why,/ยังไม่ได้สะสม/);await H.grant(A,'Jade','Nash');await H.grant(B,'Delta');
  a.send({t:'ready',army:army(['Jade','Nash','Ridge']),wager:true});await a.got('ready');assert.equal((await b.got('foe')).ready,true);b.send({t:'ready',army:army(['Lynx','Delta'])});
  const m=await a.got('battle'),n=await b.got('battle');await a.got('foe');assert.deepEqual(m.setup,n.setup);assert.equal(m.setup.wager,true);assert.equal((await me(A)).contract.Jade,2);
  /* ผู้เล่นแอบส่งผลเองไม่ได้ */
@@ -32,11 +33,11 @@ test('ยอมแพ้: ฝ่ายที่ออกเสียแต้ม
  for(const x of[a,b])x.send({t:'ready',army:army(['Ridge'])});await a.got('battle');await b.got('battle');a.send({t:'quit'});a.w.close();const e=await b.got('end');assert.equal(e.winner,'def');assert.match(e.why,/Delta1 ยอมแพ้/);assert.deepEqual([e.gain.gem,e.gain.cash],[160,500]);const s=await me(A);assert.deepEqual([s.xp,s.cash,s.run,s.rank.l],[0,0,null,0]);
 });
 test('ออกก่อนเริ่มรบ: ยกเลิก ไม่มีใครเสียแต้มหรือสัญญา',async()=>{
- const A=await player('Fox1'),B=await player('Golf1'),{code,a,b}=await duel(A,B);a.send({t:'ready',army:army(['Jade'])});await a.got('ready');b.send({t:'quit'});assert.match((await a.got('bye')).why,/Golf1/);
+ const A=await player('Fox1'),B=await player('Golf1'),{code,a,b}=await duel(A,B);await H.grant(A,'Jade');a.send({t:'ready',army:army(['Jade'])});await a.got('ready');b.send({t:'quit'});assert.match((await a.got('bye')).why,/Golf1/);
  const s=await me(A);assert.deepEqual([s.contract,s.run],[{},null]);assert.equal((await match(A,{mode:'join',code})).code,'none');
 });
 test('ทหารหมดสัญญาลงรบไม่ได้ และเริ่มไม่ได้ฝ่ายเดียวต้องคืนอีกฝ่าย',async()=>{
- const A=await player('Hotel1'),B=await player('India1'),{a,b}=await duel(A,B);const dry=n=>S.db.prepare("UPDATE players SET state=json_set(state,'$.contract.Jade',?) WHERE name='India1'").bind(n).run();
+ const A=await player('Hotel1'),B=await player('India1'),{a,b}=await duel(A,B);await H.grant(A,'Jade');await H.grant(B,'Jade');const dry=n=>S.db.prepare("UPDATE players SET state=json_set(state,'$.contract.Jade',?) WHERE name='India1'").bind(n).run();
  await dry(0);b.send({t:'ready',army:army(['Jade'])});assert.match((await b.got('deny')).why,/หมดสัญญา/);await dry(1);b.send({t:'ready',army:army(['Jade'])});await b.got('ready');await dry(0);
  a.send({t:'ready',army:army(['Jade'])});assert.match((await a.got('bye')).why,/India1/);const s=await me(A);assert.deepEqual([s.contract.Jade,s.run],[3,null]);
 });

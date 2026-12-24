@@ -407,8 +407,8 @@ function soldierCard(t){
   el('span','art',T.laurel&&laurel(),cv,el('small','',t.code)),
   el('strong','',t.name),el('span','who',icon(roleIcon(t)),`${t.kind} · ${t.team}`),
   el('span','nums',...STATS.filter(s=>s[0]!=='heal').map(s=>{const b=el('span',s[0],icon(s[1]),el('b','',statText(s,t[s[0]])));b.title=s[2];return b;})),
-  el('span','pas',icon('star'),passiveOf(t).n),el('span','rar',T.n)),t.tier),own=GachaScreen.ownedTag(t);if(own)e.append(own);if(!Account.matches(t))e.append(el('b','gout','หมดสัญญา'));
- e.setAttribute('aria-label',`${t.name} ${t.kind} Tier ${t.tier} ${T.n} ${ROLE[t.role]} ทีม ${t.team}${own?' '+own.textContent:''}`);e.setAttribute('aria-pressed','false');
+  el('span','pas',icon('star'),passiveOf(t).n),el('span','rar',T.n)),t.tier),own=GachaScreen.ownedTag(t);e.append(own||el('b','gown','ยังไม่มี'));e.classList.toggle('lack',!own);if(Account.has(t)&&!Account.matches(t))e.append(el('b','gout','หมดสัญญา'));
+ e.setAttribute('aria-label',`${t.name} ${t.kind} Tier ${t.tier} ${T.n} ${ROLE[t.role]} ทีม ${t.team}${own?own.textContent:'ยังไม่มี'}`);e.setAttribute('aria-pressed','false');
  e.onclick=()=>{openInfo(t.id,null,{e,cv});sfx('select');};return e;
 }
 /* ---------- พื้นผิวพิกเซลวาดมือ ---------- */
@@ -2146,7 +2146,7 @@ function startPrep(t,side){
  else if(!net&&!load('guided')){store('guided',true);openGuide();}
 }
 function place(id){
- const u=UNITS[id];if(!Account.matches(u)){openInfo(id,null);return toast(`${u.name} หมดสัญญา จ่ายเงินเดือนก่อนลงรบ`);}
+ const u=UNITS[id];if(!Account.has(u))return toast(`ยังไม่มี ${u.name} สุ่มจากกาชาเพื่อปลดล็อก`);if(!Account.matches(u)){openInfo(id,null);return toast(`${u.name} หมดสัญญา จ่ายเงินเดือนก่อนลงรบ`);}
  if(spent()+u.cost>BUDGET)return toast('งบไม่พอ');
  if(toReserve){if(cost(army.reserve)+u.cost>RES_MAX)return toast(`สำรองได้ไม่เกิน ${RES_MAX}`);army.reserve.push(id);}
  else army.field.push(id);
@@ -2170,7 +2170,7 @@ UNITS.forEach((u,i)=>{
 });
 /* ตัวกรองทีมในรายการเลือกหน่วย */
 let teamSel='';
-$('tsel').append(...['',...Object.keys(ROSTER)].map(k=>{const o=el('option','',k?`ทีม ${k}`:'ทุกทีม');o.value=k;return o;}));$('tsel').onchange=e=>{teamSel=e.target.value;$('cards').scrollTo(0,0);if(teamSel&&UNITS[sel]?.team!==teamSel)choose(UNITS.findIndex(u=>u.team===teamSel&&(filter==='all'||u.role===filter)));refresh();};
+$('tsel').append(...['',...Object.keys(ROSTER)].map(k=>{const o=el('option','',k?`ทีม ${k}`:'ทุกทีม');o.value=k;return o;}));$('tsel').onchange=e=>{teamSel=e.target.value;$('cards').scrollTo(0,0);if(teamSel&&UNITS[sel]?.team!==teamSel)choose(UNITS.findIndex(u=>Account.has(u)&&u.team===teamSel&&(filter==='all'||u.role===filter)));refresh();};
 function toggles(box_,list,get,set){box_.replaceChildren(...list.map(([k,n,ic,cls])=>{const b=el('button',(get()===k?'on ':'')+(cls||''),icon(ic),n&&el('span','',n));b.setAttribute('aria-label',n||ROLE[k]||k);b.title=n||ROLE[k];b.onclick=()=>{set(k);refresh();};return b;}));}
 function intelText(){const all=enemy.field;return intel===0?'ยังไม่ทราบกำลังศัตรู':(enemy.team?`เผ่า ${enemy.team} · `:'')+(intel===1?`ศัตรูประมาณ ${Math.round(all.length/5)*5} คน`:intel===2?'ศัตรูมี '+[...new Set(all.map(i=>ROLE[UNITS[i].role]))].join(', '):`ศัตรู ${all.length} คน: `+Object.keys(TIERS).map(t=>`T${t}×${all.filter(i=>UNITS[i].tier==t).length}`).join(' '))+(intel>=3&&enemy.cards.length?` · การ์ด: ${enemy.cards.map(k=>SUPPORT[k].n).join(', ')}`:'');}
 function groupChips(list,fn){const m=new Map();for(const id of list)m.set(id,(m.get(id)||0)+1);return[...m].map(([id,n])=>{const c=el(fn?'button':'span','chip',portrait(id),`×${n}`);c.title=`${UNITS[id].name} · ${UNITS[id].kind}`;if(fn){c.setAttribute('aria-label',`นำ ${UNITS[id].name} ออกจากสำรอง`);c.onclick=()=>fn(id);}return c;});}
@@ -2179,7 +2179,8 @@ function refresh(){
  const left=BUDGET-spent(),res=cost(army.reserve);
  toggles($('dest'),[['f','ลงสนาม','deploy'],['r','สำรอง','reserve','res']],()=>toReserve?'r':'f',v=>toReserve=v==='r');
  toggles($('filters'),[['all','','all'],...Object.keys(ROLE).map(r=>[r,'',r])],()=>filter,v=>filter=v);$('filters').firstChild.title='ทั้งหมด';$('filters').firstChild.setAttribute('aria-label','ทั้งหมด');
- [...$('cards').children].forEach((c,i)=>{const pact=Account.matches(UNITS[i]),n=pact?available(i):0;c.hidden=filter!=='all'&&UNITS[i].role!==filter||!!teamSel&&UNITS[i].team!==teamSel;c.classList.toggle('none',!n);c.classList.toggle('out',!pact);c.querySelector('.qty').replaceChildren('×'+n,pact===Infinity?'':el('small','',pact?`สัญญา ${pact}`:'หมดสัญญา'));});
+ /* แสดงเฉพาะทหารที่มี ซ่อนด้วย hidden เพราะลำดับการ์ดต้องตรงกับ UNITS */
+ let shown=0;[...$('cards').children].forEach((c,i)=>{const pact=Account.matches(UNITS[i]),n=pact?available(i):0;c.hidden=!Account.has(UNITS[i])||filter!=='all'&&UNITS[i].role!==filter||!!teamSel&&UNITS[i].team!==teamSel;shown+=!c.hidden;c.classList.toggle('none',!n);c.classList.toggle('out',!pact);c.querySelector('.qty').replaceChildren('×'+n,pact===Infinity?'':el('small','',pact?`สัญญา ${pact}`:'หมดสัญญา'));});$('cards').classList.toggle('empty',!shown);
  $('money').textContent=`${spent().toLocaleString()} / ${BUDGET.toLocaleString()}`;$('moneybar').style.width=spent()/BUDGET*100+'%';
  $('fielded').textContent=`ในสนาม ${placed()} คน`;$('resmoney').textContent=`สำรอง ${res} / ${RES_MAX}`;
  $('rchips').replaceChildren(...(army.reserve.length?groupChips(army.reserve,id=>{army.reserve.splice(army.reserve.indexOf(id),1);refresh();}):[el('span','hint','ยังไม่มีหน่วยสำรอง')]));
@@ -2209,19 +2210,24 @@ function advice(){
  if(all.length<8)return'ทัพยังเล็ก ควรมีในสนาม 12 คนขึ้นไป';
  if(!has('med'))return'ยังไม่มีแพทย์ ควรมี 2–3 คน คนล้มจะได้ลุกกลับมา';
  if(has('inf')+has('hvy')+has('gre')<all.length*.45)return'แนวหน้าบาง ควรมีทหารราบหรือหนักราวครึ่งทัพ';
- if(!has('run'))return'ลองใส่หน่วยล้วงหลัง 2–3 คน ไว้เก็บซุ่มยิงกับแพทย์ศัตรู';
+ if(!has('run')&&UNITS.some(u=>u.role==='run'&&Account.matches(u)))return'ลองใส่หน่วยล้วงหลัง 2–3 คน ไว้เก็บซุ่มยิงกับแพทย์ศัตรู';
  return army.reserve.length?'ทัพครบแล้ว แตะทหารในสนามเพื่อถอนออกได้':'ลองกันหน่วยสำรองไว้ปล่อยกลางศึก';
 }
 /* สูตร: [ชื่อ, คำอธิบาย, ลำดับประเภทที่วนซื้อ] */
 const PRESETS={
- even:['สมดุล','แนวหน้าแน่น มีแพทย์ ยิงไกล และตัววิ่งอย่างละนิด',['Veteran Rifleman','Shield Guard','Combat Medic','Marksman','Infiltrator','Rifleman','Gunner','Commando','Grenadier','Armored Rifleman','Aidman','Rifleman']],
+ even:['สมดุล','ทหารราบเป็นแกน มีปืนหนัก แพทย์ และซุ่มยิงคอยหนุน',['Ghost Sniper','Rifleman','Marksman','Aidman','Exo Gunner','Ghost Sniper','Rifleman','Commando','Rifleman','Marksman','Aidman']],
  flank:['ล้วงหลัง','หน่วยวิ่งเยอะ แนวหน้าคอยดึงความสนใจ',['Infiltrator','Armored Rifleman','Infiltrator','Rifleman','Aidman','Infiltrator','Shield Guard','Commando']],
  long:['ตั้งรับยิงไกล','ซุ่มยิงกับปืนหนัก มีโล่บังหน้า',['Marksman','Shield Guard','Gunner','Combat Medic','Marksman','Armored Rifleman','Exo Gunner','Aidman']]
 };
+/* ประเภทที่ไม่มีคนให้ใช้ แทนด้วย T1
+   Ghost Sniper แทนด้วยทหารราบ เพราะทุกสูตรมี Marksman อยู่แล้ว ซุ่มยิงจึงไม่ล้นทัพ */
+const STAND_IN={inf:'Rifleman',hvy:'Gunner',med:'Aidman',snp:'Rifleman',gre:'Rifleman',run:'Rifleman'};
 function preset(key){
  const t=pool(),cards=army.cards.slice(),next={field:[],reserve:[],cards},seq=PRESETS[key][2],used={};
  let money=BUDGET-ICOST[intel]-cardCost(next),res=0,miss=0;
- const take=kind=>{const L=ofKind(kind,t).filter(u=>Account.matches(u)),price=CLASSES[kind][2];if(!L.length||price>money)return null;const n=used[kind]=(used[kind]||0)+1;return L[(n-1)%L.length];};
+ /* รอบฝึกใช้ T1 เสมอ จังหวะปะทะจึงตรงกับบทสอนไม่ว่าสะสมใครไว้ */
+ const free=kind=>ofKind(kind,t).filter(u=>drill?u.tier===1:Account.matches(u));
+ const take=kind=>{let L=free(kind);if(!L.length)L=free(kind=STAND_IN[CLASSES[kind][0]]);const price=CLASSES[kind][2];if(!L.length||price>money)return null;const n=used[kind]=(used[kind]||0)+1;return L[(n-1)%L.length];};
  for(const kind of['Veteran Rifleman','Rifleman','Rifleman','Aidman']){const u=res<500&&take(kind);if(u){next.reserve.push(u.id);res+=u.cost;money-=u.cost;}}
  for(let i=0;miss<seq.length;i++){const u=take(seq[i%seq.length]);if(u){next.field.push(u.id);money-=u.cost;miss=0;}else miss++;}
  army=next;select(null);closeInfo();refresh();sfx('confirm');
@@ -2237,7 +2243,7 @@ function drawGuide(){
   head('ตัวไหนทำอะไร ควรมีกี่คน'),...ROLE_TIPS.map(([r,d,n])=>row(r,ROLE[r],d,n)),
   head('หมู่สั่งการ'),el('p','hint','หมู่หน้า (ทหารราบ หนัก ระเบิด) หมู่หลัง (ซุ่มยิง แพทย์) หมู่วิ่ง (ล้วงหลัง) ระหว่างรบแตะปุ่มหมู่แล้วแตะจุดในสนามหรือแผนที่ย่อ แตะปุ่มเดิมอีกครั้งเพื่อคืนให้ AI'),
   head('การ์ดเสริม (ซื้อด้วยงบ ใช้ครั้งเดียว)'),...Object.entries(SUPPORT).map(([k,c])=>row(SUPICON[k],c.n,c.d,String(c.cost))),
-  head('เงินเดือนและสัญญา'),el('p','hint',`ทหาร T2 ขึ้นไปลงรบได้คนละ ${GachaConfig.contract.free} แมตช์ หมดแล้วต้องจ่ายเงินเดือนในหน้าข้อมูลทหารเพื่อจ้างต่อ ${GachaConfig.contract.add} แมตช์ T1 ลงได้ไม่จำกัด เงินได้จากการรบ ใช้ซื้อตั๋วสุ่มทหารได้ด้วย ออกระหว่างรบนับเป็นแพ้`),
+  head('เงินเดือนและสัญญา'),el('p','hint',`ทหาร T2 ขึ้นไปต้องสุ่มหรือแลกมาก่อน แล้วลงรบได้คนละ ${GachaConfig.contract.free} แมตช์ หมดแล้วต้องจ่ายเงินเดือนในหน้าข้อมูลทหารเพื่อจ้างต่อ ${GachaConfig.contract.add} แมตช์ T1 ลงได้ไม่จำกัด เงินได้จากการรบ ใช้ซื้อตั๋วสุ่มทหารได้ด้วย ออกระหว่างรบนับเป็นแพ้`),
   head('เผ่า (เลือกในหน้าเลือกภารกิจ)'),el('p','hint',Object.entries(BONUS_TEXT).map(([k,v])=>`${k}: ${v}`).join(' · ')),
   head('การมองเห็น'),el('p','hint','ก่อนปะทะจะไม่เห็นศัตรู และทุกคนวิ่งเร็วกว่าปกติ เมื่อมีใครเจอกันจะเห็นทั้งสนาม'));
 }
@@ -2416,15 +2422,22 @@ function drawHistory(){
 guard($('hclear'),()=>{hist=[];store('history',hist);drawHistory();});
 const BONUS={Wolf:'ระยะยิง +5%',Bear:'HP +10%',Falcon:'ความเร็ว +20% ดาเมจ +16%',Cobra:'ดาเมจ +12%',Rhino:'ลดดาเมจ +13 จุด'};
 /* หน้าการ์ดทหาร: ทีม บทบาท และระดับอ่านจาก UNITS ทหารใหม่จึงขึ้นเอง */
-let fsel='',frole='';
-function drawFaction(){
- closeInfo();
+let fsel='',frole='',fbook=false;
+/* คลัง = เฉพาะทหารที่ผู้เล่นมี สมุด = ทหารทุกคนในเกม ใช้การ์ดและตัวกรองชุดเดียวกัน */
+function drawFaction(book=fbook){
+ fbook=book;closeInfo();const owned=GachaScreen.owned(),have=UNITS.filter(u=>owned[u.name]).length;
  const pickBtn=(on,fn,...kids)=>{const b=el('button','btn'+(on?' on':''),...kids);b.setAttribute('aria-pressed',on);b.onclick=()=>{fn();drawFaction();sfx('click');};return b;};
+ $('fmode').replaceChildren(pickBtn(!fbook,()=>fbook=false,'ที่มี'),pickBtn(fbook,()=>fbook=true,'สมุดทหาร'));
  $('ftabs').replaceChildren(...['',...new Set(UNITS.map(u=>u.team))].map(f=>pickBtn(f===fsel,()=>fsel=f,f||'ทั้งหมด')));
  $('froles').replaceChildren(...['',...Object.keys(ROLE)].map(r=>{const b=pickBtn(r===frole,()=>frole=r,icon(r||'all'));b.title=ROLE[r]||'ทุกบทบาท';b.setAttribute('aria-label',b.title);return b;}));
- const list=UNITS.filter(u=>(!fsel||u.team===fsel)&&(!frole||u.role===frole)).sort((a,b)=>a.tier-b.tier||a.id-b.id);
- $('fnote').textContent=!fsel?`ทหาร ${list.length} คน แตะการ์ดเพื่อดูรายละเอียด · ${GachaScreen.ownedText()}`:`โบนัสเผ่า ${fsel}: ${BONUS[fsel]} ได้เต็มเมื่อใช้ทหารเผ่านี้ล้วน ถ้าผสมจะลดตามสัดส่วน`;
- $('fbody').replaceChildren(...(list.length?list.map(soldierCard):[el('p','dim','ไม่มีทหารบทบาทนี้ในทีมนี้')]));$('fbody').scrollTop=0;
+ const list=UNITS.filter(u=>(fbook||owned[u.name])&&(!fsel||u.team===fsel)&&(!frole||u.role===frole)).sort((a,b)=>a.tier-b.tier||a.id-b.id);
+ $('fnote').textContent=!fsel?`${fbook?'ทหารทุกคนในเกม':'ทหารที่คุณมี'} ${list.length} คน${list.length?' แตะการ์ดเพื่อดูรายละเอียด':''} · สะสมแล้ว ${have}/${UNITS.length}`:`โบนัสเผ่า ${fsel}: ${BONUS[fsel]} ได้เต็มเมื่อใช้ทหารเผ่านี้ล้วน ถ้าผสมจะลดตามสัดส่วน`;
+ $('fbody').replaceChildren(...(list.length?list.map(soldierCard):[fbook?el('p','dim','ไม่มีทหารบทบาทนี้ในทีมนี้'):noSoldier(have)]));$('fbody').scrollTop=0;
+}
+/* คลังว่าง: ชี้ไปกาชาหรือสมุด ปิดหน้านี้ก่อนไปกาชา กลับมาแล้วจึงไม่เจอรายการเก่า */
+function noSoldier(have){
+ const g=el('button','btn gold',icon('star'),'ไปกาชา'),b=el('button','btn',icon('list'),'เปิดสมุดทหาร');g.onclick=()=>{back();GachaScreen.open();};b.onclick=()=>{drawFaction(true);sfx('click');};
+ return el('div','fempty',el('p','',have?'ยังไม่มีทหารที่ตรงกับตัวกรองนี้':'ยังไม่มีทหารในคลัง ทหาร T1 ลงรบได้เสมอ สุ่มจากกาชาเพื่อปลดล็อกระดับที่สูงขึ้น'),el('div','row',g,b));
 }
 
 /* ---------- ตั้งค่า ---------- */

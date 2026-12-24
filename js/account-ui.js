@@ -54,6 +54,7 @@ const AccountUI=(()=>{
  /* แผงในหน้าข้อมูลทหาร done = วาดหน้าเดิมใหม่หลังจ่าย */
  function pact(u,done){
   const C=GachaConfig.contract;if(!GachaCore.limited(u))return el('div','pact',icon('list'),el('span','','อาสาสมัคร ลงรบได้ไม่จำกัด'));
+  if(!Account.has(u))return el('div','pact out',icon('lock'),el('span','','ยังไม่มีทหารคนนี้ ลงรบไม่ได้',el('small','dim','สุ่มจากกาชาหรือใช้เหรียญแลกเพื่อปลดล็อก')));
   const s=Account.state(),n=GachaCore.matches(s,u),w=GachaCore.wage(u),full=n+C.add>C.max,b=el('button','btn sm'+(full||s.cash<w?'':' gold'),el('span','',full?'สัญญาเต็ม':`จ้างต่อ ${C.add} แมตช์`),!full&&GachaUI.price({cash:w}));
   b.disabled=full||s.cash<w;b.setAttribute('aria-label',`จ่ายเงินเดือน ${w} ให้ ${u.name} เพิ่ม ${C.add} แมตช์`);
   b.onclick=async()=>{b.disabled=true;try{await Account.request('pay',{name:u.name});sfx('confirm');done();}catch(e){sfx('error');msg.textContent=e.message;b.disabled=false;}};

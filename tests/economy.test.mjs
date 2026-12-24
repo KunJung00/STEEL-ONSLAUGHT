@@ -30,14 +30,19 @@ test('ออกกลางคันไม่ได้อะไร และป�
  g.p.request('start',{army:['Ridge']});assert.equal(g.p.request('start',{army:['Ridge']}).quit,true);assert.deepEqual([g.disk.cash,g.disk.xp,g.disk.battles],[0,0,0]);
 });
 test('สัญญาลดคนละหนึ่งต่อรอบ หมดแล้วลงรบไม่ได้ จ่ายเงินเดือนแล้วลงได้',()=>{
- const u=T(3),g=make({cash:C.contract.wage[3]});for(let i=C.contract.free;i>0;i--){assert.equal(K.matches(g.disk,u),i);fight(g,false,{army:[u.name,u.name,T(1).name]});}
+ const u=T(3),g=make({cash:C.contract.wage[3],owned:{[u.name]:1}});for(let i=C.contract.free;i>0;i--){assert.equal(K.matches(g.disk,u),i);fight(g,false,{army:[u.name,u.name,T(1).name]});}
  assert.equal(K.matches(g.disk,u),0);const old=plain(g.disk);code(()=>g.p.request('start',{army:[u.name]}),'contract');assert.deepEqual(g.disk,old);
  assert.equal(g.p.request('pay',{name:u.name}).left,C.contract.add);assert.equal(old.cash-g.disk.cash,C.contract.wage[3]);fight(g,true,{army:[u.name]});assert.equal(K.matches(g.disk,u),C.contract.add-1);
 });
 test('จ่ายเงินเดือนต้องมีเงินพอ ไม่เกินเพดาน และระดับ 1 ไม่จำกัด',()=>{
- const g=make({cash:0});code(()=>g.p.request('pay',{name:T(5).name}),'cash');for(const name of[T(1).name,'constructor',undefined])code(()=>g.p.request('pay',{name}),'item');
- const r=make({cash:1e6});for(;;){try{r.p.request('pay',{name:T(2).name});}catch(e){assert.equal(e.code,'full');break;}}assert.ok(K.matches(r.disk,T(2))<=C.contract.max);
+ const g=make({cash:0,owned:{[T(5).name]:1}});code(()=>g.p.request('pay',{name:T(5).name}),'cash');for(const name of[T(1).name,'constructor',undefined])code(()=>g.p.request('pay',{name}),'item');
+ const r=make({cash:1e6,owned:{[T(2).name]:1}});for(;;){try{r.p.request('pay',{name:T(2).name});}catch(e){assert.equal(e.code,'full');break;}}assert.ok(K.matches(r.disk,T(2))<=C.contract.max);
  assert.equal(K.matches(g.disk,T(1)),Infinity);for(let i=0;i<30;i++)fight(g,false);
+});
+test('ลงรบได้เฉพาะทหารที่มี T1 ใช้ได้เสมอ',()=>{
+ for(const t of[2,3,4,5]){const u=T(t),g=make({cash:1e6,contract:{[u.name]:9}}),old=plain(g.disk);for(const army of[[u.name],[T(1).name,u.name]])code(()=>g.p.request('start',{army}),'owned');code(()=>g.p.request('pay',{name:u.name}),'owned');assert.deepEqual(g.disk,old);
+  const h=make({owned:{[u.name]:1}});fight(h,true,{army:[u.name]});assert.equal(K.matches(h.disk,u),C.contract.free-1);}
+ for(const u of UNITS.filter(u=>u.tier===1))fight(make(),true,{army:[u.name]});
 });
 test('กองทัพที่แต่งขึ้นถูกปฏิเสธ',()=>{const g=make();for(const army of[undefined,[],'Ridge',['Nobody'],[null],Array(201).fill('Ridge')])code(()=>g.p.request('start',{army}),'army');});
 test('ซื้อตั๋วด้วยเงิน',()=>{const g=make({cash:4999});g.p.request('buy',{id:'cash10'});assert.deepEqual([g.disk.cash,g.disk.ticket],[499,20]);const gem=g.disk.gem;code(()=>g.p.request('buy',{id:'cash1'}),'cash');assert.equal(g.disk.gem,gem);});

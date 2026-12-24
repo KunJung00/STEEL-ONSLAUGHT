@@ -49,6 +49,7 @@
 .card:hover{background:linear-gradient(90deg,#343b41,#1c2023)}
 .card.sel{border-left-color:var(--ally);background:linear-gradient(90deg,#1d4c61,#16202a);box-shadow:inset 0 0 0 1px #39bdeb88}
 .card.none{opacity:.5}
+#cards.empty::after{content:'ยังไม่มีทหารในกลุ่มนี้ สุ่มจากกาชาเพื่อปลดล็อก';padding:1rem .5rem;text-align:center;color:var(--dim);font-size:.875rem}
 .card canvas{width:48px;height:48px;flex:none}
 .card .nm{flex:1;min-width:0;line-height:1.15;font-weight:700;font-size:.95rem}
 .card .nm small{display:flex;align-items:center;gap:.3rem;color:var(--dim);font-weight:500;font-size:.8rem}
@@ -175,6 +176,9 @@ td.num{font-size:1.15rem}
 #faction>.panel{max-width:76rem;height:min(50rem,100%);position:relative}
 .fbar{display:flex;justify-content:space-between;gap:0 1rem;flex-wrap:wrap}
 #froles .btn{width:2.6rem;padding:0}
+#fmode{flex-wrap:nowrap;margin:0 0 0 auto}#fmode .btn{white-space:nowrap}
+.fempty{grid-column:1/-1;display:grid;justify-items:center;gap:.8rem;padding:2.5rem 1rem;text-align:center;color:var(--dim)}.fempty .row{justify-content:center}
+.tcard.lack .art canvas{filter:grayscale(1) brightness(.45)}.tcard.lack .gown{color:var(--dim);border-color:#3d4348}
 #fnote{margin-bottom:.4rem}
 .codex{flex:1;min-height:0;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);gap:.6rem}
 #faction.open .codex{grid-template-columns:1fr 27rem}
