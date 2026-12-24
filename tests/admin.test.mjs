@@ -3,7 +3,7 @@ import test,{after,before} from 'node:test';
 import assert from 'node:assert/strict';
 import {serve} from '../tools/dev.mjs';
 import {bind} from './helpers/room.mjs';
-import '../js/sim.js';import '../js/rank-core.js';import '../js/gacha-core.js';import '../js/live.js';
+import '../js/sim.js';import '../js/rank-core.js';import '../js/gacha-core.js';import '../js/topup-core.js';import '../js/live.js';
 
 const {Live,GachaConfig}=globalThis,key='a'.repeat(64);let S,H,boss;
 before(async()=>{S=await serve({assets:false,limits:false});H=bind(S);boss=await H.player('Boss');await S.db.prepare("UPDATE players SET admin=1 WHERE name='Boss'").run();assert.equal((await H.post(boss,'admin/login',{name:'Boss',key})).status,200);});after(()=>S.mf.dispose());

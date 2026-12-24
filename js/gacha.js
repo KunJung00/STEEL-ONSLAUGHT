@@ -92,8 +92,8 @@ class SummonController{
  async ask(count){
   if(this.busy)return;const s=GachaService.state(),q=GachaCore.quote(s,count);
   if(!q.short)return this.start(count,false);
-  if(q.gem<=s.gem)return this.ui.confirm('ตั๋วไม่พอ',[el('p','',`ใช้ตั๋ว ${q.ticket} ใบ และใช้เพชรแทนตั๋วที่ขาด ${q.short} ใบ`),GachaUI.price({ticket:q.ticket,gem:q.gem})],'ใช้เพชรและสุ่ม',()=>this.start(count,true));
-  sfx('error');this.ui.confirm('ตั๋วและเพชรไม่พอ',[el('p','',`การสุ่ม ${count} ครั้งใช้ตั๋ว ${q.need} ใบ หรือเพชรใบละ ${GachaConfig.gemPerTicket}`),el('p','dim','ได้เพชรจากการเล่นกับคนและภารกิจ และรับตั๋วฟรีได้ทุกวันในหน้าแพ็คเกจ')],'ไปหน้าภารกิจ',()=>this.ui.go('mission'));
+  if(q.gem<=GachaCore.gemFree(s))return this.ui.confirm('ตั๋วไม่พอ',[el('p','',`ใช้ตั๋ว ${q.ticket} ใบ และใช้เพชรแทนตั๋วที่ขาด ${q.short} ใบ`),GachaUI.price({ticket:q.ticket,gem:q.gem})],'ใช้เพชรและสุ่ม',()=>this.start(count,true));
+  sfx('error');this.ui.confirm('ตั๋วและเพชรไม่พอ',[el('p','',`การสุ่ม ${count} ครั้งใช้ตั๋ว ${q.need} ใบ หรือเพชรใบละ ${GachaConfig.gemPerTicket}`),el('p','dim',`${s.gemPaid?'เพชรจากการเติมใช้สุ่มไม่ได้ ':''}ได้เพชรจากการเล่นกับคนและภารกิจ และรับตั๋วฟรีได้ทุกวันในหน้าแพ็คเกจ`)],'ไปหน้าภารกิจ',()=>this.ui.go('mission'));
  }
  async start(count,gems){
   if(this.busy)return;this.busy=true;const my=++this.id;let r;
@@ -125,7 +125,7 @@ const GachaScreen=(()=>{
  const ui={};let tab='summon',entry='summon',fresh_=new Set(),tick_=9,swapTier=5,dlgBack=null;
  ui.banners=new BannerSelector(()=>{stageCast();refresh();});ui.reveal=new RewardReveal();ui.ctl=new SummonController(ui);ui.result=new SummonResultPanel({onDone:()=>{sfx('click');ui.ctl.close();},onAgain:()=>ui.ctl.again()});
  /* แถบบน */
- const nums={},wallet=['cash','gem','ticket','token'].map(k=>{nums[k]=el('b','num');const b=el('button','gwal '+k,cur(k),nums[k],k!=='token'&&el('i','gplus','+'));b.setAttribute('aria-label',GachaUI.CUR[k][0]);b.title=GachaUI.CUR[k][0];b.onclick=()=>go(k==='token'?'swap':k==='gem'?'mission':'pack');return b;});
+ const nums={},wallet=['cash','gem','ticket','token'].map(k=>{nums[k]=el('b','num');const b=el('button','gwal '+k,cur(k),nums[k],k!=='token'&&el('i','gplus','+'));b.setAttribute('aria-label',GachaUI.CUR[k][0]);b.title=k==='gem'?'เพชรที่ใช้สุ่มได้ ไม่รวมเพชรจากการเติม':GachaUI.CUR[k][0];b.onclick=()=>go(k==='token'?'swap':k==='gem'?'mission':'pack');return b;});
  const tabs=TABS.map(([k,n,ic])=>{const b=cut('gtab',()=>go(k),icon(ic,'big'),el('span','',n));const w=el('div','gtabw',b,el('b','gdot','!'));w.lastChild.hidden=true;w.k=k;w.b=b;return w;});
  const homeBtn=cut('ghome',()=>leave(),icon('home'));homeBtn.setAttribute('aria-label','กลับเมนูหลัก');
  const logo=el('img');logo.src='assets/logo/logo.png';logo.alt='';
@@ -171,7 +171,7 @@ const GachaScreen=(()=>{
    el('li','',`เมื่อได้ระดับที่มีทหารเด่น มีโอกาส ${pc(C.featuredShare)} ที่จะสุ่มจากกลุ่มทหารเด่น ที่เหลือสุ่มจากทหารทุกคนในระดับนั้นเท่ากัน`),
    el('li','','ได้คนซ้ำจะได้เพิ่มอีกใบ ขายใบซ้ำได้ที่หน้าแลกเปลี่ยน ได้เหรียญแลก: '+Object.entries(C.duplicate).map(([t,v])=>`${t} ดาว ${v}`).join(', ')),
    el('li','','ทหาร 2 ดาวขึ้นไป มีกี่ใบใส่ในกองทัพได้กี่คน ทหาร 1 ดาวไม่จำกัด'),
-   el('li','',(Account.name?'เซิร์ฟเวอร์สุ่มผลและเก็บยอดในบัญชีของคุณ':'ยอดและผลสุ่มเก็บในเครื่องนี้เท่านั้น ล้างข้อมูลเบราว์เซอร์แล้วจะหาย')+' ไม่มีการจ่ายเงินจริง'))]);
+   el('li','',(Account.name?'เซิร์ฟเวอร์สุ่มผลและเก็บยอดในบัญชีของคุณ':'ยอดและผลสุ่มเก็บในเครื่องนี้เท่านั้น ล้างข้อมูลเบราว์เซอร์แล้วจะหาย')+' ใช้เพชรจากการเติมเงินสุ่มไม่ได้'))]);
  }
  const chips=(F,all)=>el('div','gchips',...F.slice(0,all?99:4).map(u=>{const c=tierStyle(el('span','gchip',portrait(u.id),el('span','',u.name,el('small','',all?`${u.kind} · ${u.team}`:u.kind)),all&&GachaUI.stars(u.tier)),u.tier);delete c.dataset.bg;delete c.dataset.fx;return c;}));
 
@@ -180,7 +180,7 @@ const GachaScreen=(()=>{
  async function run(action,data,msg){if(sending)return;sending=true;try{const r=await GachaService.request(action,data);sfx('confirm');refresh();note.textContent=msg(r);note.hidden=false;clearTimeout(toastGT);toastGT=setTimeout(()=>note.hidden=true,2200);}catch(e){toastG(e.message);refresh();}finally{sending=false;}}
  const item=(cls,off,...kids)=>el('div','gitem '+cls+(off?' off':''),...kids);
  const PAGES={
-  pack(s){return[el('h2','','แพ็คเกจ'),el('p','dim','ซื้อด้วยเพชรหรือเงินที่ได้จากการเล่น ไม่มีการจ่ายเงินจริง'),el('div','ggrid',...C.packs.map(p=>{const got=p.daily&&s.daily.got['pack:'+p.id],one=p.cash?C.packs.find(x=>x.cash&&x.ticket===1).cash:C.gemPerTicket,off=p.daily?0:Math.round((1-(p.cash||p.gem)/(p.ticket*one))*100),short=(p.gem||0)>s.gem||(p.cash||0)>s.cash;const b=el('button','btn'+(got||short?'':' gold'),got?'รับแล้ววันนี้':p.daily?'รับฟรี':price(p.cash?{cash:p.cash}:{gem:p.gem}));b.disabled=!!got||short;b.onclick=()=>run('buy',{id:p.id},()=>`ได้รับตั๋วสุ่ม ${p.ticket} ใบ`);
+  pack(s){return[el('h2','','แพ็คเกจ'),el('p','dim','ซื้อด้วยเพชรหรือเงินที่ได้จากการเล่น เพชรจากการเติมเงินใช้ซื้อตั๋วไม่ได้'),el('div','ggrid',...C.packs.map(p=>{const got=p.daily&&s.daily.got['pack:'+p.id],one=p.cash?C.packs.find(x=>x.cash&&x.ticket===1).cash:C.gemPerTicket,off=p.daily?0:Math.round((1-(p.cash||p.gem)/(p.ticket*one))*100),short=(p.gem||0)>GachaCore.gemFree(s)||(p.cash||0)>s.cash;const b=el('button','btn'+(got||short?'':' gold'),got?'รับแล้ววันนี้':p.daily?'รับฟรี':price(p.cash?{cash:p.cash}:{gem:p.gem}));b.disabled=!!got||short;b.onclick=()=>run('buy',{id:p.id},()=>`ได้รับตั๋วสุ่ม ${p.ticket} ใบ`);
    return item('',got,off>0&&el('b','goff',`ลด ${off}%`),cur('ticket'),el('b','num gbig','×'+p.ticket),el('strong','',p.n),el('small','dim',p.d),b);}))];},
   swap(s){const L=UNITS.filter(u=>u.tier===swapTier).sort((a,b)=>!!GachaCore.spare(s,b)-!!GachaCore.spare(s,a)||!!s.owned[a.name]-!!s.owned[b.name]||a.id-b.id),X=C.exchange,t=el('button','btn'+(s.token>=X.ticket?' gold':''),price({token:X.ticket}));t.disabled=s.token<X.ticket;t.onclick=()=>run('exchange',{item:'ticket'},()=>'ได้รับตั๋วสุ่ม 1 ใบ');
    return[el('h2','','แลกเปลี่ยน'),el('p','dim','ขายการ์ดใบซ้ำเป็นเหรียญแลก ใช้แลกตั๋วหรือทหารที่ยังไม่มี ใบสุดท้ายขายไม่ได้'),el('div','grow3',cur('ticket'),el('span','','ตั๋วสุ่ม 1 ใบ'),t),
@@ -201,7 +201,7 @@ const GachaScreen=(()=>{
  function dots(s){const f={pack:GachaCore.packFree(s),mission:C.missions.some(m=>GachaCore.claimable(s,m))};for(const w of tabs)w.lastChild.hidden=!f[w.k];return f;}
  function refresh(){
   const s=GachaService.state(),now=Date.now(),b=ui.banners.banner;root.dataset.tab=tab;for(const w of tabs){w.b.classList.toggle('on',w.k===tab);w.b.setAttribute('aria-current',w.k===tab?'page':'false');}
-  for(const k in nums)nums[k].textContent=fmt(s[k]);dots(s);ui.banners.draw(s,now);bname.textContent=b.name.join(' ');const n=C.pity.at-(s.pity[b.id]||0);pity.replaceChildren('อีกไม่เกิน ',el('b','num',String(n)),` ครั้งได้ ${C.pity.tier} ดาวแน่นอน`);
+  for(const k in nums)nums[k].textContent=fmt(k==='gem'?GachaCore.gemFree(s):s[k]);dots(s);ui.banners.draw(s,now);bname.textContent=b.name.join(' ');const n=C.pity.at-(s.pity[b.id]||0);pity.replaceChildren('อีกไม่เกิน ',el('b','num',String(n)),` ครั้งได้ ${C.pity.tier} ดาวแน่นอน`);
   feat.replaceChildren(el('small','','ทหารเด่นรอบนี้'),chips(castOf(b),false));
   for(const w of pulls){const q=GachaCore.quote(s,w.n);w.p.replaceChildren(cur('ticket'),...off(w.n),el('b','num','x'+q.need));w.firstChild.classList.toggle('short',q.short>0);w.firstChild.setAttribute('aria-label',`สุ่ม ${w.n} ครั้ง ใช้ตั๋ว ${q.need} ใบ`);}
   page.hidden=tab==='summon'||root.dataset.mode!=='idle';if(!page.hidden)drawPage();

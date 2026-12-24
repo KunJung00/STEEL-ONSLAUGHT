@@ -60,7 +60,7 @@ const Online=(()=>{
   prep(m){
    const same=M&&M.round===m.round&&!M.s,until=now()+m.left;
    if(same){M.until=until;M.foeReady=m.foeReady;if(M.sent&&!m.ready)submit();return;}
-   Promotion.quit();GachaScreen.quit();enterMatch(m);Menu.queue();M.until=until;const my=M;withLand(m.type,m.map,()=>{if(M!==my)return;startPrep(m.type,m.side);if(M.sent)showReady();sfx('confirm');note();});
+   Promotion.quit();GachaScreen.quit();TopUpShop.quit();enterMatch(m);Menu.queue();M.until=until;const my=M;withLand(m.type,m.map,()=>{if(M!==my)return;startPrep(m.type,m.side);if(M.sent)showReady();sfx('confirm');note();});
   },
   ready(){if(M){M.sent=true;showReady();}},
   deny(m){if(!M)return;M.sent=false;if(M.late)return leaveWith(m.why);view='home';if(phase==='prep'&&top_())resume();toast(m.why);},

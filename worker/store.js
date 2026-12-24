@@ -2,6 +2,7 @@
 import '../js/sim.js';
 import '../js/rank-core.js';
 import '../js/gacha-core.js';
+import '../js/topup-core.js';
 import '../js/live.js';
 
 const { GachaCore: K, Live } = globalThis, TTL = 3e4;

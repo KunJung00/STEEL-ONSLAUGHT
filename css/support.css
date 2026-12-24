@@ -1,0 +1,11 @@
+/* ติดต่อเรา: หน้าแชต */
+#helpdesk>.panel{max-width:38rem;height:min(44rem,100%)}
+#hlog{display:flex;flex-direction:column;gap:.6rem;padding:.6rem .3rem}
+.hmsg{max-width:84%;padding:.5rem .8rem .55rem;background:#20262d;border:1px solid #48525e;align-self:flex-start}.hmsg p{margin:.1rem 0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.hmsg small{display:block;font-size:.8rem;color:var(--dim)}
+.hmsg small:first-child{font-weight:700;color:var(--cream)}.hmsg.me{align-self:flex-end;background:#3a2f17;border-color:#8a6a2c}.hmsg.staff{background:#14303f;border-color:var(--ally)}.hmsg.staff small:first-child{color:#8fd6f5}
+#hchips{display:flex;flex-wrap:wrap;gap:.4rem;padding:.4rem .3rem 0;max-height:9.5rem;overflow-y:auto}#hchips .btn{min-height:2.75rem;padding:0 .8rem}
+#hform{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:end;padding:.5rem .3rem .2rem}#htext{resize:none;height:4.2rem}#hsend{min-height:2.75rem;height:4.2rem;padding:0 1.3rem}#hform[hidden]{display:none}
+#hfoot{display:flex;justify-content:space-between;gap:1rem;padding:0 .3rem;font-size:.85rem}#hnote{margin:0}
+@media (max-height:520px){#helpdesk>.panel{max-width:52rem;height:100%}#htext,#hsend{height:2.75rem}#hchips{flex-wrap:nowrap;max-height:none;overflow-x:auto;scrollbar-width:none}#hchips .btn{flex:none}#hfoot .hint{display:none}}
+/* เมนูหลักแนวตั้งมีปุ่มเพิ่มหนึ่งปุ่ม แถบบนจึงเหลือที่ให้โลโก้อย่างเดียว */
+@media (max-width:450px) and (orientation:portrait){#menu .brand .logo{display:none}}

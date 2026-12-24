@@ -5,6 +5,9 @@ import '../js/rank-core.js';
 import '../js/gacha-core.js';
 import { admin } from './admin.js';
 import { change, live, parse } from './store.js';
+import { TopupError } from './pay.js';
+import { support } from './support.js';
+import { recheck, topup } from './topup.js';
 export { Lobby, Room } from './room.js';
 
 const { GachaCore: K, RankCore: R, RankConfig, Live, VERSUS, MAPS, TYPES } = globalThis;
@@ -82,7 +85,7 @@ const byName = (env, id) => env.DB.prepare('SELECT * FROM players WHERE name_key
 const allow = row => { if (row.banned_at) throw new Fail(403, 'banned', 'บัญชีนี้ถูกระงับ: ' + row.ban_note); return row; };
 async function checkPass(env, c) { const row = await byName(env, c.id); if (!row || !same(row.pass, await seal(row.salt, c.key))) throw badLogin(); return allow(row); }
 /* คำสั่งที่ราคาหรือรางวัลเปลี่ยนได้ ต้องคิดจากค่าชุดเดียวกับที่ผู้เล่นเห็น */
-const PRICED = new Set(['summon', 'buy', 'exchange', 'sell', 'claim', 'pay']);
+const PRICED = new Set(['summon', 'buy', 'exchange', 'hire', 'sell', 'claim', 'pay']);
 
 const ROUTES = {
   async 'POST signup'(req, env) {
@@ -127,8 +130,14 @@ const ROUTES = {
     const row = await player(req, env), b = await body(req);
     await limit(env.AUTH_LIMIT, 'name:' + row.name_key);
     if (!KEY.test(b.key) || !same(row.pass, await seal(row.salt, b.key))) throw new Fail(403, 'login', 'รหัสผ่านไม่ถูกต้อง');
+    /* รายการเติมเพชรที่ยังไม่จบต้องจบก่อน ไม่งั้นเงินที่จ่ายจะไม่มีบัญชีให้ส่งเพชร */
+    if (await env.DB.prepare("SELECT 1 FROM purchases WHERE player_id = ? AND status IN ('open', 'paid', 'review')").bind(row.id).first()) throw new Fail(409, 'open', 'มีรายการเติมเพชรที่ยังไม่จบ ยกเลิกหรือรอให้จบในหน้าเติมเพชรก่อน');
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('DELETE FROM support_messages WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('DELETE FROM support WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('DELETE FROM buyers WHERE player_id = ?').bind(row.id),
+      env.DB.prepare('UPDATE purchases SET player_id = NULL WHERE player_id = ?').bind(row.id),
       env.DB.prepare('DELETE FROM friends WHERE player_id = ?1 OR friend_id = ?1').bind(row.id),
       env.DB.prepare('DELETE FROM rank_seasons WHERE player_id = ?').bind(row.id),
       env.DB.prepare('DELETE FROM matches WHERE player_id = ?').bind(row.id),
@@ -232,7 +241,9 @@ const ROUTES = {
   }
 };
 
-Object.assign(ROUTES, admin({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf }));
+Object.assign(ROUTES, admin({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf, recheck }), topup({ Fail, json, body, player, limit, random, seal, same, newCode, pageOf }), support({ Fail, json, body, player, limit }));
+/* คำสั่งที่เซิร์ฟเวอร์อื่นเรียก ตรวจตัวตนด้วยลายเซ็นแทน Origin */
+const OUTSIDE = new Set(['/api/topup/hook']);
 
 export default {
   async fetch(req, env, ctx) {
@@ -241,11 +252,11 @@ export default {
       const run = url.pathname.startsWith('/api/') && ROUTES[`${req.method} ${url.pathname.slice(5)}`];
       if (!run) throw new Fail(404, 'path', 'ไม่พบหน้านี้');
       /* workers.dev ของบัญชีเดียวกันนับเป็นเว็บเดียวกัน SameSite จึงไม่พอ ต้องตรวจ Origin ด้วย */
-      if (req.method === 'POST' && req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
+      if (req.method === 'POST' && !OUTSIDE.has(url.pathname) && req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
       await live(env);
       return await run(req, env, ctx);
     } catch (e) {
-      if (e instanceof Fail) return json({ code: e.code, error: e.message }, e.status, e.code === 'session' ? cookie('', 0) : {});
+      if (e instanceof Fail || e instanceof TopupError) return json({ code: e.code, error: e.message }, e.status, e.code === 'session' ? cookie('', 0) : {});
       console.error(JSON.stringify({ message: 'request failed', path: url.pathname, error: e?.stack || String(e) }));
       return json({ code: 'server', error: 'เซิร์ฟเวอร์มีปัญหา ลองใหม่อีกครั้ง' }, 500);
     }

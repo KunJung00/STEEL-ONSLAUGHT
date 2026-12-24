@@ -49,3 +49,6 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--gold)}
 dialog{width:min(32rem,calc(100vw - 2rem));padding:1.2rem;color:var(--text);background:var(--card);border:1px solid var(--steel)}dialog::backdrop{background:#000a}dialog form{display:grid;gap:.8rem}dialog ul{margin:0;padding-left:1.2rem;max-height:45vh;overflow:auto}
 #toast{position:fixed;z-index:8;left:50%;bottom:5.5rem;transform:translateX(-50%);max-width:calc(100vw - 2rem);padding:.7rem 1.1rem;background:#0c0e10;border:1px solid var(--ok)}#toast.err{border-color:var(--foe)}
 @media (max-width:600px){.set{grid-template-columns:minmax(0,1fr) 9.5rem}#who .name{display:none}#tabs{order:3;flex-basis:100%}#who{margin-left:auto}}
+
+/* แชตติดต่อเรา */
+.chat{display:flex;flex-direction:column;gap:.6rem;max-height:52vh;overflow-y:auto}.chat>div{align-self:flex-start;max-width:85%;padding:.5rem .8rem;background:#24292e;border:1px solid var(--line)}.chat>.us{align-self:flex-end;background:#14303f;border-color:var(--bar)}.chat p{white-space:pre-wrap;overflow-wrap:anywhere}textarea.in{resize:vertical}

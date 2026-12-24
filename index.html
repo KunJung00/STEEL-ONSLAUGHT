@@ -20,6 +20,8 @@
 <link rel="stylesheet" href="css/account.css">
 <link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/rank.css">
+<link rel="stylesheet" href="css/topup.css">
+<link rel="stylesheet" href="css/support.css">
 <link rel="stylesheet" href="css/tutorial.css">
 </head>
 <body data-phase="menu">
@@ -117,6 +119,7 @@
   <div id="mtools">
    <button class="mwal" id="mcash"></button><button class="mwal" id="mgem"></button>
    <button class="mic" id="minbox" aria-label="กล่องข้อความ" title="กล่องข้อความ"><i class="ic big" data-ic="mail"></i></button>
+   <button class="mic" id="mchat" aria-label="ติดต่อเรา" title="ติดต่อเรา"><i class="ic big" data-ic="chat"></i></button>
    <button class="mic" id="mcal" aria-label="ปฏิทินกิจกรรม" title="ปฏิทินกิจกรรม"><i class="ic big" data-ic="cal"></i></button>
    <button class="mic" id="mgear" aria-label="ตั้งค่า" title="ตั้งค่า"><i class="ic big" data-ic="gear"></i></button>
    <button class="mic" id="mmore" aria-label="เมนูเพิ่มเติม" title="เมนูเพิ่มเติม"><i class="ic big" data-ic="menu"></i></button>
@@ -212,6 +215,18 @@
 <!-- เนื้อหาสร้างใน js/gacha.js -->
 <div id="gacha" class="screen" hidden></div>
 
+<!-- เนื้อหาสร้างใน js/topup.js -->
+<div id="topup" class="screen" hidden></div>
+
+<!-- ข้อความในแชตสร้างใน js/support.js -->
+<div id="helpdesk" class="screen" hidden><div class="panel">
+ <div class="phead"><i class="ic" data-ic="chat"></i><span>ติดต่อเรา</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="scroll" id="hlog" role="log" aria-label="ข้อความ" tabindex="0"></div>
+ <div id="hchips"></div>
+ <form id="hform"><textarea class="txt" id="htext" aria-label="พิมพ์ข้อความ" placeholder="พิมพ์ข้อความ…"></textarea><button class="btn gold" id="hsend">ส่ง</button></form>
+ <div id="hfoot"><p id="hnote" class="hint" role="alert"></p><span class="hint">ห้ามส่งรหัสผ่านหรือเลขบัตร</span><span id="hcount" class="num"></span></div>
+</div></div>
+
 <div id="pause" class="screen" hidden><div class="panel">
  <div class="phead"><canvas class="px emblem sm" data-em="gold"></canvas><span class="solo">พักเกม</span><span class="online">เมนู (การรบเดินต่อ)</span></div>
  <nav class="list">
@@ -252,6 +267,8 @@
 <script src="js/game.js"></script>
 <script src="js/rank-core.js"></script>
 <script src="js/gacha-core.js"></script>
+<script src="js/topup-core.js"></script>
+<script src="js/support-core.js"></script>
 <script src="js/live.js"></script>
 <script src="js/login-key.js"></script>
 <script src="js/account.js"></script>
@@ -262,6 +279,8 @@
 <script src="js/rank-ui.js"></script>
 <script src="js/rank-scene.js"></script>
 <script src="js/account-ui.js"></script>
+<script src="js/topup.js"></script>
+<script src="js/support.js"></script>
 <script src="js/online.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/tutorial.js"></script>

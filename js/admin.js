@@ -47,7 +47,7 @@
  async function home(){
   const d=await call('admin/overview'),t=d.total,tile=(n,v,s)=>el('div','tile',el('span','',n),el('b','num',v),s&&el('small','',s)),sum=L=>L.reduce((a,r)=>a+r.n,0);
   return[el('div','row',el('h1','grow','ภาพรวม'),el('small','dim','ข้อมูลเมื่อ '+time(d.at)),btn('โหลดใหม่',()=>go('home'))),
-   el('div','tiles',tile('ผู้เล่นทั้งหมด',fmt(t.players),`สมัครใหม่ 7 วัน ${fmt(t.fresh)}`),tile('ใช้งานวันนี้',fmt(t.today),`ใน 7 วัน ${fmt(t.week)}`),tile('แมตช์จัดอันดับ 14 วัน',fmt(sum(d.games)),`วันนี้ ${fmt(d.games[13].n)}`),tile('รอบที่เล่นกับคน',fmt(t.battles),'รวมทุกบัญชี สองคนนับสองรอบ'),tile('สุ่มทหารไปแล้ว',fmt(t.pulls),`เฉลี่ยคนละ ${fmt(Math.round(t.pulls/Math.max(1,t.players)))}`),tile('บัญชีที่ระงับ',fmt(t.banned))),
+   el('div','tiles',tile('ผู้เล่นทั้งหมด',fmt(t.players),`สมัครใหม่ 7 วัน ${fmt(t.fresh)}`),tile('ใช้งานวันนี้',fmt(t.today),`ใน 7 วัน ${fmt(t.week)}`),tile('แมตช์จัดอันดับ 14 วัน',fmt(sum(d.games)),`วันนี้ ${fmt(d.games[13].n)}`),tile('รอบที่เล่นกับคน',fmt(t.battles),'รวมทุกบัญชี สองคนนับสองรอบ'),tile('แชตรอตอบ',fmt(d.waiting),'ดูที่แท็บติดต่อเรา'),tile('สุ่มทหารไปแล้ว',fmt(t.pulls),`เฉลี่ยคนละ ${fmt(Math.round(t.pulls/Math.max(1,t.players)))}`),tile('บัญชีที่ระงับ',fmt(t.banned))),
    el('div','two',card('ผู้เล่นสมัครใหม่ต่อวัน','14 วันล่าสุด',columns(d.joined,'คน')),card('แมตช์จัดอันดับต่อวัน','14 วันล่าสุด',columns(d.games,'แมตช์')),
     card('แผนที่ที่เล่น','จำนวนแมตช์จัดอันดับ 30 วันล่าสุด',bars(d.maps.map(m=>[mapOf(m.map),m.n,fmt(m.n),`${mapOf(m.map)}: ${fmt(m.n)} แมตช์ เฉลี่ย ${mins(m.secs)} นาที`]))),
     card('อัตราชนะตามเผ่า','แมตช์จัดอันดับ 30 วันล่าสุด ไม่นับเสมอ',bars(d.teams.map(x=>[teamOf(x.team),x.wins/x.n,pc(x.wins,x.n),`${teamOf(x.team)}: ชนะ ${fmt(x.wins)} จาก ${fmt(x.n)} ครั้งที่ใช้`]),1)),
@@ -57,6 +57,7 @@
  }
 
  /* ---------- ผู้เล่น ---------- */
+ const ORDER={open:'รอชำระเงิน',paid:'จ่ายแล้ว ยังไม่ส่งเพชร',review:'ยอดไม่ตรง ต้องตรวจ',done:'สำเร็จ',failed:'ไม่สำเร็จ',cancelled:'ยกเลิก',expired:'หมดเวลา',refunded:'คืนเงินแล้ว'};
  const find={q:'',sort:'new',banned:'',page:0};
  const nameOf=p=>{const b=el('button','link',p.name);b.type='button';b.onclick=()=>go('player',p.id);return el('span','',b,p.admin?el('span','tag','ผู้ดูแล'):null,p.banned_at?el('span','tag red','ระงับ'):null);};
  async function players(){
@@ -72,14 +73,30 @@
    ask(`ปรับยอดของ ${p.name}`,[field('ชนิด',s),field('จำนวน',input('amount','number',{required:true,step:1}),'ใส่ค่าติดลบเพื่อหักออก'),note('เก็บในประวัติการแก้ไข ผู้เล่นไม่เห็น')],'บันทึก',act('grant','ปรับยอดแล้ว',f=>({cur:f.elements.cur.value,amount:+f.elements.amount.value,note:f.elements.note.value})));};
   const ban=()=>ask(`ระงับ ${p.name}`,[el('p','','ทุกเครื่องจะออกจากระบบทันที และชื่อจะหายจากตารางอันดับจนกว่าจะยกเลิก'),note('ผู้เล่นเห็นข้อความนี้ตอนเข้าสู่ระบบ')],'ระงับบัญชี',act('ban','ระงับบัญชีแล้ว',f=>({note:f.elements.note.value})),'red');
   const info=L=>el('dl','',...L.flatMap(([a,b])=>[el('dt','',a),el('dd','num',b)]));
-  return[el('div','row',btn('กลับไปรายชื่อ',()=>go('players'))),el('div','row',el('h1','grow',p.name,p.admin?el('span','tag','ผู้ดูแล'):null,p.banned_at?el('span','tag red','ระงับ'):null),btn('ปรับยอด',grant,'gold'),btn('ออกจากระบบทุกเครื่อง',()=>ask(`ให้ ${p.name} ออกจากระบบทุกเครื่อง`,[el('p','','ผู้เล่นเข้าสู่ระบบใหม่ได้ด้วยรหัสผ่านเดิม')],'ออกจากระบบ',act('kick','ออกจากระบบทุกเครื่องแล้ว',()=>({})))),
+  return[el('div','row',btn('กลับไปรายชื่อ',()=>go('players'))),el('div','row',el('h1','grow',p.name,p.admin?el('span','tag','ผู้ดูแล'):null,p.banned_at?el('span','tag red','ระงับ'):null),btn('แชตกับผู้เล่น',()=>go('chat',id)),btn('ปรับยอด',grant,'gold'),btn('ออกจากระบบทุกเครื่อง',()=>ask(`ให้ ${p.name} ออกจากระบบทุกเครื่อง`,[el('p','','ผู้เล่นเข้าสู่ระบบใหม่ได้ด้วยรหัสผ่านเดิม')],'ออกจากระบบ',act('kick','ออกจากระบบทุกเครื่องแล้ว',()=>({})))),
     p.banned_at?btn('ยกเลิกการระงับ',()=>ask(`ยกเลิกการระงับ ${p.name}`,[el('p','','ผู้เล่นจะเข้าสู่ระบบได้ตามปกติ')],'ยกเลิกการระงับ',act('unban','ยกเลิกการระงับแล้ว',()=>({})))):!p.admin&&btn('ระงับบัญชี',ban,'red')),
    p.banned_at?el('p','bad',`ระงับเมื่อ ${time(p.banned_at)} เหตุผล: ${p.ban_note}`):null,
    el('div','two',card('บัญชี','',info([['สมัคร',full(p.created_at)],['ใช้งานล่าสุด',seen(p.day)],['เครื่องที่ล็อกอินอยู่',fmt(p.devices)],['เลเวล',`${p.lv} (${fmt(p.xp)} XP)`],['รอบที่เล่นกับคน',fmt(p.battles)]])),
-    card('กระเป๋าและคลัง','',info([...Object.keys(CUR).map(c=>[CUR[c],fmt(p[c])]),['ทหารที่สะสม',`${p.owned} / ${UNITS.length}`],['สุ่มไปแล้ว',fmt(p.pulls)]])),
+    card('กระเป๋าและคลัง','',info([...Object.keys(CUR).map(c=>[CUR[c],fmt(p[c])]),['เพชรจากการเติมที่เหลือ',fmt(p.gemPaid)],['ทหารที่สะสม',`${p.owned} / ${UNITS.length}`],['สุ่มไปแล้ว',fmt(p.pulls)]])),
     card('แรงค์ฤดูกาลนี้','',info([['ยศ',k.i<0?`จัดอันดับ ${k.n}/${RankConfig.placement.games}`:RankCore.at(k.i).n],['RP',fmt(k.rp)],['ชนะ / แพ้ / เสมอ',`${k.w} / ${k.l} / ${k.d}`]]))),
    card('แมตช์จัดอันดับล่าสุด','',table([['เวลา',m=>time(m.at)],['ผล',m=>({win:'ชนะ',loss:'แพ้',draw:'เสมอ'})[m.result]],['RP',m=>m.placing?'จัดอันดับ':(m.delta>0?'+':'')+m.delta,'r'],['คู่ต่อสู้',m=>m.foe||'บัญชีที่ลบแล้ว'],['แผนที่',m=>mapOf(m.map)],['เผ่า',m=>teamOf(m.team)],['เวลาที่ใช้',m=>mins(m.secs),'r']],p.games,'ยังไม่เคยเล่นแมตช์จัดอันดับ')),
+   card('การเติมเพชร',p.buyer?`เดือนเกิด ${p.buyer.birth}${p.buyer.guardian?' มีรหัสผู้ปกครอง':''}`:'ยังไม่ได้บอกอายุ',el('div','',p.buyer&&btn('ล้างข้อมูลอายุและรหัสผู้ปกครอง',()=>ask(`ล้างข้อมูลอายุของ ${p.name}`,[el('p','','ใช้เมื่อใส่เดือนเกิดผิดหรือผู้ปกครองลืมรหัส ผู้เล่นต้องบอกใหม่ก่อนเติมครั้งต่อไป'),note('เก็บในประวัติการแก้ไข ผู้เล่นไม่เห็น')],'ล้างข้อมูล',act('buyer','ล้างข้อมูลแล้ว',f=>({note:f.elements.note.value})))),
+    table([['เวลา',o=>time(o.at)],['เลขรายการ',o=>o.id],['แพ็ก',o=>o.name],['เพชร',o=>`${fmt(o.gem)}${o.bonus?' + '+fmt(o.bonus):''}`,'r'],['ราคา',o=>TopupCore.money(o.amount,o.currency),'r'],['ช่องทาง',o=>o.provider+(o.live?'':' (ทดสอบ)')],['สถานะ',o=>ORDER[o.status]||o.status],['',o=>['open','paid','expired','cancelled','failed'].includes(o.status)?btn('ตรวจซ้ำ',async()=>{try{const r=await call('admin/topup',{id:o.id});toast('สถานะ: '+ORDER[r.status]);if(tab==='player')go('player',id);}catch(e){toast(e.message,true);}}):'']],p.topups,'ยังไม่เคยเติมเพชร'))),
    card('สิ่งที่ผู้ดูแลทำกับบัญชีนี้','',logs(p.log,true))];
+ }
+
+ /* ---------- ติดต่อเรา ---------- */
+ const CHAT={wait:'รอตอบ',answered:'ตอบแล้ว',closed:'ปิดแล้ว'},topicOf=k=>SupportCore.TOPICS[k]?.n||'ทีมงาน';let all='';
+ async function support(page=0){
+  const d=await call('admin/support?'+new URLSearchParams({page:page||0,all})),only=input('all','checkbox',{checked:!!all,className:''});only.onchange=()=>{all=only.checked?'1':'';go('support');};
+  const open=r=>{const b=el('button','link',r.name);b.type='button';b.onclick=()=>go('chat',r.id);return b;};
+  return[el('div','row',el('h1','grow','ติดต่อเรา'),el('label','row',only,'รวมเรื่องที่ตอบหรือปิดแล้ว'),btn('โหลดใหม่',()=>go('support',page))),el('div','row',el('small','dim grow',d.discord?'แจ้งเตือนทาง Discord เปิดอยู่':'ยังไม่ได้ตั้งแจ้งเตือนทาง Discord'),d.discord&&btn('ทดสอบแจ้งเตือน',async()=>{try{await call('admin/notify',{});toast('ส่งแล้ว ดูใน Discord');}catch(e){toast(e.message,true);}})),el('section','card',el('small','dim',`${fmt(d.total)} เรื่อง`),table([['ผู้เล่น',open],['สถานะ',r=>CHAT[r.status]],['หัวข้อ',r=>topicOf(r.topic)],['ข้อความล่าสุด',r=>(r.staff?'ทีมงาน: ':'')+r.text,'w'],['เวลา',r=>time(r.at)]],d.rows,all?'ยังไม่มีข้อความจากผู้เล่น':'ตอบครบทุกเรื่องแล้ว'),pager(d,n=>go('support',n)))];
+ }
+ async function chat(id){
+  const d=await call('admin/chat?id='+id),t=Object.assign(el('textarea','in'),{maxLength:SupportCore.MAX,rows:4}),log=el('div','chat',...d.rows.map(m=>el('div',m.staff?'us':'',el('small','dim',`${m.staff?'ทีมงาน':d.name+' · '+topicOf(m.topic)} · ${time(m.at)}${m.staff&&m.id<=d.seen?' · อ่านแล้ว':''}`),el('p','',m.text),m.order&&el('small','','รายการ '+m.order)))),send=btn('ส่งคำตอบ',()=>act({text:t.value}),'gold');
+  const act=async b=>{send.disabled=true;try{await call('admin/chat',{id,last:d.last,...b});dirty=()=>false;toast(b.close?'ปิดเรื่องแล้ว':'ส่งแล้ว');go('chat',id,true);}catch(e){toast(e.message,true);send.disabled=false;}};
+  t.setAttribute('aria-label','คำตอบ');t.placeholder='พิมพ์คำตอบ ผู้เล่นเห็นในชื่อ "ทีมงาน"';dirty=()=>!!t.value.trim();requestAnimationFrame(()=>log.scrollTop=log.scrollHeight);
+  return[el('div','row',btn('กลับไปรายการ',()=>go('support')),btn('โหลดใหม่',()=>go('chat',id))),el('div','row',el('h1','grow',d.name,d.status&&el('span','tag',CHAT[d.status])),btn('ดูบัญชีและรายการเติม',()=>go('player',id)),d.status&&d.status!=='closed'&&btn('ปิดเรื่อง',()=>act({close:true}))),el('section','card',d.rows.length?log:el('p','dim','ยังไม่มีข้อความ'),t,el('div','row',send,el('small','dim','ห้ามขอรหัสผ่าน รหัสกู้คืน หรือเลขบัตรจากผู้เล่น')))];
  }
 
  /* ---------- ค่าของเกม ---------- */
@@ -102,16 +119,16 @@
  }
 
  /* ---------- ประวัติการแก้ไข ---------- */
- const ACT={grant:x=>`ปรับ${CUR[x.cur]} ${x.amount>0?'+':''}${fmt(x.amount)} เหลือ ${fmt(x.left)} เหตุผล: ${x.note}`,ban:x=>`ระงับบัญชี เหตุผล: ${x.note}`,unban:()=>'ยกเลิกการระงับ',kick:()=>'ให้ออกจากระบบทุกเครื่อง',settings:x=>Object.entries(x).map(([p,[a,b]])=>{const f=Live.field(p);return`${f?f.n:p}: ${say(f,a)} → ${say(f,b)}`;}).join(', ')};
+ const ACT={chat:()=>'ตอบแชตของผู้เล่น',chatclose:()=>'ปิดเรื่องในแชต',grant:x=>`ปรับ${CUR[x.cur]} ${x.amount>0?'+':''}${fmt(x.amount)} เหลือ ${fmt(x.left)} เหตุผล: ${x.note}`,ban:x=>`ระงับบัญชี เหตุผล: ${x.note}`,unban:()=>'ยกเลิกการระงับ',kick:()=>'ให้ออกจากระบบทุกเครื่อง',buyer:x=>`ล้างข้อมูลอายุและรหัสผู้ปกครอง เหตุผล: ${x.note}`,settings:x=>Object.entries(x).map(([p,[a,b]])=>{const f=Live.field(p);return`${f?f.n:p}: ${say(f,a)} → ${say(f,b)}`;}).join(', ')};
  const logs=(rows,one)=>table([['เวลา',l=>time(l.at)],['ผู้ดูแล',l=>l.admin||'บัญชีที่ลบแล้ว'],...(one?[]:[['ผู้เล่น',l=>l.target||(l.action==='settings'?'-':'บัญชีที่ลบแล้ว')]]),['สิ่งที่ทำ',l=>(ACT[l.action]||(()=>l.action))(l.detail),'w']],rows,'ยังไม่มีการแก้ไข');
  async function history(page){const d=await call('admin/log?page='+(page||0));return[el('h1','','ประวัติการแก้ไข'),el('section','card',logs(d.rows),pager(d,n=>go('log',n)))];}
 
  /* ---------- เปลี่ยนหน้า ---------- */
- const PAGES={home,players,player,settings,log:history},TABS=[['home','ภาพรวม'],['players','ผู้เล่น'],['settings','ค่าของเกม'],['log','ประวัติการแก้ไข']];
+ const PAGES={home,players,player,support,chat,settings,log:history},TABS=[['home','ภาพรวม'],['players','ผู้เล่น'],['support','ติดต่อเรา'],['settings','ค่าของเกม'],['log','ประวัติการแก้ไข']];
  const leave=()=>!dirty()||confirm('มีค่าที่แก้ไว้และยังไม่ได้บันทึก ออกจากหน้านี้ไหม');
  async function go(to,arg,force){
   if(!force&&!leave())return;dirty=()=>false;const same=tab===to,n=++turn,main=$('main');tab=to;$('tip').hidden=true;
-  $('tabs').replaceChildren(...TABS.map(([k,t])=>{const b=el('button','',t);b.type='button';if(k===to||k==='players'&&to==='player')b.setAttribute('aria-current','page');b.onclick=()=>go(k);return b;}));if(!same)main.replaceChildren(el('p','dim','กำลังโหลด…'));
+  $('tabs').replaceChildren(...TABS.map(([k,t])=>{const b=el('button','',t);b.type='button';if(k===to||k==='players'&&to==='player'||k==='support'&&to==='chat')b.setAttribute('aria-current','page');b.onclick=()=>go(k);return b;}));if(!same)main.replaceChildren(el('p','dim','กำลังโหลด…'));
   let out;try{out=await PAGES[to](arg);}catch(e){if(!me)return;out=[el('p','bad',e.message),btn('ลองใหม่',()=>go(to,arg,true))];}
   if(n===turn&&me){main.replaceChildren(...out.filter(Boolean));if(!same)scrollTo(0,0);}
  }

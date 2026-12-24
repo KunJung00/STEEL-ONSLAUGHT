@@ -73,7 +73,7 @@ const ICON={
  coin:{f:'M8 1A7 7 0 0 1 8 15A7 7 0 0 1 8 1ZM6 4V12H10V4Z'},
  truck:{f:'M0 4H9V11H0ZM10 6H13L16 9V11H10Z',s:'M2 13H5M11 13H14',w:3},
  base:{f:'M1 2H4V4H6V2H10V4H12V2H15V15H10V10H6V15H1Z'},
- mail:{f:'M0 3H16L8 9ZM0 5L8 11L16 5V14H0Z'},cal:{f:'M3 0H5V2H11V0H13V2H15V15H1V2H3ZM3 6V13H13V6ZM4 7H6V9H4ZM7 7H9V9H7ZM10 7H12V9H10ZM4 10H6V12H4ZM7 10H9V12H7Z'},menu:{f:'M1 2H15V5H1ZM1 7H15V10H1ZM1 12H15V15H1Z'},
+ chat:{f:'M1 1H15V11H8L4 15V11H1ZM4 5V7H6V5ZM7 5V7H9V5ZM10 5V7H12V5Z'},mail:{f:'M0 3H16L8 9ZM0 5L8 11L16 5V14H0Z'},cal:{f:'M3 0H5V2H11V0H13V2H15V15H1V2H3ZM3 6V13H13V6ZM4 7H6V9H4ZM7 7H9V9H7ZM10 7H12V9H10ZM4 10H6V12H4ZM7 10H9V12H7Z'},menu:{f:'M1 2H15V5H1ZM1 7H15V10H1ZM1 12H15V15H1Z'},
  dice:{f:'M1 1H15V15H1ZM3 3V6H6V3ZM10 3V6H13V3ZM6.5 6.5V9.5H9.5V6.5ZM3 10V13H6V10ZM10 10V13H13V10Z'},
  skull:{f:'M3 1H13L15 4V10L12 11V15H4V11L1 10V4ZM4 5V9H7V5ZM9 5V9H12V5Z'},
  cloud:{f:'M4 4H6V2H11V4H13V6H15V10H1V6H4ZM3 12H5V15H3ZM7 12H9V15H7ZM11 12H13V15H11Z'},
@@ -1741,7 +1741,7 @@ function inSpawn(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeigh
 const keys=new Set();
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key==='Escape'){e.preventDefault();if(Promotion.escape()||GachaScreen.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
+ if(e.key==='Escape'){e.preventDefault();if(Promotion.escape()||GachaScreen.escape()||TopUpShop.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
  if(nav.length){/* เลื่อนเลือกเมนูด้วยลูกศร */
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){const L=[...document.querySelectorAll('#'+nav[nav.length-1]+' .list .btn')];if(L.length){e.preventDefault();const i=L.indexOf(document.activeElement);L[(i+(e.key==='ArrowDown'?1:L.length-1)+(i<0&&e.key==='ArrowUp'?1:0))%L.length].focus();}}
   return;}
@@ -3081,7 +3081,7 @@ function frame(now){
   if(G.over&&(!net||net.done())){hud();finish();}
  }
  if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();if(drill)drill.step();}
- (Promotion.active()?Promotion.frame:GachaScreen.active()?GachaScreen.frame:render)(dt);requestAnimationFrame(frame);
+ (Promotion.active()?Promotion.frame:GachaScreen.active()?GachaScreen.frame:TopUpShop.busy()?TopUpShop.frame:render)(dt);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);
 $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();$('fatalmsg').textContent='การ์ดจอหยุดทำงานชั่วคราว ลองโหลดเกมใหม่';$('fatal').hidden=false;});
