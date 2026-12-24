@@ -415,8 +415,8 @@ function soldierCard(t){
 /* ---------- พื้นผิวพิกเซลวาดมือ ---------- */
 const h2=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296;};
 /* noise ที่ต่อขอบได้เมื่อวนทุก P ช่อง */
-function vn(x,y,P){const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),w=a=>((a%P)+P)%P;
- const a=h2(w(i),w(j)),b=h2(w(i+1),w(j)),c=h2(w(i),w(j+1)),d=h2(w(i+1),w(j+1));return mix(mix(a,b,u),mix(c,d,u),v);}
+function vn(x,y,P){const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),i0=((i%P)+P)%P,i1=(((i+1)%P)+P)%P,j0=((j%P)+P)%P,j1=(((j+1)%P)+P)%P;
+ const a=h2(i0,j0),b=h2(i1,j0),c=h2(i0,j1),d=h2(i1,j1);return mix(mix(a,b,u),mix(c,d,u),v);}
 const T=256;
 /* ผืนพิกเซลที่วาดเลยขอบแล้ววนกลับได้ */
 class Pix{
@@ -572,12 +572,12 @@ const TINT={plain:0},DECAL={},WATER_=99;let DEC=0,tileArr=null;const tileRatio={
   tarp:(s)=>{const C=[R_(['#3f4a2c','#55613a','#6f7a4c','#8b9261']),R_(['#6b5a3c','#8a7750','#a8946a'])];for(let y=0;y<48;y++)for(let x=0;x<48;x++){const v=vn(x/8,y/8,6),w=vn(x/6+9,y/7,8);s(x,y,q(C[v>.52?1:0],.3+w*.6+h2(x,y)*.12));}},
   pad:(s,r)=>{for(let y=0;y<64;y++)for(let x=0;x<64;x++){const d=Math.hypot(x-31.5,y-31.5),v=.3+grain(x,y,20,3)*.3;s(x,y,d>25&&d<28?'#e2ddcc':(x>18&&x<25||x>38&&x<45)&&y>15&&y<48||y>28&&y<35&&x>18&&x<45?'#ece7d6':[v*170,v*166,v*160]);}}};
  for(const k in extra){const x0=ax,y0=ay;det('_'+k,...({winB:[16,18],winP:[16,18],shopw:[40,22],roller:[32,26],cdoor:[22,24],tarp:[48,48],pad:[64,64]})[k],extra[k]);D[k]='_'+k;}
- const names=[...Object.keys(TINT)],n=DEC+Object.keys(D).length,A=new Uint8Array(T*T*4*n),L_=v=>Math.pow(v/255,2.2);
+ const names=[...Object.keys(TINT)],n=DEC+Object.keys(D).length,A=new Uint8Array(T*T*4*n),LT=Float64Array.from({length:256},(_,v)=>Math.pow(v/255,2.2)),L_=v=>LT[v];
  names.forEach((k,l)=>{const d=X[k].d,m=[0,0,0];for(let i=0;i<d.length;i+=4)for(let c=0;c<3;c++)m[c]+=L_(d[i+c]);const o=l*T*T*4;for(let y=0;y<T;y++)for(let x=0;x<T;x++){const i=(y*T+x)*4,j=o+((T-1-y)*T+x)*4;for(let c=0;c<3;c++)A[j+c]=Math.min(255,Math.sqrt(L_(d[i+c])/(m[c]/(T*T))/4)*255);A[j+3]=d[i+3];}tileRatio[k]=o;});
  Object.keys(D).forEach((k,j)=>{DECAL[k]=DEC+j;const r=REG[D[k]],o=(DEC+j)*T*T*4;for(let y=0;y<T;y++)for(let x=0;x<T;x++){const i=((r.y+(y*r.h/T|0))*1024+r.x+(x*r.w/T|0))*4,e=o+((T-1-y)*T+x)*4;for(let c=0;c<3;c++)A[e+c]=Math.sqrt(L_(AT.d[i+c]))*255;A[e+3]=255;}});
  tileRatio.A=A;const t=new THREE.DataTexture2DArray(A,T,T,n);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;tileArr=t;}
 /* ลายเดียวกันย้อมสีแล้วเป็น canvas สำหรับวาดพื้น */
-function tinted(k,color){const o=tileRatio[k],A=tileRatio.A,c=rgb(color).map(v=>Math.pow(v/255,2.2)),p=new Pix();for(let y=0;y<T;y++)for(let x=0;x<T;x++){const j=o+((T-1-y)*T+x)*4,i=(y*T+x)*4;for(let e=0;e<3;e++){const r=A[j+e]/255;p.d[i+e]=Math.pow(Math.min(1,r*r*4*c[e]),1/2.2)*255;}p.d[i+3]=255;}return p.canvas();}
+function tinted(k,color){const o=tileRatio[k],A=tileRatio.A,c=rgb(color).map(v=>Math.pow(v/255,2.2)),p=new Pix(),lut=c.map(k=>Float64Array.from({length:256},(_,v)=>Math.pow(Math.min(1,(v/255)*(v/255)*4*k),1/2.2)*255));for(let y=0;y<T;y++)for(let x=0;x<T;x++){const j=o+((T-1-y)*T+x)*4,i=(y*T+x)*4;for(let e=0;e<3;e++)p.d[i+e]=lut[e][A[j+e]];p.d[i+3]=255;}return p.canvas();}
 /* leaf0 กับ rock0 คือรุ่นหยาบของชิ้นเล็ก box() เลือกให้เองตามขนาด
    รูปทรงพื้นฐาน ทุกอันพอดีกล่อง 1×1×1 จุดกึ่งกลางอยู่ที่ศูนย์ หน้าเรียบแบบ low-poly
    ลำดับต้องตรงกับ K ใน VOX_F (2 = พุ่มใบ, 3 = ชั้นใบสน) */
@@ -597,19 +597,25 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'});}catch(e){fatal('เบราว์เซอร์นี้เปิด WebGL ไม่ได้ ลองเปิดการเร่งด้วยฮาร์ดแวร์หรือใช้เบราว์เซอร์อื่น');}
 renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 const GL2=renderer.capabilities.isWebGL2,HDR=GL2&&!!renderer.extensions.get('EXT_color_buffer_float');
+/* กรองเงา: อ่าน 5 จุดก่อน ถ้าตรงกันหมด (ไม่ใช่ขอบเงา) ไม่ต้องอ่านครบ 17 จุด ต้องแก้ก่อนคอมไพล์วัสดุตัวแรก */
+{const C=THREE.ShaderChunk,k='shadowmap_pars_fragment',tap=(x,y)=>`texture2DCompare( shadowMap, shadowCoord.xy + vec2( ${x}, ${y} ), shadowCoord.z )`;
+ C[k]=C[k].replace(/shadow = \(([\s\S]*?)\) \* \( 1\.0 \/ 17\.0 \);/,(m,sum)=>`float edge = ${tap('dx0','dy0')} + ${tap('dx1','dy0')} + ${tap('dx0','dy1')} + ${tap('dx1','dy1')} + ${tap('0.0','0.0')};
+  if ( edge < 0.5 || edge > 4.5 ) shadow = edge * 0.2; else shadow = (${sum}) * ( 1.0 / 17.0 );`);}
 /* ค่าความละเอียดของภาพ: ต่ำ/กลาง/สูง */
 const QUALITY={
  high:{px:2,shadow:4096,dof:28,ao:12,shafts:true,haze:true},
  med:{px:1.5,shadow:2048,dof:14,ao:7,shafts:true,haze:false},
  low:{px:1,shadow:2048,dof:10,ao:6,shafts:false,haze:false}};
+const LIVE=2048; /* ขนาดแผ่นเงาของที่ขยับ ดู shade */
 const L3=h=>new THREE.Color(h).convertSRGBToLinear();
 const scene=new THREE.Scene(),overlay=new THREE.Scene();scene.fog=new THREE.Fog(L3('#c9cdc2'),260,900);
+scene.matrixAutoUpdate=overlay.matrixAutoUpdate=false; /* ไม่ขยับ ถ้าเปิดไว้ทุกชิ้นใน scene จะคำนวณตำแหน่งใหม่ทุกเฟรม */
 const PITCH=36*Math.PI/180,FOV=26,REACH=Math.tan(17*Math.PI/180)/Math.tan(FOV/2*Math.PI/180);
 const camera=new THREE.PerspectiveCamera(FOV,1,1,1400);
 const hemi=new THREE.HemisphereLight(L3('#97b9c8'),L3('#94796c'),.92);scene.add(hemi);
 const sun=new THREE.DirectionalLight(L3('#ffe9c6'),2.75);sun.castShadow=true;sun.shadow.bias=-.0006;sun.shadow.normalBias=.12;scene.add(sun,sun.target);
 const W=(x,y,h=0)=>new THREE.Vector3(x-60,h,90-y);
-const U={uHalf:{value:new THREE.Vector2(60,90)},uTime:{value:0},uFree:{value:0},uPxH:{value:1},uBarMin:{value:0},uCloud:{value:null},uSee:{value:null},uEye:{value:camera.position},uSun:{value:new THREE.Vector3()},uShadow:{value:null},uShadowM:{value:sun.shadow.matrix},uTiles:{value:tileArr},uSky:{value:new THREE.Color('#ffffff')}};
+const U={uHalf:{value:new THREE.Vector2(60,90)},uTime:{value:0},uFree:{value:0},uPxH:{value:1},uBarMin:{value:0},uCloud:{value:null},uSee:{value:null},uEye:{value:camera.position},uSun:{value:new THREE.Vector3()},uShadow:{value:null},uShadowM:{value:sun.shadow.matrix},uLive:{value:null},uLiveOn:{value:0},uTiles:{value:tileArr},uSky:{value:new THREE.Color('#ffffff')}};
 {const n=new Uint8Array(128*128*4);for(let y=0;y<128;y++)for(let x=0;x<128;x++){const v=vn(x/32,y/32,4)*.55+vn(x/16,y/16,8)*.3+vn(x/6.4,y/6.4,20)*.15,i=(y*128+x)*4;n[i]=n[i+1]=n[i+2]=v*255;n[i+3]=255;}
  const t=new THREE.DataTexture(n,128,128,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;U.uCloud.value=t;}
 const G_CLOUD=`uniform vec2 uHalf;uniform sampler2D uCloud;uniform float uTime;
@@ -643,14 +649,21 @@ const VOX_F=`#include <color_fragment>
 }`;
 function patch(m,fade,vox){
  if(vox){m.extensions={derivatives:true};if(GL2)m.defines={TILES:1};}
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uTime:U.uTime,uCloud:U.uCloud,uFree:U.uFree,uHalf:U.uHalf,uSee:U.uSee,uEye:U.uEye});if(vox)Object.assign(s.uniforms,{uTiles:U.uTiles,uSky:U.uSky,uSun:U.uSun});
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uTime:U.uTime,uCloud:U.uCloud,uFree:U.uFree,uHalf:U.uHalf,uSee:U.uSee,uEye:U.uEye,uLive:U.uLive,uLiveOn:U.uLiveOn});if(vox)Object.assign(s.uniforms,{uTiles:U.uTiles,uSky:U.uSky,uSun:U.uSun});
   s.vertexShader=vox?'attribute vec3 iM;varying vec3 vWp,vB,vBs,vBn,vM,vWn;\n'+s.vertexShader.replace('#include <project_vertex>',VOX_V)
    :'attribute float sway;uniform float uTime;varying vec3 vWp;\n'+s.vertexShader
    .replace('#include <begin_vertex>',`#include <begin_vertex>
    if(sway>0.)transformed+=vec3(sin(uTime*1.5+position.x*.31+position.z*.23),sin(uTime*2.3+position.x*.7)*.35,cos(uTime*1.2+position.z*.37))*sway;
    if(sway<0.)transformed.z+=sin(uTime*5.5-position.x*1.7+position.y*.4)*-sway;`)
    .replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
-  s.fragmentShader='varying vec3 vWp;uniform float uFree;uniform sampler2D uSee;uniform vec3 uEye;\n'+(vox?`varying vec3 vB,vBs,vBn,vM,vWn;uniform vec3 uSky,uSun;const float DEC=${DEC}.,WOOD=${TINT.wood}.;\n#ifdef TILES\nuniform mediump sampler2DArray uTiles;\n#endif\n`:'')+G_CLOUD+s.fragmentShader.replace(/\( gl_FrontFacing \)/g,'true').replace('getShadowMask()','(getShadowMask()*cloudK(vWp))')
+  s.fragmentShader='varying vec3 vWp;uniform float uFree;uniform sampler2D uSee;uniform vec3 uEye;\n'+(vox?`varying vec3 vB,vBs,vBn,vM,vWn;uniform vec3 uSky,uSun;const float DEC=${DEC}.,WOOD=${TINT.wood}.;\n#ifdef TILES\nuniform mediump sampler2DArray uTiles;\n#endif\n`:'')+G_CLOUD+s.fragmentShader.replace(/\( gl_FrontFacing \)/g,'true').replace('getShadowMask()','(getShadowMask()*liveK()*cloudK(vWp))')
+   .replace('#include <shadowmask_pars_fragment>',`#include <shadowmask_pars_fragment>
+uniform sampler2D uLive;uniform float uLiveOn;
+float liveK(){
+ #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+ if(uLiveOn>.5&&receiveShadow)return getShadow(uLive,vec2(${LIVE}.),directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+ #endif
+ return 1.;}`)
    .replace('#include <clipping_planes_fragment>',fade?`#include <clipping_planes_fragment>
    if(uFree<1.&&vWp.y>3.4&&uEye.y>vWp.y){vec3 h=uEye+(vWp-uEye)*(uEye.y-1.5)/(uEye.y-vWp.y);
     float k=texture2D(uSee,h.xz/320.+.5).r*.96;vec2 g=mod(floor(gl_FragCoord.xy),4.);
@@ -1197,6 +1210,7 @@ function relief(lists){
    ชิ้นที่ยังกีดขวางเหลือฐานไว้เสมอ ให้ภาพตรงกับการชน */
 const DROP=[0,.1,.42,.62],CHAR=[1,.84,.62,.5],SINK=[1,1,.8,.62],STONES=9;
 function wound(L,i,s){
+ L.rev=(L.rev||0)+1; /* เงาที่เก็บไว้ต้องวาดใหม่ */
  const q=L.parts[i];if(!q||!q.length)return;const R=rng(i*7919+31);let lo=1e9,hi=-1e9;for(const b of q){lo=Math.min(lo,b.y);hi=Math.max(hi,b.y+b.h);}
  const H_=hi-lo,keep=lo+Math.max(H_*.42,Math.min(3,H_)),cut=lo+Math.max(H_*SINK[s],Math.min(6.5,H_));let body=null; /* ผนังยุบถึง cut แต่ยังสูงกว่าคน เพราะยังบังสายตาอยู่ */
  for(const b of q){const r=R(),k=R(),t=b.y+b.h,trim=!b.soft&&s>1&&t>cut,gone=b.y>=keep&&r<DROP[s]*(.6+.9*(b.y-lo)/(H_||1))||trim&&b.y>cut-1;
@@ -1230,7 +1244,7 @@ function build(){
  L.meshes=[...voxels(field,L.g),...voxels(out,L.g,130),...voxels(A_,L.gA),...voxels(B_,L.gB)];for(const q of L.stones)for(const b of q||[])setBox3(b.m,b.n,b,0);
  L.boxes=field.length+out.length+A_.length;L.reliefs=[relief([field,out,A_]),relief([field,out,B_])];L.relief=L.reliefs[0];L.gB.visible=false;L.g.add(L.gA,L.gB);
  if(MAP.evo.one.look==='flood')for(const f of MAP.items.filter(o=>o.t==='ford')){const m=flat(new THREE.PlaneGeometry(f.d+5,f.w+1),'#ffffff',0,FLOOD.clone());m.material.map.repeat.set(1,1);m.material.map.needsUpdate=true;m.position.copy(W(f.x,f.y,-.35));m.userData.own=true;L.g.add(m);L.flood.push(m);}
- L.beams=glow(L.g);scene.add(L.g);sink=null;return L;
+ L.beams=glow(L.g);scene.add(L.g);still(L.g,L.gA);sink=null;return L;
 }
 /* นอกแผ่นพื้นออกไปอีก: ปิดขอบโลกให้เห็นเป็นภูมิประเทศต่อเนื่องเมื่อซูมออกสุด ใช้ชิ้นหยาบจำนวนน้อย */
 function outskirts(R){
@@ -1285,14 +1299,16 @@ function compose(id,fn){
 }
 return{build,sync,lod,heightAt,gallery,voxels,compose};
 })();
+/* ของที่ไม่ขยับ: คำนวณตำแหน่งครั้งเดียว ยกเว้นกลุ่มที่ระบุ */
+function still(g,...move){g.traverse(o=>{if(move.includes(o))return;o.updateMatrix();o.matrixAutoUpdate=false;});}
 /* homeOn = อยู่หน้าเมนู: แสดงฐานทัพ (js/lobby.js) ซึ่งพื้นราบ แทนสนามรบ */
 let homeOn=false;
 const buildLand=SCENERY.build,groundH=(x,y)=>homeOn?0:SCENERY.heightAt(land,x,y);
 /* แผนที่จุดที่ต้องมองทะลุตึก: รอบทหาร รถ และจุดภารกิจ ช่องละ 2 ม. วัสดุของฉากอ่านไปเจาะเฉพาะส่วนที่บัง */
-const see=(()=>{const N=160,D=new Uint8Array(N*N),want=new Uint8Array(N*N),t=new THREE.DataTexture(D,N,N,THREE.LuminanceFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.unpackAlignment=1;U.uSee.value=t;let wait=0;
+const see=(()=>{const N=160,D=new Uint8Array(N*N),want=new Uint8Array(N*N),px=new Uint8Array(N*N*4),tex=d=>new THREE.DataTexture(d,N,N,THREE.RGBAFormat),t=tex(new Uint8Array(N*N*4)),up=tex(px),O=new THREE.Vector2();t.magFilter=t.minFilter=THREE.LinearFilter;U.uSee.value=t;let wait=0;
  const mark=(x,z,r)=>{const i0=Math.max(0,(x-r)/2+N/2|0),i1=Math.min(N-1,(x+r)/2+N/2|0),j0=Math.max(0,(z-r)/2+N/2|0),j1=Math.min(N-1,(z+r)/2+N/2|0);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(Math.hypot((i-N/2+.5)*2-x,(j-N/2+.5)*2-z)<r)want[j*N+i]=255;};
  return{step(dt,S){if((wait-=dt)>0)return;wait=.06;want.fill(0);if(phase!=='menu'){for(const u of S?S.units:[])if(!u.dead)mark(u.x-60,90-u.y,4.6);if(phase==='prep'){const r=SPAWN[me];mark((r[0]+r[1])/2-60,90-(r[2]+r[3])/2,13);}if(phase==='battle'&&G){const p=point(G);mark(p.x-60,90-p.y,9);}}
-  let ch=false;for(let i=0;i<D.length;i++){const a=D[i],b=want[i];if(a!==b){D[i]=a<b?Math.min(255,a+52):Math.max(0,a-36);ch=true;}}if(ch)t.needsUpdate=true;}};})();
+  let ch=false;for(let i=0;i<D.length;i++){const a=D[i],b=want[i];if(a!==b){px[i*4]=D[i]=a<b?Math.min(255,a+52):Math.max(0,a-36);ch=true;}}if(ch)renderer.copyTextureToTexture(O,up,t);}};})(); /* เขียนทับแผ่นเดิม ถ้าใช้ needsUpdate จะสร้างแผ่นใหม่ การ์ดจอต้องรอและภาพกระตุกทุกครั้ง */
 /* ฉากหลังวาดมือ: ภูเขา หมอก ท้องฟ้า เมฆ */
 let backdrop;
 {const w=2048,h=256,p=new Pix(w,h),sky=R_(['#e9d9b8','#dfdcc6','#c5dad6','#a5d0de','#83c0dc','#66acd4','#5199c8']),m1=R_(['#a9a5a0','#9b9a9c','#8f9298']),m2=R_(['#c0a58c','#b0937e','#a08577','#cdb596']);
@@ -1388,9 +1404,9 @@ const bodyV=V_UNIT+`vec3 R=uRight,Y=vec3(0.,uStretch,0.),K=uBack*1.4;
 const mk=(v,f,o={})=>new THREE.ShaderMaterial({uniforms:{...U},vertexShader:v,fragmentShader:f,...o});
 const add=(g,m,order,parent=scene)=>{const x=new THREE.Mesh(g,m);x.frustumCulled=false;x.renderOrder=order;parent.add(x);return x;};
 const TEAMC='vec3 team(float t){return mod(t,2.)<.5?vec3(0.,.78,1.):vec3(1.,.014,.46);}\n';
-const bodies=add(uni.g,mk(bodyV,'#include <packing>\nuniform sampler2D uShadow;uniform float uShOn;uniform mat4 uShadowM;'+F_UNIT+G_CLOUD.replace('uniform float uTime;','')+`
+const bodies=add(uni.g,mk(bodyV,'#include <packing>\nuniform sampler2D uShadow,uLive;uniform float uShOn,uLiveOn;uniform mat4 uShadowM;'+F_UNIT+G_CLOUD.replace('uniform float uTime;','')+`
 void main(){vec4 t=texture2D(uSheet,vUv);if(t.a<.5)discard;vec2 g=mod(floor(vC*48.),2.);if(vF.w<.99&&vF.w<g.x*.5+abs(g.x-g.y)*.25+.13)discard;
- vec4 s=uShadowM*vec4(vS,1.);vec3 q=s.xyz/s.w;float lit=1.;if(uShOn>.5&&q.x>.001&&q.x<.999&&q.y>.001&&q.y<.999&&q.z<1.){lit=0.;for(int i=0;i<4;i++){vec2 o=vec2(mod(float(i),2.)-.5,floor(float(i)*.5)-.5)*.0012;lit+=step(q.z-.003,unpackRGBAToDepth(texture2D(uShadow,q.xy+o)))*.25;}}
+ vec4 s=uShadowM*vec4(vS,1.);vec3 q=s.xyz/s.w;float lit=1.;if(uShOn>.5&&q.x>.001&&q.x<.999&&q.y>.001&&q.y<.999&&q.z<1.){lit=0.;for(int i=0;i<4;i++){vec2 o=vec2(mod(float(i),2.)-.5,floor(float(i)*.5)-.5)*.0012;float e=step(q.z-.003,unpackRGBAToDepth(texture2D(uShadow,q.xy+o)));if(uLiveOn>.5)e*=step(q.z-.003,unpackRGBAToDepth(texture2D(uLive,q.xy+o)));lit+=e*.25;}}
  lit*=cloudK(vS);vec3 c=pow(t.rgb,vec3(2.2));float lum=dot(c,vec3(.3,.6,.1));
  vec3 L=mix(vec3(1.35,1.6,1.85),vec3(3.5,3.05,2.45),lit);L*=mix(.7,1.,smoothstep(.1,.36,vC.y));L*=mix(1.12,.92,vC.x);
  c=c*L+max(0.,c.g-c.r*1.6)*step(.55,t.g)*step(t.r,.5)*vec3(.4,2.4,.8);c=mix(c,vec3(3.,.5,.3),vT.y*.5)*vT.z;gl_FragColor=vec4(c,1.);}`),2);
@@ -1593,11 +1609,13 @@ const pipeline=(()=>{
     if(uRain>0.)for(int i=0;i<2;i++){float k=float(i);vec2 q=vUv*vec2(uAsp,1.)*(70.+k*50.);q.x+=q.y*.16;float a=floor(q.x),y=fract(q.y*(.045-k*.01)+uTime*(1.5+h1(a+k*31.)*.8)+h1(a*1.7+k));c+=uRain*vec3(.13,.16,.19)*step(.9,y)*step(.5,h1(a*3.1+k*7.))*step(.3,fract(q.x))*step(fract(q.x),.62);}
     c=pow(max(c,0.),vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.22);
     gl_FragColor=vec4(c+(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5)/255.,1.);}`)};
- let rt={},q_=null,w=0,h=0;
+ let rt={},q_=null,w=0,h=0,fw=0,fh=0,k_=1;sc.autoUpdate=false;
  const mkRT=(W_,H_,o={})=>new THREE.WebGLRenderTarget(Math.max(2,W_|0),Math.max(2,H_|0),{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,type,depthBuffer:false,stencilBuffer:false,generateMipmaps:false,...o});
  const draw=(m,to,a)=>{quad.material=mats[m];X.tA.value=a||null;renderer.setRenderTarget(to);renderer.render(sc,cam);};
- return{setup(Q,W_,H_){q_=Q;w=W_;h=H_;for(const k in rt)rt[k].dispose();rt={};const D=new THREE.DepthTexture(w,h);D.type=THREE.UnsignedIntType;rt.main=mkRT(w,h,{depthBuffer:true,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});rt.main.depthTexture=D;
-   rt.half=mkRT(w/2,h/2);rt.dof=mkRT(w/2,h/2);for(const[k,s]of[['g1',4],['g2',4],['s1',10],['s2',10]])rt[k]=mkRT(w/s,h/s);if(Q.ao){rt.ao=mkRT(w/2,h/2,{type:THREE.UnsignedByteType});rt.ao2=mkRT(w/2,h/2,{type:THREE.UnsignedByteType});}
+ /* k = ความละเอียดของฉากเทียบกับจอ ขั้นสุดท้ายขยายเต็มจอ ป้ายและแผงควบคุมจึงคมเท่าเดิม */
+ function size(k){k_=k;w=Math.round(fw*k);h=Math.round(fh*k);for(const n in rt)rt[n].dispose();rt={};const D=new THREE.DepthTexture(w,h);D.type=THREE.UnsignedIntType;rt.main=mkRT(w,h,{depthBuffer:true});rt.main.depthTexture=D;
+  rt.half=mkRT(w/2,h/2);rt.dof=mkRT(w/2,h/2);for(const[n,s]of[['g1',4],['g2',4],['s1',10],['s2',10]])rt[n]=mkRT(w/s,h/s);if(q_.ao){rt.ao=mkRT(w/2,h/2,{type:THREE.UnsignedByteType});rt.ao2=mkRT(w/2,h/2,{type:THREE.UnsignedByteType});}}
+ return{scale:size,height:()=>h,setup(Q,W_,H_){q_=Q;fw=W_;fh=H_;size(k_);
    const d={};if(Q.dof)d.DOF=1;if(Q.ao)d.AO=1;if(Q.haze)d.HAZE=1;if(Q.bloom)d.BLOOM=1;mats.final.defines=d;mats.dof.defines={TAPS:Q.dof||2};mats.ao.defines={TAPS:Q.ao||2};for(const k in mats)mats[k].needsUpdate=true;},
   /* stage = ฉากอื่นที่ใช้กล้องเดียวกัน เช่น หน้ากาชา ไม่มีป้าย สภาพอากาศ และไอร้อนของสนาม */
   run(focus,dof,stage){
@@ -1625,21 +1643,39 @@ function placeCamera(){
  camera.position.set(c.x+Math.sin(yaw)*h,c.y+d*Math.sin(pit),c.z+Math.cos(yaw)*h);camera.fov=FOV;camera.near=d*.3;camera.far=d+900;camera.updateProjectionMatrix();camera.lookAt(c);
  U.uRight.value.set(Math.cos(yaw),0,-Math.sin(yaw));U.uBack.value.set(Math.sin(yaw),0,Math.cos(yaw));U.uC.value.copy(c);
  scene.fog.near=d*1.16;scene.fog.far=d*1.16+430;
- /* กรอบเงาตามมุมมอง ขยับทีละพิกเซลเงาเพื่อไม่ให้ขอบเงาสั่น */
+ /* กรอบเงาตามมุมมอง ขยับทีละจำนวนเต็มพิกเซลเงาเพื่อไม่ให้ขอบเงาสั่น */
  const e=Math.min(200,Math.ceil((menu?200:vd)*.4*Math.max(1.15,camera.aspect)/20)*20+15);
  placeSun(c.clone().addScaledVector(U.uBack.value,-e*.12),e);
 }
 function placeSun(q_,e){
- const S=sun.shadow.camera,t=e*2/sun.shadow.mapSize.x;
+ const S=sun.shadow.camera,px=e*2/sun.shadow.mapSize.x,t=Math.max(1,Math.floor(Math.min(12,e*.1)/px))*px; /* ขยับกรอบเป็นช่วงใหญ่ เงาที่เก็บไว้จึงใช้ซ้ำได้หลายเฟรม */
  if(S.right!==e){S.left=S.bottom=-e;S.right=S.top=e;S.near=20;S.far=620;S.updateProjectionMatrix();}
- const r=U.uSunRight.value,u=new THREE.Vector3().crossVectors(sunDir,r).normalize(),a=Math.round(q_.dot(r)/t)*t-q_.dot(r),b=Math.round(q_.dot(u)/t)*t-q_.dot(u);q_.addScaledVector(r,a).addScaledVector(u,b);
+ const r=U.uSunRight.value,u=new THREE.Vector3().crossVectors(sunDir,r).normalize(),a=Math.round(q_.dot(r)/t)*t-q_.dot(r),b=Math.round(q_.dot(u)/t)*t-q_.dot(u),c=Math.round(q_.dot(sunDir)/16)*16-q_.dot(sunDir);q_.addScaledVector(r,a).addScaledVector(u,b).addScaledVector(sunDir,c);
  sun.target.position.copy(q_);sun.position.copy(q_).addScaledVector(sunDir,320);
 }
+/* ---------- เงาสองแผ่น ----------
+   แผ่นของแสง (sun.shadow.map) เก็บเงาฉากที่ไม่ขยับ วาดใหม่เมื่อกรอบแสง แผนที่ หรือความเสียหายของฉากเปลี่ยนเท่านั้น
+   แผ่น uLive เก็บเงาของที่ขยับ เช่น ทหาร รถ ธง วาดทุกเฟรม  shader อ่านทั้งสองแผ่น (liveK)
+   ฉากอื่น เช่น กาชา และเครื่องที่ไม่มี WebGL2 ใช้แผ่นเดียวตามปกติ (uLiveOn = 0) */
+const shade=(()=>{
+ const M=renderer.shadowMap,full=M.render,sh=sun.shadow,was=[],now=[],stat={full:0,reuse:0};let live=null;
+ M.render=(lights,root,cam)=>{
+  const g=GL2&&root===scene&&lights.length===1&&lights[0]===sun?homeOn?Lobby.still():land&&land.g:null;
+  if(!g||!g.visible){U.uLiveOn.value=0;return full.call(M,lights,root,cam);}
+  const n=sh.mapSize.x,a=land.gA,b=land.gB,p=sun.position,q=sun.target.position;
+  now.length=0;now.push(g.id,n,sh.camera.right,p.x,p.y,p.z,q.x,q.y,q.z,land.rev||0,a?+a.visible:0,a?a.position.x:0,a?a.position.y:0,b?+b.visible:0);
+  if(!sh.map||was.length!==now.length||now.some((v,i)=>Math.abs(v-was[i])>1e-4)){full.call(M,lights,g,cam);was.length=0;was.push(...now);stat.full++;}else stat.reuse++;
+  if(!live){live=new THREE.WebGLRenderTarget(LIVE,LIVE,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat});U.uLive.value=live.texture;}
+  const map=sh.map;g.visible=false;sh.map=live;sh.mapSize.set(LIVE,LIVE);
+  try{full.call(M,lights,root,cam);}finally{sh.map=map;sh.mapSize.set(n,n);g.visible=true;U.uLiveOn.value=1;}
+ };
+ return{drop(){was.length=0;},stat};
+})();
 function resize(){
  const Q=QUALITY[SET.quality]||QUALITY.med,cap=Math.min(Q.px,Math.sqrt(5.2e6/(innerWidth*innerHeight))),r=Math.max(.5,SET.res==='auto'?Math.min(devicePixelRatio||1,cap):(devicePixelRatio||1)*SET.res/100);
  renderer.setPixelRatio(r);renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
- if(sun.shadow.mapSize.x!==Q.shadow){sun.shadow.mapSize.set(Q.shadow,Q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
- for(const k in lands)lands[k].beams.visible=Q.shafts;const s=renderer.getDrawingBufferSize(new THREE.Vector2());pipeline.setup({...Q,ao:SET.ao?Q.ao:0,dof:SET.dof?Q.dof:0,bloom:SET.bloom},s.x,s.y);applyScale();inset(true);
+ if(sun.shadow.mapSize.x!==Q.shadow){sun.shadow.mapSize.set(Q.shadow,Q.shadow);shade.drop();if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+ for(const k in lands)lands[k].beams.visible=Q.shafts;const s=renderer.getDrawingBufferSize(new THREE.Vector2());pipeline.setup({...Q,ao:SET.ao?Q.ao:0,dof:SET.dof?Q.dof:0,bloom:SET.bloom},s.x,s.y);applyScale();inset(true);pace.reset();
 }
 /* เลื่อนศูนย์กลางภาพไปอยู่กลางพื้นที่ที่แผงควบคุมไม่บัง */
 function inset(now){
@@ -2132,7 +2168,11 @@ const inArmy=(a,id)=>[...a.field,...a.reserve].filter(i=>i===id).length;
 /* จำนวนที่ยังซื้อเพิ่มได้ ตามงบ เพดานสำรอง และจำนวนใบที่มี */
 const available=id=>{const m=BUDGET-spent(),n=Math.floor((toReserve?Math.min(m,RES_MAX-cost(army.reserve)):m)/UNITS[id].cost);return Math.max(0,Math.min(n,Account.copies(UNITS[id])-inArmy(army,id)));};
 /* สร้างฉากใช้เวลาครู่หนึ่ง จึงแสดงหน้าโหลดก่อน */
-const beginPrep=(t,side,map)=>{Online.leaveQueue();withLand(t,map,()=>startPrep(t,side));};
+const beginPrep=(t,side,map)=>{Online.leaveQueue();withLand(t,map,()=>{warmUp(t);startPrep(t,side);});};
+/* ซ้อมจำลองสั้นๆ ตอนเปลี่ยนหน้า ครั้งแรกของแต่ละแผนที่ เบราว์เซอร์จึงแปลงโค้ดเสร็จก่อนเริ่มรบ ไม่กระตุกที่ก้าวแรก
+   ใช้ seed ของตัวเองและทิ้งผล startPrep() เรียก newBattle() ใหม่ซึ่งล้างสถานะสนามทั้งหมด */
+const warmed=new Set();
+function warmUp(t){if(warmed.has(MAP.id))return;warmed.add(MAP.id);const T=newBattle(t,botArmy(seeded(1)),botArmy(seeded(2)),false,3),end=performance.now()+120;for(let i=0;i<30&&performance.now()<end;i++)tick(T,.05);}
 function withLand(t,map,fn){
  if(landReady(map,t)||land.key===map+'_'+t){useLand(map,t);return fn();}
  const m=MAPS.find(a=>a.id===map);$('boot').lastElementChild.textContent=`กำลังเตรียม${m.th}…`;$('boot').hidden=false;
@@ -2869,7 +2909,7 @@ const bubbles=(()=>{
   }
   for(const b of list)if(b.n&&!keepers.has(b))drop(b);
  }
- return{list,skins,clear,draw(){if(used)renderer.render(ui,cam);},step(dt){
+ return{list,skins,clear,warm:()=>renderer.compile(ui,cam),draw(){if(used)renderer.render(ui,cam);},step(dt){
   const on=phase==='battle'&&G&&G.mind&&SET.think!=='off'&&!cine.clean;if(!on){if(used){for(const b of list)drop(b);used=0;}return;}
   const el_=renderer.domElement;if(el_.width!==vw||el_.height!==vh){vw=el_.width;vh=el_.height;const r=vh/innerHeight;if(r!==ratio){ratio=r;clear();}cam.right=vw;cam.top=vh;cam.updateProjectionMatrix();hudT=tick_=0;}
   H=6.4*innerHeight/2*camera.projectionMatrix.elements[5]/camDist; /* ความสูงทหารบนจอ */
@@ -2936,7 +2976,7 @@ function render(dt){
  for(const s of['att','def']){const m=zoneMesh[s];m.visible=showZones;m.material.color.copy(s!==me?ZC.foe:toReserve?ZC.res:ZC.ally);m.material.opacity=s===me?.85:.5;}
  zoneLabel.forEach((l,i)=>{l.visible=showZones;const zh=Math.max(4.5,lh);l.scale.set(zh*16/3,zh,1);const r=SPAWN[me];{const x=(r[0]+r[1])/2,y=me==='att'?r[2]:r[3];l.position.copy(W(x,y,groundH(x,y)+2));}});
  for(const f of flags){f.g.visible=inField;const m=BAN[f.side===me?'ally':'foe'];f.cl.material.map=m;f.g.rotation.y=camYaw;if(!reduce){const p=f.cl.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(now*3+p.getY(i)*.8+f.g.position.x)*(3.5-p.getY(i))*.07);p.needsUpdate=true;}}
- const ppu=camera.projectionMatrix.elements[5]/camDist;U.uBar.value=Math.max(ppu,16/innerHeight);U.uBarMin.value=9/innerHeight;U.uPxH.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;U.uPix.value=ppu*renderer.domElement.height/2;U.uShadow.value=sun.shadow.map?sun.shadow.map.texture:null;U.uShOn.value=SET.shadows&&sun.shadow.map?1:0;
+ const ppu=camera.projectionMatrix.elements[5]/camDist;U.uBar.value=Math.max(ppu,16/innerHeight);U.uBarMin.value=9/innerHeight;U.uPxH.value=camera.projectionMatrix.elements[5]*pipeline.height()/2;U.uPix.value=ppu*pipeline.height()/2;U.uShadow.value=sun.shadow.map?sun.shadow.map.texture:null;U.uShOn.value=SET.shadows&&sun.shadow.map?1:0;
  /* ซูมออกเพื่อวางแผนจะเบลอน้อยลงจนเห็นทั้งสนาม */
  bubbles.step(adt);
  pipeline.run(camDist,phase==='menu'?.8:mix(mix(1,.3,smooth(80,250,view.dist)),mix(.7,.04,smooth(14,90,camDist)),cine.k));
@@ -2972,9 +3012,29 @@ const war=(()=>{
  return{step};
 })();
 const ZC={ally:L3('#39bdeb').multiplyScalar(1.6),foe:L3('#e8433f').multiplyScalar(1.4),res:L3('#8a8f94')};
-/* ลดคุณภาพเองเมื่อเครื่องไม่ไหว เฉพาะตอนที่ผู้เล่นยังไม่ได้เลือกเอง */
+/* ---------- รักษาความลื่น ----------
+   ความละเอียดอัตโนมัติ: วัดค่ากลางของเวลาต่อเฟรมทุก 1 วินาที ช้ากว่า 54 เฟรมต่อวินาทีสองรอบติดกันจะลดความละเอียดของฉากหนึ่งขั้น
+   ลดแล้วไม่เร็วขึ้นแปลว่าการ์ดจอไม่ใช่คอขวด (เช่นเครื่องจำกัดไว้ที่ 30) จึงคืนค่าเดิม ลื่นต่อเนื่องแล้วจะลองเพิ่มกลับ ถ้าไม่ไหวจะเว้นนานขึ้นก่อนลองใหม่ */
+const pace=(()=>{
+ const STEP=[1,.85,.72,.6,.5],SLOW=1/54,buf=[];let i=0,t=0,skip=.5,bad=0,good=0,wait=8,hold=0,trial=null,stuck=false;
+ const most=()=>{const r=renderer.getPixelRatio();let n=0;while(n<STEP.length-1&&r*STEP[n+1]>=.6)n++;return n;};
+ const to=n=>{i=n;pipeline.scale(STEP[i]);skip=.4;buf.length=0;t=0;bad=good=0;};
+ return{scale:()=>STEP[i],idle:()=>SET.res!=='auto'||stuck||i>=most(),
+  reset(){trial=null;skip=.5;buf.length=0;t=0;bad=good=0;const n=SET.res==='auto'?Math.min(i,most()):0;if(n!==i)to(n);},
+  step(raw){
+   if(SET.res!=='auto'||document.hidden||raw>.25)return;
+   if(skip>0){skip-=raw;return;}
+   if(hold>0)hold-=raw;buf.push(raw);if((t+=raw)<1)return;
+   const mid=buf.sort((a,b)=>a-b)[buf.length>>1],slow=mid>SLOW;buf.length=0;t=0;
+   if(trial&&trial.down){const gain=mid<trial.was*.95;if(!gain){hold=wait=Math.min(240,wait*2);stuck=true;trial=null;return to(i-1);}trial=null;}
+   else if(trial){if(slow){wait=Math.min(240,wait*2);trial=null;return to(i+1);}if(++trial.ok>2)trial=null;}
+   if(slow){good=0;if(++bad>1&&hold<=0&&i<most()){stuck=false;trial={down:true,was:mid};to(i+1);}}
+   else{bad=0;stuck=false;if(++good>=wait&&i>0){trial={ok:0};to(i-1);}}
+  }};
+})();
+/* ยังช้ามากหลังลดความละเอียดแล้ว: ลดคุณภาพทีละระดับ เฉพาะตอนที่ผู้เล่นยังไม่ได้เลือกเอง */
 let lag=0,seenT=0;
-function watchFps(raw){if(!autoQ||document.hidden||raw>.5)return;seenT+=raw;if(seenT<3)return;lag=mix(lag,raw,.03);if(lag>1/26&&SET.quality!=='low'){SET.quality=SET.quality==='high'?'med':'low';Object.assign(SET,PRESET[SET.quality]);lag=seenT=0;applySettings();}}
+function watchFps(raw){pace.step(raw);if(!autoQ||document.hidden||raw>.5)return;seenT+=raw;if(seenT<3)return;lag=mix(lag,raw,.03);if(lag>1/26&&pace.idle()&&SET.quality!=='low'){SET.quality=SET.quality==='high'?'med':'low';Object.assign(SET,PRESET[SET.quality]);lag=seenT=0;applySettings();}}
 const planText=C=>C.queued?'คำสั่ง: กำลังรับคำสั่ง':C.locked()?`คำสั่ง: ${C.name} (${Math.ceil(C.until-G.clock)} วิ)`:`แผน: ${C.name}`;
 const setT=(id,v)=>{const e=$(id);if(e.textContent!==String(v))e.textContent=v;};
 function hud(){
@@ -3037,7 +3097,7 @@ function openGallery(id){
  c.addEventListener('pointermove',e=>{if(!e.buttons)return;const k=view.dist/innerHeight*1.1,a=e.movementX*k,b=e.movementY*k*1.5,C=Math.cos(view.yaw),s=Math.sin(view.yaw);view.x-=a*C+b*s;view.y-=a*s-b*C;});
  c.addEventListener('wheel',e=>{view.dist=clamp(view.dist*Math.exp(e.deltaY*.001),25,420);},{passive:true});addEventListener('keydown',e=>{view.yaw+=({KeyQ:-.2,KeyE:.2})[e.code]||0;});
  for(const o of scene.children)if(o.isLight)o.intensity*=1.7; /* พื้นโล่งไม่มีของสะท้อนสายตา จึงเพิ่มแสงให้อ่านรูปทรงง่าย */
- const step=()=>{aimSun(view.yaw);placeCamera();scene.fog.near=900;scene.fog.far=2000;for(const l of tags)l.scale.set(view.dist*.115,view.dist*.0216,1);U.uShadow.value=sun.shadow.map?sun.shadow.map.texture:null;U.uPxH.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;pipeline.run(camDist,0);requestAnimationFrame(step);};
+ const step=()=>{aimSun(view.yaw);placeCamera();scene.fog.near=900;scene.fog.far=2000;for(const l of tags)l.scale.set(view.dist*.115,view.dist*.0216,1);U.uShadow.value=sun.shadow.map?sun.shadow.map.texture:null;U.uPxH.value=camera.projectionMatrix.elements[5]*pipeline.height()/2;pipeline.run(camDist,0);requestAnimationFrame(step);};
  step();
 }
 const GALLERY=QUERY.get('gallery');
@@ -3046,4 +3106,4 @@ applySettings();mainMenu();
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* รอให้สคริปต์ที่โหลดต่อจากไฟล์นี้ (กาชา) พร้อมก่อนเริ่มเฟรมแรก */
 const scriptsReady=new Promise(r=>document.readyState==='loading'?addEventListener('DOMContentLoaded',r):r());
-Promise.all([scriptsReady,document.fonts?document.fonts.load('700 52px "Chakra Petch"','จุด').catch(()=>{}):0]).then(()=>{for(const l of[...zoneLabel,...marks.map(m=>m.l)])l.userData.t='';$('boot').hidden=true;if(GALLERY!==null)openGallery((MAPS.find(m=>m.id===GALLERY)||MAPS[0]).id);else requestAnimationFrame(frame);});
+Promise.all([scriptsReady,document.fonts?document.fonts.load('700 52px "Chakra Petch"','จุด').catch(()=>{}):0]).then(()=>{for(const l of[...zoneLabel,...marks.map(m=>m.l)])l.userData.t='';if(GALLERY===null){/* คอมไพล์ shader ของสิ่งที่ยังไม่แสดงไว้ก่อน จะได้ไม่ค้างกลางการรบ */renderer.compile(scene,camera);bubbles.warm();}$('boot').hidden=true;if(GALLERY!==null)openGallery((MAPS.find(m=>m.id===GALLERY)||MAPS[0]).id);else requestAnimationFrame(frame);});

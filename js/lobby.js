@@ -12,7 +12,7 @@ const Lobby=(()=>{
  let S=null,was=false;
 
  function build(){
-  const g=new THREE.Group(),C='#b3aa98~conc',D='#8b8474~conc',ST='#59606a~metal',OL='#66703f',extra=[];
+  const g=new THREE.Group(),live=new THREE.Group(),C='#b3aa98~conc',D='#8b8474~conc',ST='#59606a~metal',OL='#66703f',extra=[];
   const list=SCENERY.compose('desert',({R,B,raw,put,house,sub,windows,dish,heli,hangar})=>{
    /* พื้นทราย ลานคอนกรีต และทางรถ */
    raw(0,-1.02,-40,1400,1,1400,'#d3b28a~sand');
@@ -44,22 +44,22 @@ const Lobby=(()=>{
   });
   SCENERY.voxels(list,g);
   /* จานเรดาร์หมุน อยู่บนดาดฟ้ากองบัญชาการ */
-  const radar=new THREE.Group();SCENERY.voxels(SCENERY.compose('desert',({B,dish})=>dish(B(0,0),0,0,0,1)),radar);radar.position.set(4,15.4,-47);g.add(radar);
+  const radar=new THREE.Group();SCENERY.voxels(SCENERY.compose('desert',({B,dish})=>dish(B(0,0),0,0,0,1)),radar);radar.position.set(4,15.4,-47);live.add(radar);
   /* เฮลิคอปเตอร์ แยกใบพัดออกมาหมุน */
   const heli=new THREE.Group(),rotor=new THREE.Group();boxes(heli,b=>{const c='#59633f~metal';b(0,0,0,7,2.6,2.8,c+'~bag');b(-2.7,.3,0,2.9,1.9,2.4,'#22323c~plain~bag');b(6.2,1,0,7,.9,.8,c+'~cylx');b(9.8,1,0,1.3,3,.25,c);b(.2,2.4,0,2.8,1,1.4,c);for(const s of[-1,1]){b(0,-.85,s*1.3,5.4,.2,.22,'#2b3140~metal');b(-1.5,-.7,s*1.2,.18,1,.18,'#2b3140');b(1.5,-.7,s*1.2,.18,1,.18,'#2b3140');b(.6,.6,s*1.8,2.2,.7,.7,'#4a4f38~metal~cylx');}b(9.8,2.6,.2,.2,.2,.3,'#ff4a33');});
-  boxes(rotor,b=>{b(0,0,0,16,.1,.6,'#20242e');b(0,0,0,.6,.1,16,'#20242e');b(0,-.6,0,.4,.7,.4,'#333a48');});rotor.position.set(.2,4,0);heli.add(rotor);g.add(heli);
+  boxes(rotor,b=>{b(0,0,0,16,.1,.6,'#20242e');b(0,0,0,.6,.1,16,'#20242e');b(0,-.6,0,.4,.7,.4,'#333a48');});rotor.position.set(.2,4,0);heli.add(rotor);live.add(heli);
   /* รถบรรทุก: คันหนึ่งจอด คันหนึ่งวิ่งผ่านเป็นระยะ */
-  const van=()=>{const q=new THREE.Group(),b=new Build(false);b.at(0,0,0,()=>truck(b,{nocon:true}));b.mesh(q);q.scale.setScalar(1.15);g.add(q);return q;},parked=van(),drive=van();parked.position.set(-13,0,-33);parked.rotation.y=1.2;drive.visible=false;
+  const van=()=>{const q=new THREE.Group(),b=new Build(false);b.at(0,0,0,()=>truck(b,{nocon:true}));b.mesh(q);q.scale.setScalar(1.15);live.add(q);return q;},parked=van(),drive=van();parked.position.set(-13,0,-33);parked.rotation.y=1.2;drive.visible=false;
   /* ธงบนเสา ผืนธงพลิ้วด้วย shader เดียวกับธงในสนาม */
   const fb=new Build(false);for(const[x,z,h]of[[-20,-38,15],[28,-38,15],[-35,-18,12]])fb.at(x,z,0,()=>flagpole(fb,0,0,0,h,'flagB'));fb.mesh(g);
   /* ธงประจำฐานแขวนหน้ากองบัญชาการ และเสาธงใหญ่ด้านซ้าย */
-  const cloth=[];for(const[x,y,z,w,h]of[[-9.5,7,-38.4,5,7.6],[17.5,7,-38.4,5,7.6],[4,14.2,-41,5.6,6.4],[-27,9,-20.6,3.6,5.4]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h,5,8),new THREE.MeshLambertMaterial({map:BAN.ally,side:THREE.DoubleSide,alphaTest:.5}));m.position.set(x,y,z);m.castShadow=true;m.userData={h,at:m.geometry.attributes.position.array.slice()};g.add(m);cloth.push(m);}
-  scene.add(g);return{g,radar,heli,rotor,drive,cloth,wait:4,run:null};
+  const cloth=[];for(const[x,y,z,w,h]of[[-9.5,7,-38.4,5,7.6],[17.5,7,-38.4,5,7.6],[4,14.2,-41,5.6,6.4],[-27,9,-20.6,3.6,5.4]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h,5,8),new THREE.MeshLambertMaterial({map:BAN.ally,side:THREE.DoubleSide,alphaTest:.5}));m.position.set(x,y,z);m.castShadow=true;m.userData={h,at:m.geometry.attributes.position.array.slice()};live.add(m);cloth.push(m);}
+  scene.add(g,live);still(g);return{g,live,radar,heli,rotor,drive,cloth,wait:4,run:null};
  }
 
  /* เรียกทุกเฟรมจาก render() on = อยู่หน้าเมนู */
  function step(dt,on){
-  if(on!==was){was=on;if(on&&!S)S=build();if(S)S.g.visible=on;backdrop.position.y=on?52:88;if(on)U.uHalf.value.set(64,64);else U.uHalf.value.set((FIELD.x1-FIELD.x0)/2,(FIELD.y1-FIELD.y0)/2);}
+  if(on!==was){was=on;if(on&&!S)S=build();if(S)S.g.visible=S.live.visible=on;backdrop.position.y=on?52:88;if(on)U.uHalf.value.set(64,64);else U.uHalf.value.set((FIELD.x1-FIELD.x0)/2,(FIELD.y1-FIELD.y0)/2);}
   land.g.visible=!on;if(!on)return;
   const still=reduce||!SET.anim,t=still?0:performance.now()/1000,tall=camera.aspect<1;
   S.radar.rotation.y=t*.5;S.rotor.rotation.y=t*24;S.heli.position.set((tall?8:-13)+Math.sin(t*.23)*3,(tall?31:25.5)+Math.sin(t*.7)*.8,-52+Math.cos(t*.17)*6);S.heli.rotation.set(0,.35+Math.sin(t*.23)*.25,-.05+Math.sin(t*.4)*.03);
@@ -69,5 +69,5 @@ const Lobby=(()=>{
   R.x+=R.d*dt*11;S.drive.position.set(R.x,Math.abs(Math.sin(R.x*1.3))*.06,-27+R.d*-2);if(Math.random()<dt*9)fx.dust(R.x-R.d*4,.4,-27+R.d*-2+(Math.random()-.5)*3,2.4,1.6,{k:.4,vy:.8,vx:-R.d*2});
   if(R.x*R.d>92){S.run=null;S.wait=9+Math.random()*12;S.drive.visible=false;}
  }
- return{CRATES,blocks,open,dist,step};
+ return{CRATES,blocks,open,dist,step,still:()=>S&&S.g}; /* still = กลุ่มที่ไม่ขยับ live = ของที่ขยับ เงาวาดแยกกัน */
 })();

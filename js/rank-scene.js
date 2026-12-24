@@ -140,7 +140,7 @@ const Promotion=(()=>{
   S.beam.set(J.beam,J.col);S.column.visible=J.beam>.01;S.rays.set(J.rays*.8,J.col);S.fan.visible=J.rays>.01;S.spot.intensity=1.2+J.aura*2.2;S.spot.color.setRGB(...(J.aura>.3?J.col.map(v=>v*.35+.6):[.6,.85,1.2]));S.under.intensity=J.blue*2.4;
   aim(p,t);const sway=J.still?0:1;for(const m of[J.A,J.B]){m.g.quaternion.copy(camera.quaternion);if(!J.still)m.gleam(t);else m.gleam(0);}J.B.g.position.y+=J.end?Math.sin(t*1.6)*.006*sway:0;
   S.column.rotation.y=J.yaw;S.fan.position.set(0,J.B.g.position.y,-3);S.fan.quaternion.copy(camera.quaternion);S.fan.rotateZ(t*.07);S.cast.forEach(c=>c.step(t,J.yaw,.25+J.room*.5));
-  if(!J.still)S.parts.drift(dt,J.flow,J.aura>.2?J.col:BLUE,.2);S.parts.uH.value=renderer.domElement.height;S.parts.step(dt);
+  if(!J.still)S.parts.drift(dt,J.flow,J.aura>.2?J.col:BLUE,.2);S.parts.uH.value=pipeline.height();S.parts.step(dt);
   U.uShadow.value=null;pipeline.run(p.d,.45,S.sc);
  }
  return{play,active,frame,

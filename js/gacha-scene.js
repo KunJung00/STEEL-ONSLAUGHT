@@ -234,7 +234,7 @@ const GachaStage=(()=>{
   S.heli.visible=S.flag.visible=d<.95;S.heli.position.set((tall()?4:9)+Math.sin(t*.35)*1.6,(tall()?30:15.6)+Math.sin(t*.9)*.5,-34);S.heli.rotation.y=.35+Math.sin(t*.35)*.08;S.rotor.rotation.y=t*26;
   if(!still){const p=S.flag.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=S.flag0[i*3],y=S.flag0[i*3+1];p.setZ(i,Math.sin(t*2+x*.42+y*.12)*(8-y)*.055);}p.needsUpdate=true;S.flag.geometry.computeVertexNormals();
    S.parts.drift(dt,S.flow*(d>.5?1.4:1),S.rayK>.05?S.col:CYAN,.2);}
-  S.parts.uH.value=renderer.domElement.height;S.parts.step(dt);
+  S.parts.uH.value=pipeline.height();S.parts.step(dt);
   U.uShadow.value=null;pipeline.run(S.pose.d,lerp(.55,.25,d),S.sc);
  }
  /* kit = ชิ้นส่วนที่ฉากอื่นใช้ซ้ำ (js/lobby.js, js/rank-scene.js) */
