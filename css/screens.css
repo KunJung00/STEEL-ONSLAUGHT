@@ -313,6 +313,11 @@ kbd{font:700 1rem/1 var(--display);background:#0d0f11;border:1px solid var(--ste
 #support{display:grid;gap:2px;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
 #support .btn{min-width:0;min-height:var(--tap);padding:0 .1rem;font-size:.75rem;gap:.15rem;flex-direction:column;justify-content:center;white-space:nowrap}
 #support .btn.off{opacity:.45}
+/* คูลดาวน์: เลขวินาทีมาแทนไอคอน ชื่อการ์ดยังอ่านได้ */
+#support .cool{font-size:1.05rem;line-height:1;order:-1;white-space:nowrap}
+#support .cool:empty{display:none}
+#support .cooling{opacity:.75}
+#support .cooling .ic{display:none}
 #support .btn.armed{outline:3px solid var(--gold);outline-offset:-3px;opacity:1}
 body.cine #support{display:none}
 #supbuy .btn.short{opacity:.45}

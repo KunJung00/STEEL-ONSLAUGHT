@@ -16,7 +16,7 @@ for(const k of KINDS)test(`สนามเปลี่ยนตามเวล�
 /* ---------- ความเสียหายถาวร ---------- */
 for(const k of KINDS)test(`ความเสียหายของฉาก: ไม่ย้อนกลับ ซ้ำได้เมื่อ seed เดิม ตรงกับการกีดขวาง และรอบใหม่เริ่มใหม่: ${id} ${k}`,()=>{
  const play=(id,k)=>{X.setMap(id,k);const r=X.seeded(21),G=X.newBattle(k,X.botArmy(r),X.botArmy(r),false,21),old=new Uint8Array(X.s.PIECES.length);assert.ok(G.world.state.every(v=>v===0));
-  while(!G.over){X.tick(G,.05);G.world.state.forEach((v,i)=>{assert.ok(v>=old[i],'กลับไปสภาพเดิม');old[i]=v;});}
+  for(let n=1;!G.over;n++){X.tick(G,.05);/* ฉากพังจากระเบิดเท่านั้น จึงทิ้งระเบิดเองทุก 5 วินาที */if(n%100===0){const r=X.s.PIECES[n/100*7%X.s.PIECES.length].r;if(r)G.world.blast((r[0]+r[1])/2,(r[2]+r[3])/2,3,G.clock);}G.world.state.forEach((v,i)=>{assert.ok(v>=old[i],'กลับไปสภาพเดิม');old[i]=v;});}
   assert.ok(G.world.log.length<=X.s.PIECES.length*3);
   for(const l of G.world.log){assert.ok(X.DAMAGE.indexOf(l.to)>X.DAMAGE.indexOf(l.from));if(l.to!=='DESTROYED')assert.equal(l.collision,{W:'WALLS',C:'COVER'}[X.s.PIECES[l.i].k]);}
   G.world.state.forEach((v,i)=>{const p=X.s.PIECES[i];if(v===3)assert.ok(p.evo||p.t==='objective');if(p.evo)assert.equal(v===3,X.s.STAGE===1);

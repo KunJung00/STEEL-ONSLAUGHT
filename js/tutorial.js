@@ -48,16 +48,16 @@ const Tutorial=(()=>{
   {t:'ทหารสู้เอง คุณเป็นคนสั่ง',d:'แถบบนบอกเวลาที่เหลือ จำนวนทหารสองฝ่าย และความคืบหน้าของการยึด ก่อนปะทะจะยังไม่เห็นศัตรู จำนวนจึงเป็น ?',at:()=>q('#versus')},
   {t:'ขยับกล้อง',d:touch?'ลากนิ้วเดียวเพื่อเลื่อน สองนิ้วเพื่อซูม ลองแล้วกดปุ่มธงเพื่อพากล้องไปจุดที่ต้องยึด':'ลากปุ่มขวาเพื่อเลื่อน ล้อเมาส์เพื่อซูม ลองแล้วกดปุ่มธงเพื่อพากล้องไปจุดที่ต้องยึด',at:()=>q('#cobj'),click:'#cobj'},
   {t:'เลือกทหาร',d:touch?'กดปุ่มเลือกทหาร แล้วลากนิ้วคลุมทหารเรา หรือกดเลือกทั้งหมด':'ลากปุ่มซ้ายคลุมทหารเรา หรือกดเลือกทั้งหมด กด Shift ค้างเพื่อเลือกเพิ่ม',in:()=>{const u=alive(me)[0];look(u,130);},at:()=>q('#selbar'),done:()=>picks.size>0,skip:()=>q('#selall').click()},
-  {t:'กดคำสั่ง',d:'บุกคือไปที่จุดและยิงระหว่างทาง ตรึงคือรักษาพื้นที่รอบจุด รวมยิงคือเลือกเป้าศัตรู ตอนนี้กดบุก',at:()=>orderBtns[0],allow:'#orders',keys:/^Digit1$/,done:()=>!!armed&&armed.order==='go',back:()=>!picks.size,skip:()=>giveOrder('go')},
+  {t:'กดคำสั่ง',d:'บุกคือไปที่จุดและยิงระหว่างทาง ตรึงคือรักษาพื้นที่รอบจุด รวมยิงคือเลือกเป้าศัตรู ตอนนี้กดบุก',at:()=>orderBtns[0],allow:'#orders',keys:/^(Digit1|KeyW)$/,done:()=>!!armed&&armed.order==='go',back:()=>!picks.size,skip:()=>giveOrder('go')},
   {t:'แตะจุดหมาย',d:'แตะในสนามหรือแผนที่ย่อ เส้นและวงจะบอกทางก่อนยืนยัน ลองส่งไปที่จุด A',in:()=>look(POINTS[0],150),at:()=>ground(POINTS[0],60),allow:'#orders',done:posted,back:()=>!armed||armed.order!=='go',skip:()=>fire(POINTS[0])},
   {t:'กำลังไปตามคำสั่ง',d:'ไอคอนเหนือหัวบอกคำสั่งของแต่ละคน ทหารจะอยู่ที่จุดนั้นจนจบเกม หรือจนกว่าจะสั่งใหม่ สั่งได้ไม่จำกัดครั้ง',live:true,wait:true,done:after(3)},
-  {t:'คืนให้ AI',d:'เลือกทหารที่สั่งไว้ แล้วกดคืนให้ AI เฉพาะคนที่เลือกจะกลับไปคิดเอง คนอื่นยังทำตามคำสั่งเดิม',when:posted,at:()=>picks.size?orderBtns[3]:q('#selbar'),allow:'#orders',keys:/^Digit4$/,done:()=>!posted(),skip:()=>{q('#selall').click();giveOrder('ai');}},
+  {t:'คืนให้ AI',d:'เลือกทหารที่สั่งไว้ แล้วกดคืนให้ AI เฉพาะคนที่เลือกจะกลับไปคิดเอง คนอื่นยังทำตามคำสั่งเดิม',when:posted,at:()=>picks.size?orderBtns[3]:q('#selbar'),allow:'#orders',keys:/^(Digit4|KeyA)$/,done:()=>!posted(),skip:()=>{q('#selall').click();giveOrder('ai');}},
   {t:'เข้าใกล้แนวศัตรู',d:'ก่อนปะทะทุกคนวิ่งเร็วกว่าปกติ เมื่อมีใครเจอกันจะเห็นศัตรูทั้งสนาม',live:true,wait:true,in:()=>overview(),done:()=>G.contact},
   {t:'ปะทะแล้ว ดูทหารรายคน',d:'แตะทหารในสนามเพื่อดูพลังชีวิตและสิ่งที่กำลังทำ ปุ่มรูปกล้องจะให้กล้องตามคนนั้น',at:()=>ground(mark,45),in:()=>{select(null);mark=alive(me)[0];look(mark,110);},done:()=>!!picked,skip:()=>cycle(1)},
   {t:'เรียกปืนใหญ่',d:'การ์ดเสริมเรียกได้เมื่อปะทะกันแล้ว แตะการ์ดปืนใหญ่ก่อน',when:()=>G.cards[me].arty,at:()=>q('#support'),allow:'#support',keys:/^Digit[890]$/,done:()=>!!armed&&!!armed.card,skip:()=>armCard('arty')},
   {t:'แตะเป้าหมาย',d:'แตะกลุ่มศัตรู กระสุนจะตกหลังเรียก 3 วินาที และโดนพวกเดียวกันด้วย อย่ายิงใกล้ทหารเรา',when:()=>G.cards[me].arty,in:()=>{mark=crowd();look(mark,130);},at:()=>ground(mark,60),allow:'#support',done:()=>!G.cards[me].arty,back:()=>!armed,skip:()=>mark&&fire(mark)},
   {t:'ระวังหัว!',d:'กระสุนกำลังจะตก วงในสนามและบนแผนที่ย่อบอกจุดที่จะโดน',live:true,wait:true,done:after(5)},
-  {t:'ปล่อยหน่วยสำรอง',d:'กดปุ่มค้างไว้หนึ่งวินาที หน่วยสำรองจะออกจากจุดเกิด ปล่อยได้ครั้งเดียว รอบจริงควรเก็บไว้ตอนแนวหน้าเริ่มบาง',when:()=>G.reserve[me].length,at:()=>q('#release'),allow:'#release',done:()=>!!G.released[me],skip:()=>{hold=performance.now()-1000;}},
+  {t:'ปล่อยหน่วยสำรอง',d:touch?'กดปุ่มค้างไว้หนึ่งวินาที หน่วยสำรองจะออกจากจุดเกิด ปล่อยได้ครั้งเดียว รอบจริงควรเก็บไว้ตอนแนวหน้าเริ่มบาง':'กดปุ่มหรือ Spacebar ค้างไว้หนึ่งวินาที หน่วยสำรองจะออกจากจุดเกิด ปล่อยได้ครั้งเดียว รอบจริงควรเก็บไว้ตอนแนวหน้าเริ่มบาง',when:()=>G.reserve[me].length,at:()=>q('#release'),allow:'#release',keys:/^Space$/,done:()=>!!G.released[me],skip:()=>{hold=performance.now()-1000;}},
   {t:'กล้องภาพยนตร์',d:'อยากดูการรบใกล้ๆ กดภาพยนตร์ เกมจะจัดมุมให้เอง',at:()=>q('#mcin'),allow:'#cammode',keys:/^KeyC$/,done:()=>cine.on,skip:()=>{}},
   {t:'กลับไปบัญชาการ',d:'ดูจนพอใจแล้วกดบัญชาการเพื่อกลับมาสั่งงานต่อ',when:()=>cine.on,live:true,clear:true,at:()=>q('#mtac'),allow:'#cammode',keys:/^KeyC$/,done:()=>!cine.on,skip:()=>cine.on&&cine.toggle()},
   {t:'ที่เหลือเป็นของคุณ',d:'ยึดจุด A แล้วต่อด้วยจุด B ให้ได้ก่อนหมดเวลา ใช้ทุกปุ่มได้ตามใจ มีเรื่องใหม่เมื่อไรจะหยุดเวลามาบอก',free:true,live:true,ok:'ลุยเลย',in:()=>overview()}
@@ -128,7 +128,7 @@ const Tutorial=(()=>{
  addEventListener('click',e=>{if(!busy())return;if(!open(e.target))return stop(e);const s=cur();if(s.click&&e.target.closest(s.click))ok=true;},true);
  addEventListener('keydown',e=>{
   if(!busy())return;const k=e.code,s=cur();
-  if(/^(Digit\d|KeyC)$/.test(k)&&!(s.keys&&s.keys.test(k)))return stop(e);
+  if((/^(Digit\d|KeyC)$/.test(k)||phase==='battle'&&!cine.on&&/^Key[WASD]$/.test(k)||k==='Space'&&phase==='battle'&&!(e.target.closest&&e.target.closest('button')))&&!(s.keys&&s.keys.test(k)))return stop(e);
   if((e.key==='Enter'||e.key===' ')&&!open(e.target))stop(e);
  },true);
 

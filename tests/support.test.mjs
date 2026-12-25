@@ -18,6 +18,14 @@ test('การ์ดเสริม: เรียกได้หลังปะ
  const n=G.units.length;assert.ok(X.callSupport(G,'att','tank'));assert.equal(G.units.length,n+1);assert.ok(G.units.at(-1).t.vehicle);
  assert.equal(X.callSupport(G,'att','tank'),false);
 });
+test('คูลดาวน์: เรียกพร้อมกันไม่ได้ แยกฝ่าย และฝ่ายที่เสียเปรียบเดินเร็วขึ้น',()=>{
+ const wait=(lost)=>{const G=make(Array(10).fill('Ridge'),['air','arty','tank'],Array(10).fill('Pax'));G.cards.def.tank=true;assert.ok(until(G,()=>G.contact));
+  assert.ok(X.callSupport(G,'att','air',60,90));assert.equal(X.callSupport(G,'att','arty',60,90),false);assert.equal(X.callSupport(G,'att','tank'),false);assert.match(X.supportBlocked(G,'att','arty'),/25/);
+  assert.equal(X.supportBlocked(G,'def','tank'),'');G.strikes.length=0;const t=G.clock;
+  while(G.cool.att>0){for(const u of G.units)u.hp=u.max;G.t=100;G.over=false;Object.assign(G.lost,lost);X.tick(G,.05);}
+  assert.equal(X.supportBlocked(G,'att','arty'),'');return G.clock-t;};
+ for(const[lost,s]of[[{att:0,def:0},25],[{att:0,def:5},25],[{att:3,def:2},25],[{att:3,def:1},25/1.5],[{att:5,def:2},12.5]])assert.ok(Math.abs(wait(lost)-s)<.11,JSON.stringify(lost));
+});
 test('ระเบิดจากเครื่องบินทำดาเมจหลังหน่วงเวลา',()=>{
  const G=make(['Ridge','Ridge','Ridge'],['air']);assert.ok(until(G,()=>G.contact));
  const f=G.units.find(u=>u.side==='def'&&!u.dead),hp=f.hp;assert.ok(X.callSupport(G,'att','air',f.x,f.y));

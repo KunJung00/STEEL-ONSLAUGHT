@@ -7,10 +7,12 @@ const HIT=.22,PACE=.3;
    hold รัศมีที่รักษา, gap ระยะห่างระหว่างคนที่ไปจุดเดียวกัน, near ถือว่าถึงจุดแล้ว
    stuck ติดเพื่อนนานเท่านี้จึงหยุดตรงนั้น, lost เป้ารวมยิงหลุดสายตานานเท่านี้จึงเลิก, aim แสดงเส้นเล็งและวงเตือนก่อนยิง, max จำนวนคนสูงสุดต่อคำสั่ง
    bot: from เริ่มสั่ง, wait เว้นระหว่างการส่งคนไปข้าง, flank ฝ่ายบุกเริ่มอ้อมหลังจากนี้, keep ดักข้างนานสุด, seen เห็นศัตรูข้างนั้นกี่คนจึงดัก, share ส่วนที่แบ่งไป, fire คนที่เห็นเป้าร่วมกันขั้นต่ำ
+   card: cool วินาทีที่ต้องรอหลังเรียกการ์ดใบหนึ่ง ใช้ร่วมกันทุกใบของฝ่ายนั้น, behind [สัดส่วนทหารที่เหลือน้อยกว่าศัตรูอย่างน้อยเท่านี้, คูลดาวน์เดินเร็วขึ้นกี่เท่า] เรียงจากมากไปน้อย
    ui: มีผลกับภาพและการควบคุมเท่านั้น */
 const CMD={hold:8,gap:2.4,near:1.5,stuck:1,lost:.8,aim:.9,max:60,
  bot:{from:5,wait:30,flank:60,keep:20,seen:3,share:.35,fire:3},
- ui:{drag:8,alert:2,few:.3,intro:2,end:1.5,slow:.3,last:10,far:40}};
+ card:{cool:25,behind:[[.3,2],[.15,1.5]]},
+ ui:{drag:8,alert:2,few:.3,intro:2,end:1.5,slow:.3,last:10,far:40,tap:.3}};
 const CMD_NAME={go:'บุก',hold:'ตรึง',fire:'รวมยิง',ai:'AI'};
 /* ค่าสถานะอยู่ที่ประเภท คนประเภทเดียวกันมีค่าและราคาเท่ากัน
    [บทบาท, tier, ราคา, HP, ดาเมจ/วินาที, คะแนนความเร็ว, ลดดาเมจ,  ระยะ, รักษา/วิ, นัด/วิ, ความแม่น, กระสุน, รีโหลด, แรงกด] */
@@ -265,7 +267,7 @@ function newBattle(type,att,def,wager,seed=Math.random()*2**32>>>0){
  setMap(MAP.id,type);
  const G={seed,rand:seeded(seed),type,t:180,idx:0,prog:0,back:0,bonus:false,wager,over:false,overtime:false,wentOT:false,winner:null,why:'',units:[],count:{att:0,def:0},
   reserve:{att:att.reserve.slice(),def:def.reserve.slice()},released:{},army:{},lost:{att:0,def:0},
-  obj:{hp:1000},car:carAt(0),contact:false,cards:{att:{},def:{}},strikes:[],booms:[],map:MAP.id,plan:{},bot:{},botMind:{},evo:{i:0,cond:null,stage:0,hit:null,smoke:null,log:[]},world:new MatchWorldState()};
+  obj:{hp:1000},car:carAt(0),contact:false,cards:{att:{},def:{}},cool:{att:0,def:0},strikes:[],booms:[],map:MAP.id,plan:{},bot:{},botMind:{},evo:{i:0,cond:null,stage:0,hit:null,smoke:null,log:[]},world:new MatchWorldState()};
  setStage(0);WEATHER=SMOKE=null;
  for(const[side,a]of[['att',att],['def',def]]){
   const all=a.field.concat(a.reserve);G.army[side]=all;for(const k of a.cards||[])if(SUPPORT[k])G.cards[side][k]=true;
@@ -409,14 +411,21 @@ function supportBlocked(G,side,key){
  if(!G.cards[side][key])return'ไม่มีการ์ดนี้หรือใช้ไปแล้ว';
  if(G.over)return'การรบจบแล้ว';
  if(!G.contact)return'เรียกได้เมื่อปะทะกันแล้ว';
+ if(G.cool[side]>0)return`คูลดาวน์อีก ${Math.ceil(G.cool[side])} วินาที`;
  return'';
 }
+/* ความเร็วของคูลดาวน์: ฝ่ายที่เหลือทหารเป็นสัดส่วนน้อยกว่า (นับทั้งกองทัพรวมสำรอง) ได้เร็วขึ้น */
+const armyLeft=(G,side)=>1-G.lost[side]/Math.max(1,G.army[side].length);
+function coolRate(G,side){const d=armyLeft(G,side==='att'?'def':'att')-armyLeft(G,side)+1e-9;for(const[k,v]of CMD.card.behind)if(d>=k)return v;return 1;}
+/* จุดตกและรัศมีของการ์ดระเบิด วงเล็งใน game.js ใช้ชุดเดียวกัน  ปืนใหญ่สุ่มจุดตกในรัศมี spread */
+const AIR={n:5,gap:5.5,r:5,dmg:120},ARTY={n:10,spread:12,r:4.5,dmg:80};
+const airDrops=(x,y)=>Array.from({length:AIR.n},(_,i)=>{const k=i-(AIR.n-1)/2;return{x:x+AXIS.x*k*AIR.gap,y:y+AXIS.y*k*AIR.gap,r:AIR.r};});
 function callSupport(G,side,key,x,y){
  if(supportBlocked(G,side,key))return false;
- if(SUPPORT[key].aim&&!(x>=FIELD.x0&&x<=FIELD.x1&&y>=FIELD.y0&&y<=FIELD.y1))return false;
- delete G.cards[side][key];const t=G.clock;
- if(key==='air')for(let k=-2;k<=2;k++)G.strikes.push({at:t+3+(k+2)*.15,x:x+AXIS.x*k*5.5,y:y+AXIS.y*k*5.5,r:5,dmg:120,side});
- else if(key==='arty')for(let k=0;k<10;k++){const a=G.rand()*6.283,d=Math.sqrt(G.rand())*12;G.strikes.push({at:t+3+k*.4,x:x+cos(a)*d,y:y+sin(a)*d,r:4.5,dmg:80,side});}
+ if(SUPPORT[key].aim&&!inField(x,y))return false;
+ delete G.cards[side][key];G.cool[side]=CMD.card.cool;const t=G.clock;
+ if(key==='air')airDrops(x,y).forEach((q,k)=>G.strikes.push({at:t+3+k*.15,...q,dmg:AIR.dmg,side}));
+ else if(key==='arty')for(let k=0;k<ARTY.n;k++){const a=G.rand()*6.283,d=Math.sqrt(G.rand())*ARTY.spread;G.strikes.push({at:t+3+k*.4,x:x+cos(a)*d,y:y+sin(a)*d,r:ARTY.r,dmg:ARTY.dmg,side});}
  else{const p=slotAt(side,3),u=makeUnit([0],-1,side,p.x,p.y,G.rand);if(solid[cell(u.x,u.y)])Object.assign(u,openNear(u.x,u.y));u.persona=SoldierPersonality.make(side,-1,0,0);u.revived=true;enter(G,u);mindOf(G).enlist();}
  G.strikes.called=(G.strikes.called||[]).concat({side,key,x,y,t});
  return true;
@@ -425,7 +434,7 @@ function strikes(G){
  for(let i=G.strikes.length-1;i>=0;i--){const s=G.strikes[i];if(G.clock<s.at)continue;G.strikes.splice(i,1);
   G.booms.push({x:s.x,y:s.y,r:s.r});
   for(const u of G.units){if(u.dead)continue;const d=dist(u,s);if(d<=s.r){u.hp-=s.dmg*(1-u.def)*(1-.5*d/s.r);u.supp=1;}}
-  for(const r of BLOCK)if(inR(s.x,s.y,r,s.r))G.world.hurt(r,s.dmg,G.clock);
+  G.world.blast(s.x,s.y,s.r,G.clock);
  }
 }
 /* บอตใช้การ์ดกับกลุ่มศัตรูที่ฝั่งตัวเองมองเห็น และเลี่ยงจุดที่มีพวกเดียวกัน */
@@ -535,22 +544,17 @@ function evolve(G,live){
 }
 /* ================= ความเสียหายถาวรของฉาก =================
    สภาพของทุกชิ้นใน PIECES ตลอดรอบนั้น อยู่ใน G.world เสียหายแล้วไม่กลับคืน และรอบใหม่เริ่มจากสภาพสมบูรณ์
-   คำนวณจากกระสุนที่ยิงจริงโดยไม่ใช้การสุ่ม จึงไม่เปลี่ยนผลรบ และ seed เดิมได้ความเสียหายเดิม
+   เสียหายจากระเบิดเท่านั้น ลูกละหนึ่งระดับทันทีที่ระเบิด กระสุนปืนไม่ทำให้ฉากเสียหาย ไม่ใช้การสุ่ม จึงไม่เปลี่ยนผลรบ และ seed เดิมได้ความเสียหายเดิม
    DAMAGED กับ HEAVILY_DAMAGED เปลี่ยนแค่ภาพ การกีดขวางเปลี่ยนเฉพาะชิ้น evo ที่ถึง DESTROYED ตอนวินาทีที่ 80 ภาพกับการชนจึงตรงกันเสมอ
    log: {i ลำดับชิ้น, id, from, to, collision, t} ให้ส่วนแสดงผลอ่าน แต่ละชิ้นเปลี่ยนได้ไม่เกิน 3 ครั้ง จึงไม่โตไม่จำกัด */
-const DAMAGE=['INTACT','DAMAGED','HEAVILY_DAMAGED','DESTROYED'],WEAR={W:[260,900],C:[110,380]};
+const DAMAGE=['INTACT','DAMAGED','HEAVILY_DAMAGED','DESTROYED'];
 class MatchWorldState{
- constructor(){this.wear=new Float32Array(PIECES.length);this.state=new Uint8Array(PIECES.length);this.log=[];}
+ constructor(){this.state=new Uint8Array(PIECES.length);this.log=[];}
  idOf(i){return`${MAP.id}_${MAP.type}_${PIECES[i].t}_${i}`;}
  collision(i){const p=PIECES[i],k=STAGE&&p.evo||p.k;return{W:'WALLS',C:'COVER',T:'WATER',X:null}[k];}
  set(i,to,t){const from=this.state[i];if(to<=from)return;this.state[i]=to;this.log.push({i,id:this.idOf(i),from:DAMAGE[from],to:DAMAGE[to],collision:this.collision(i),t});}
- hurt(r,v,t){const i=r.i,k=WEAR[PIECES[i].k];if(!k||this.state[i]>1)return;const w=this.wear[i]+=v;this.set(i,w>=k[1]?2:w>=k[0]?1:0,t);}
- /* กระสุนโดนที่กำบังหน้าเป้า ถ้าไม่มีก็โดนของที่อยู่หลังเป้าไม่เกิน 8 หน่วย ระเบิดโดนทุกชิ้นในรัศมี */
- shot(u,f,t){
-  if(u.t.role==='gre'||u.t.vehicle){for(const r of BLOCK)if(inR(f.x,f.y,r,BLAST))this.hurt(r,u.dmg*1.5,t);return;}
-  let r=COVER.find(c=>shields(c,u,f));if(!r){const l=dist(u,f)||1,e={x:f.x+(f.x-u.x)/l*8,y:f.y+(f.y-u.y)/l*8};r=crosses(f,e,BLOCK);}
-  if(r)this.hurt(r,u.dmg,t);
- }
+ /* ระเบิดหนึ่งลูกที่ (x, y) รัศมี R: ทุกชิ้นที่กีดขวางในรัศมีเสียหายเพิ่มหนึ่งระดับ แต่ไม่เกิน HEAVILY_DAMAGED ซึ่งยังกีดขวางเท่าเดิม */
+ blast(x,y,R,t){for(const r of BLOCK)if(inR(x,y,r,R))this.set(r.i,Math.min(2,this.state[r.i]+1),t);}
  evolve(t){PIECES.forEach((p,i)=>{if(p.evo)this.set(i,3,t);});}
  objective(n,t){const p=PIECES.filter(p=>p.t==='objective')[n];if(p)this.set(p.r.i,3,t);}
 }
@@ -563,6 +567,7 @@ function battle(G,dt){
  {const c=G.car,w=Math.abs(sin(c.dir))>.7;CAR=G.type==='escort'?[c.x-(w?3.5:2),c.x+(w?3.5:2),c.y-(w?2:3.5),c.y+(w?2:3.5)]:null;}
  evolve(G,live);
  for(const s in G.bot)if(G.bot[s]){botOrder(G,s);botSupport(G,s);}
+ for(const s in G.cool)if(G.cool[s]>0)G.cool[s]=Math.max(0,G.cool[s]-dt*coolRate(G,s));
  strikes(G);RUSH=G.contact?1:RUSH_MUL;
  for(const s in G.plan)G.plan[s].step(dt,sides[s].filter(u=>!u.cmd));
  /* movement of the previous step decides this step's accuracy */
@@ -636,7 +641,7 @@ function battle(G,dt){
      const hit=u.t.role!=='gre'&&!u.t.vehicle?[f]:[f,...foes.filter(o=>o!==f&&o.hp>0&&dist(o,f)<=BLAST&&los(f,o)).sort((a,b)=>dist(a,f)-dist(b,f)).slice(0,BLAST_MAX-1)];
      const sneak=u.t.role==='run'&&f.tgt!==u?BACKSTAB:1;
      for(const o of hit)o.hp-=u.dmg*sneak*(1-o.def);}
-    G.world.shot(u,f,G.clock);
+    if(u.t.role==='gre'||u.t.vehicle)G.world.blast(f.x,f.y,BLAST,G.clock);
     /* rounds passing close suppress the target and whoever is beside it */
     for(const o of foes){const d=dist(o,f);if(d<3)o.supp=Math.min(1,o.supp+.07*u.t.supp*(o===f?1:.5));}
     if(--u.ammo<=0)u.reloading=u.t.reload;
@@ -1202,7 +1207,7 @@ function drillArmy(){
    เซิร์ฟเวอร์ (worker/room.js) จำลองการรบอยู่ที่เดียวด้วย Duel แล้วส่งให้แต่ละฝ่ายเฉพาะสิ่งที่ฝ่ายนั้นมีสิทธิ์เห็น
    เครื่องผู้เล่น (js/online.js) เล่นภาพตามที่ได้รับด้วย open/play ไม่รู้ seed ทัพ สำรอง การ์ด หรือแผนของอีกฝ่าย
    rules: แก้ผลรบหรือรูปแบบข้อความ ต้องเพิ่มเลขนี้ เครื่องที่ใช้เกมคนละรุ่นจะเข้าห้องไม่ได้ */
-const VERSUS={rules:3,step:.05,turn:4,prep:60};
+const VERSUS={rules:4,step:.05,turn:4,prep:60};
 const Versus=(()=>{
  const list=a=>Array.isArray(a)&&a.length<=200,sum=a=>a.reduce((s,i)=>s+UNITS[i].cost,0),has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
  /* กองทัพจากเครื่องผู้เล่น: คืนสำเนาที่ถูกกติกา หรือ null */
@@ -1274,7 +1279,7 @@ class Sight{
   }
   if(a.length)o.a=a;if(s.length)o.u=s;
   const g={t:r2(G.t),idx:G.idx,prog:r2(G.prog),back:r2(G.back),obj:r1(G.obj.hp),car:r2(G.car.s),ot:G.overtime?1:0,con:G.contact?1:0,lost:G.contact?[G.lost.att,G.lost.def]:[0,0],
-   cards:Object.keys(G.cards[me]),rel:G.released[me]?1:0,strikes:G.strikes.map(q=>[r1(q.x),r1(q.y),q.r])},d={};let any=false;
+   cards:Object.keys(G.cards[me]),cool:G.cool[me]>0?[Math.ceil(G.cool[me]),coolRate(G,me)]:[0,1],rel:G.released[me]?1:0,strikes:G.strikes.map(q=>[r1(q.x),r1(q.y),q.r])},d={};let any=false;
   for(const k in g){const j=JSON.stringify(g[k]);if(j!==this.g[k]){this.g[k]=j;d[k]=g[k];any=true;}}if(any){d.t=g.t;o.g=d;}else if(G.over)o.g={t:g.t}; /* ก้าวที่จบเวลาไม่เดิน จึงส่งเวลาจริงเสมอ */
   const E=G.evo,W=G.world.log,K=G.strikes.called||[];
   if(E.log.length>w.evo)o.evo=[w.evo,E.log.slice(w.evo),E.hit&&{x:E.hit.x,y:E.hit.y,t:r2(E.hit.t)},E.smoke];
@@ -1323,7 +1328,7 @@ const Replica=(()=>{
  function field(G,o){
   const g=o.g||{},me=G.me;
   if('t'in g)G.t=g.t;if('idx'in g)G.idx=g.idx;if('prog'in g)G.prog=g.prog;if('back'in g)G.back=g.back;if('obj'in g)G.obj.hp=g.obj;if('car'in g)Object.assign(G.car,carAt(g.car));if('ot'in g)G.overtime=!!g.ot;if('con'in g)G.contact=!!g.con;
-  if(g.lost)[G.lost.att,G.lost.def]=g.lost;if(g.cards)G.cards[me]=Object.fromEntries(g.cards.map(k=>[k,true]));
+  if(g.lost)[G.lost.att,G.lost.def]=g.lost;if(g.cards)G.cards[me]=Object.fromEntries(g.cards.map(k=>[k,true]));if(g.cool)[G.cool[me],G.rate]=g.cool;
   if(g.strikes){const c=G.strikes.called;G.strikes=g.strikes.map(([x,y,r])=>({x,y,r}));G.strikes.called=c;}
   if(g.rel&&!G.released[me]){G.released[me]=true;G.reserve[me]=[];if(G.mind)G.mind.reinforce(me);}
   if(o.evo){const[at,L,hit,smoke]=o.evo,e=G.evo;
