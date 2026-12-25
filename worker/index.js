@@ -7,12 +7,14 @@ import { admin } from './admin.js';
 import { change, live, parse } from './store.js';
 import { TopupError } from './pay.js';
 import { setSite } from './notify.js';
+import { dropRescues, rescue } from './rescue.js';
+import { forget, social } from './social.js';
 import { support } from './support.js';
 import { recheck, topup } from './topup.js';
 export { Lobby, Room } from './room.js';
 
 const { GachaCore: K, RankCore: R, RankConfig, Live, VERSUS, MAPS, TYPES } = globalThis;
-const DAY = 864e5, SESSION_DAYS = 30, SESSIONS = 10, COOKIE = '__Host-so', PAGE = 20, PAGES = 500, FRIENDS = 100, MAX_BODY = 16384;
+const DAY = 864e5, SESSION_DAYS = 30, SESSIONS = 10, COOKIE = '__Host-so', PAGE = 20, PAGES = 500, MAX_BODY = 16384;
 /* อังกฤษ ไทย ตัวเลข และ _ เท่านั้น ชื่อที่หน้าตาเหมือนกันแต่คนละอักษรจึงปลอมกันไม่ได้ */
 const NAME = /^[A-Za-z0-9_\u0E01-\u0E3A\u0E40-\u0E4E\u0E50-\u0E59]{3,16}$/, KEY = /^[0-9a-f]{64}$/;
 
@@ -86,7 +88,7 @@ const byName = (env, id) => env.DB.prepare('SELECT * FROM players WHERE name_key
 const allow = row => { if (row.banned_at) throw new Fail(403, 'banned', 'บัญชีนี้ถูกระงับ: ' + row.ban_note); return row; };
 async function checkPass(env, c) { const row = await byName(env, c.id); if (!row || !same(row.pass, await seal(row.salt, c.key))) throw badLogin(); return allow(row); }
 /* คำสั่งที่ราคาหรือรางวัลเปลี่ยนได้ ต้องคิดจากค่าชุดเดียวกับที่ผู้เล่นเห็น */
-const PRICED = new Set(['summon', 'buy', 'exchange', 'hire', 'sell', 'claim', 'pay']);
+const PRICED = new Set(['summon', 'buy', 'exchange', 'hire', 'sell', 'claim', 'pay', 'passbuy']);
 
 const ROUTES = {
   async 'POST signup'(req, env) {
@@ -109,7 +111,8 @@ const ROUTES = {
     const salt = random(16), done = await env.DB.prepare('UPDATE players SET salt = ?, pass = ?, recovery = ? WHERE id = ? AND recovery = ?')
       .bind(salt, await seal(salt, c.key), await seal(salt, plainCode(code)), row.id, row.recovery).run();
     if (!done.meta.changes) throw new Fail(401, 'code', 'ชื่อผู้ใช้หรือรหัสกู้คืนไม่ถูกต้อง');
-    await env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id).run();
+    /* มีรหัสกู้คืนคือเจ้าของ คำขอกู้บัญชีที่ค้างอยู่จึงตกไป */
+    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(row.id), dropRescues(env, row.id)]);
     return json({ name: row.name, state: K.pub(parse(row)), code }, 200, await openSession(env, row.id));
   },
   /* ออกรหัสกู้คืนใหม่แทนรหัสเดิม ต้องยืนยันรหัสผ่าน คนที่ได้แค่เครื่องที่ล็อกอินค้างไว้จึงยึดบัญชีไม่ได้ */
@@ -120,6 +123,7 @@ const ROUTES = {
     /* รหัสผ่านหรือรหัสกู้คืนเปลี่ยนไประหว่างนี้ ไม่เขียนทับ รหัสที่แสดงจึงใช้ได้จริงเสมอ */
     const done = await env.DB.prepare('UPDATE players SET recovery = ? WHERE id = ? AND pass = ? AND recovery = ?').bind(await seal(row.salt, plainCode(code)), row.id, row.pass, row.recovery).run();
     if (!done.meta.changes) throw new Fail(409, 'busy', 'มีรายการอื่นทำอยู่ ลองอีกครั้ง');
+    await dropRescues(env, row.id).run();
     return json({ code });
   },
   async 'POST logout'(req, env) {
@@ -139,7 +143,7 @@ const ROUTES = {
       env.DB.prepare('DELETE FROM support WHERE player_id = ?').bind(row.id),
       env.DB.prepare('DELETE FROM buyers WHERE player_id = ?').bind(row.id),
       env.DB.prepare('UPDATE purchases SET player_id = NULL WHERE player_id = ?').bind(row.id),
-      env.DB.prepare('DELETE FROM friends WHERE player_id = ?1 OR friend_id = ?1').bind(row.id),
+      ...forget(env, row.id),
       env.DB.prepare('DELETE FROM rank_seasons WHERE player_id = ?').bind(row.id),
       env.DB.prepare('DELETE FROM matches WHERE player_id = ?').bind(row.id),
       env.DB.prepare('UPDATE matches SET foe_id = NULL WHERE foe_id = ?').bind(row.id),
@@ -221,28 +225,12 @@ const ROUTES = {
     ]);
     return json({ page, pages: Math.min(PAGES + 1, Math.ceil(count.results[0].n / PAGE)), rows: list.results });
   },
-  /* เพิ่มหรือลบเพื่อนด้วยชื่อ มีผลแค่กับตารางของตัวเอง */
-  async 'POST friend'(req, env) {
-    const row = await player(req, env), b = await body(req); await limit(env.ACT_LIMIT, 'id:' + row.id);
-    const f = await byName(env, String(b.name ?? '').normalize('NFC').toLowerCase());
-    if (!f) throw new Fail(404, 'name', 'ไม่พบผู้เล่นชื่อนี้');
-    if (f.id === row.id) throw new Fail(400, 'name', 'เพิ่มตัวเองเป็นเพื่อนไม่ได้');
-    if (b.remove) await env.DB.prepare('DELETE FROM friends WHERE player_id = ? AND friend_id = ?').bind(row.id, f.id).run();
-    else {
-      const r = await env.DB.prepare(`INSERT INTO friends (player_id, friend_id) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM friends WHERE player_id = ?1) < ${FRIENDS} ON CONFLICT DO NOTHING`).bind(row.id, f.id).run();
-      if (!r.meta.changes && !await env.DB.prepare('SELECT 1 FROM friends WHERE player_id = ? AND friend_id = ?').bind(row.id, f.id).first()) throw new Fail(409, 'full', `เพิ่มเพื่อนได้ไม่เกิน ${FRIENDS} คน`);
-    }
-    return json({ name: f.name });
-  },
   /* ค่าของเกมที่ผู้ดูแลปรับ ทุกคนอ่านได้ รวมผู้เล่นแขก */
-  async 'GET live'() { return json({ rev: Live.rev, values: Live.values }); },
-  async 'GET friends'(req, env) {
-    const row = await player(req, env); await limit(env.ACT_LIMIT, 'get:' + row.id);
-    return json({ friends: (await env.DB.prepare('SELECT p.name FROM friends f JOIN players p ON p.id = f.friend_id WHERE f.player_id = ? ORDER BY p.name_key').bind(row.id).all()).results.map(p => p.name) });
-  }
+  async 'GET live'() { return json({ rev: Live.rev, values: Live.values }); }
 };
 
-Object.assign(ROUTES, admin({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf, recheck }), topup({ Fail, json, body, player, limit, random, seal, same, newCode, pageOf }), support({ Fail, json, body, player, limit }));
+Object.assign(ROUTES, admin({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf, recheck }), topup({ Fail, json, body, player, limit, random, seal, same, newCode, pageOf }), support({ Fail, json, body, player, limit }), social({ Fail, json, body, player, limit, byName }),
+  rescue({ Fail, json, body, player, maybe, credentials, limit, ipOf, byName, allow, sha, seal, random, newCode, plainCode, openSession }));
 /* คำสั่งที่เซิร์ฟเวอร์อื่นเรียก ตรวจตัวตนด้วยลายเซ็นแทน Origin */
 const OUTSIDE = new Set(['/api/topup/hook']);
 

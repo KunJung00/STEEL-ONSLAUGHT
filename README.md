@@ -66,6 +66,9 @@ npx cf d1 query <id> --sql "UPDATE players SET admin = 1 WHERE name_key = 'ช�
 - `js/game.js` ฉาก 3D ตัวละครพิกเซล กล้อง เสียง และการควบคุม
 - `js/gacha-core.js`, `js/gacha-scene.js`, `js/gacha.js`, `css/gacha.css` ระบบสุ่มทหาร: กติกา ฉาก 3D หน้าจอ และหน้าตา
 - `js/topup-core.js`, `js/topup.js`, `css/topup.css`, `worker/topup.js`, `worker/pay.js` เติมเพชร: กติกา หน้าจอ คำสั่งซื้อ และตัวเชื่อมผู้ให้บริการชำระเงิน
+- `js/social-core.js`, `js/social.js`, `css/social.css`, `worker/social.js` เพื่อนและแชต
+- `js/pass.js`, `css/pass.css` หน้า Battle Pass
+- `worker/rescue.js` กู้บัญชีเมื่อทำทั้งสองรหัสหาย
 - `js/support-core.js`, `js/support.js`, `css/support.css`, `worker/support.js`, `worker/notify.js` ติดต่อเรา: แชตแจ้งปัญหา และแจ้งเตือนทาง Discord
 - `js/account.js`, `js/account-ui.js`, `css/account.css` บัญชี เงิน เลเวล และสัญญา
 - `js/menu.js`, `js/lobby.js`, `css/menu.css` เมนูหลักและฉากฐานทัพ

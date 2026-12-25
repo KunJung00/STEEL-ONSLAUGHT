@@ -1,0 +1,15 @@
+/* เพื่อนและแชต: ฟองข้อความใช้ .hmsg ใน support.css */
+#social>.panel{max-width:36rem;height:min(44rem,100%)}
+#sobody{display:grid;gap:.45rem;align-content:start;padding:.2rem .3rem .6rem}#sobody h3{font-size:1rem;color:var(--cream);border-left:3px solid var(--gold);padding-left:.5rem;margin-top:.5rem}#sobody>p:empty{display:none}
+#sobody[hidden],#solog[hidden],#soform[hidden],#sofoot[hidden],#sotools[hidden]{display:none}
+.sorow{display:flex;align-items:center;gap:.7rem;width:100%;padding:.45rem .6rem;text-align:left;background:#0d0f11;border:1px solid #3a4045;transition:border-color var(--fast)}.sorow>span:not(.rava){flex:1;min-width:0}.sorow b,.sorow small{display:block;overflow-wrap:anywhere}.sorow small{color:var(--dim);font-size:.86rem}.sorow>.ic{color:#aeb6bc}.sorow .btn{min-height:2.75rem;flex:none}
+button.sorow:hover{border-color:var(--gold)}.sorow.hot{border-left:3px solid var(--gold)}.sorow.hot small,.sorow.hot>.ic{color:var(--gold)}
+#sotools{display:flex;justify-content:space-between;gap:.5rem;padding:0 .3rem .4rem}#sotools .btn{min-height:2.75rem}
+.somore{position:relative}.somore summary{list-style:none;cursor:pointer}.somore summary::-webkit-details-marker{display:none}.somore>div{position:absolute;z-index:3;right:0;top:calc(100% + .3rem);display:grid;gap:.35rem;width:15rem;padding:.6rem;background:#14171b;border:1px solid var(--steel);box-shadow:0 8px 24px #000a}
+#solog{flex:1;display:flex;flex-direction:column;gap:.6rem;padding:.6rem .3rem}
+#soform{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:end;padding:.5rem .3rem .2rem}#sotext{resize:none;height:4.2rem}#sosend{height:4.2rem;padding:0 1.3rem}
+#sofoot{display:flex;justify-content:space-between;gap:1rem;padding:0 .3rem;font-size:.85rem}#sonote{margin:0}
+@media (max-width:460px){.sorow{flex-wrap:wrap}}
+@media (max-height:520px){#social>.panel{max-width:52rem;height:100%}#sotext,#sosend{height:2.75rem}}
+/* จอที่แถบบนแคบ เปิดจากเมนูเพิ่มเติมกับกล่องข้อความแทน */
+@media (max-width:900px),(max-height:520px){#mfriends{display:none}}

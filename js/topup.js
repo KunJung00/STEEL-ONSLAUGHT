@@ -129,7 +129,7 @@ const TopUpShop=(()=>{
   const p=pick,ok=info&&info.open&&!info.active,b=cut('gold tbuy',()=>ask(),el('span','',`ซื้อ ${T.money(p.amount)}`));b.disabled=Account.name?!ok:!Account.can;
   return[note(),el('div','tpickh',el('h2','tsec','เลือกแพ็กเพชร'),MoneyPicker()),el('div','tpick',el('div','tgrid',...C.packs.map(PackageCard)),el('aside','tdetail',DiamondArt.pile(DiamondArt.size(p)),el('div','',el('h3','',p.n),el('p','dim',[p.d,worth(p)].filter(Boolean).join(' · '))),
    el('div','tlines',line('เพชรที่ซื้อ',fmt(p.gem)),line('โบนัส','+'+fmt(p.bonus)),line('ได้ทั้งหมด',cur('gem'),fmt(T.total(p)))),b)),
-   el('p','hint','เพชรจากการเติมรวมโบนัส ใช้จ้างทหารที่เลือกเองได้ ใช้สุ่มกาชาหรือซื้อตั๋วไม่ได้')];
+   el('p','hint','เพชรจากการเติมรวมโบนัส ใช้จ้างทหารที่เลือกเองหรือปลดล็อก Battle Pass พรีเมียมได้ ใช้สุ่มกาชาหรือซื้อตั๋วไม่ได้')];
  }
 
  /* ---------- จ้างทหารด้วยเพชร ไม่มีการสุ่ม ---------- */
@@ -194,7 +194,7 @@ const TopUpShop=(()=>{
   const g=b.stage==='minor'&&pin('รหัสผู้ปกครอง','ให้ผู้ปกครองเป็นคนใส่'),nonce=crypto.randomUUID(),amount=p.amount,seen={...p};
   modal('ยืนยันการซื้อ',[el('div','tconf',el('div','tart',DiamondArt.pile(DiamondArt.size(p)),el('span','tqty',cur('gem'),el('b','num',fmt(T.total(p))))),
     el('div','tlines',line('แพ็ก',p.n),line('เพชรที่ซื้อ',fmt(p.gem)),line('โบนัส','+'+fmt(p.bonus)),line('ราคารวม',T.money(amount)),near(amount)&&line('ราคาเทียบ',near(amount)),line('ชำระผ่าน',PROVIDER[info.provider]),line('วงเงินเหลือหลังซื้อ',T.money(Math.max(0,b.cap-b.spent-amount))))),g&&g.e,
-   el('details','tterms',el('summary','','เงื่อนไขการซื้อ'),el('ul','',...['จ่ายครั้งเดียว ไม่ต่ออายุอัตโนมัติ และไม่มีค่าใช้จ่ายอื่นจากเกม',`ตัดเงินเป็น ${C.currency} ราคาเทียบสกุลอื่นเป็นค่าประมาณ ธนาคารของคุณเป็นผู้กำหนดอัตราแลกเปลี่ยนและค่าธรรมเนียม`,'เพชรเข้าบัญชีหลังเซิร์ฟเวอร์ยืนยันการชำระเงินกับผู้ให้บริการแล้ว','เพชรจากการเติมรวมโบนัส ใช้จ้างทหารที่เลือกเองได้ ใช้สุ่มกาชาหรือซื้อตั๋วไม่ได้','เพชรแลกกลับเป็นเงินหรือโอนให้ผู้เล่นอื่นไม่ได้ และหายไปเมื่อลบบัญชี','ถ้ามีการคืนเงิน เพชรของรายการนั้นจะถูกหักออกจากบัญชี'].map(t=>el('li','',t)))),el('p','hint',`ตัดเงินเป็น ${C.currency} `+'กดยืนยันแล้วถือว่ายอมรับเงื่อนไขการซื้อ')],
+   el('details','tterms',el('summary','','เงื่อนไขการซื้อ'),el('ul','',...['จ่ายครั้งเดียว ไม่ต่ออายุอัตโนมัติ และไม่มีค่าใช้จ่ายอื่นจากเกม',`ตัดเงินเป็น ${C.currency} ราคาเทียบสกุลอื่นเป็นค่าประมาณ ธนาคารของคุณเป็นผู้กำหนดอัตราแลกเปลี่ยนและค่าธรรมเนียม`,'เพชรเข้าบัญชีหลังเซิร์ฟเวอร์ยืนยันการชำระเงินกับผู้ให้บริการแล้ว','เพชรจากการเติมรวมโบนัส ใช้จ้างทหารที่เลือกเองหรือปลดล็อก Battle Pass พรีเมียมได้ ใช้สุ่มกาชาหรือซื้อตั๋วไม่ได้','เพชรแลกกลับเป็นเงินหรือโอนให้ผู้เล่นอื่นไม่ได้ และหายไปเมื่อลบบัญชี','ถ้ามีการคืนเงิน เพชรของรายการนั้นจะถูกหักออกจากบัญชี'].map(t=>el('li','',t)))),el('p','hint',`ตัดเงินเป็น ${C.currency} `+'กดยืนยันแล้วถือว่ายอมรับเงื่อนไขการซื้อ')],
    'ยืนยันและชำระเงิน',async()=>{const guard=g?await pinKey(g.i.value):undefined;let d;try{d=await TransactionService.create(seen,nonce,guard);}catch(e){if(e.code==='live'||e.code==='open')refresh();throw e;}shut();
     if(d.again&&d.order.status!=='open')return PaymentResult('duplicate',d.order);PaymentProcessor(d.order);});
  }

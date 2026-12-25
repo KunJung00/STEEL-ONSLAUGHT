@@ -13,13 +13,39 @@ const AccountUI=(()=>{
   return f;
  }
  const user=()=>field('ชื่อผู้ใช้','user','text','username','ไทย อังกฤษ ตัวเลข หรือ _ ยาว 3–16 ตัว คนอื่นเห็นชื่อนี้ในตารางอันดับ');
- const fresh=()=>[field('รหัสผ่าน','pass','password','new-password','อย่างน้อย 8 ตัว'),field('รหัสผ่านอีกครั้ง','again','password','new-password')];
+ const fresh=(n='รหัสผ่าน')=>[field(n,'pass','password','new-password','อย่างน้อย 8 ตัว'),field(n+'อีกครั้ง','again','password','new-password')];
  function twice(v){if(v.pass.length<8)throw new Error('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว');if(v.pass!==v.again)throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');}
  const VIEW={
-  login:()=>[form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสผ่าน','pass','password','current-password')],'เข้าสู่ระบบ',v=>Account.login(v.user,v.pass)),btn('sm','','ลืมรหัสผ่าน',()=>go('recover'))],
+  login:()=>[form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสผ่าน','pass','password','current-password')],'เข้าสู่ระบบ',v=>Account.login(v.user,v.pass)),btn('sm','','ลืมรหัสผ่าน',()=>go('recover')),load('rescue')&&btn('sm gold','clock','ติดตามคำขอกู้บัญชี',()=>go('track'))].filter(Boolean),
   signup:()=>[form([user(),...fresh()],'สมัคร',async v=>{twice(v);code=(await Account.signup(v.user,v.pass)).code;joined=true;}),el('p','hint','สมัครแล้วเลือกย้ายทหารจากโหมดแขกเข้าบัญชีได้หนึ่งครั้ง เงิน เพชร ตั๋ว และเลเวลเริ่มใหม่ ข้อมูลแบบแขกยังอยู่ในเครื่องนี้')],
-  recover:()=>[el('p','hint','ใช้รหัสกู้คืนที่ได้ตอนสมัคร ตั้งรหัสผ่านใหม่แล้วทุกเครื่องจะออกจากระบบ'),form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสกู้คืน','code','text','off'),...fresh()],'ตั้งรหัสผ่านใหม่',async v=>{twice(v);code=(await Account.recover(v.user,v.pass,v.code)).code;}),btn('sm','','กลับไปหน้าเข้าสู่ระบบ',()=>go('login'))]
+  /* ทำหายทั้งสองรหัส: ทีมงานตรวจหลักฐาน แล้วรอ HOLD ชั่วโมงก่อนรหัสผ่านใหม่มีผล */
+  rescue:()=>[el('p','hint',R.about),form([field('ชื่อผู้ใช้','user','text','username'),...fresh('รหัสผ่านใหม่'),proof()],'ส่งคำขอ',v=>R.ask(v.user,v)),...(load('rescue')?[btn('sm','','ติดตามคำขอเดิม',()=>go('track'))]:[]),btn('sm','','กลับไปหน้าเข้าสู่ระบบ',()=>go('login'))],
+  track:()=>[...R.track(),btn('sm','','กลับไปหน้าเข้าสู่ระบบ',()=>go('login'))],
+  recover:()=>[el('p','hint','ใช้รหัสกู้คืนที่ได้ตอนสมัคร ตั้งรหัสผ่านใหม่แล้วทุกเครื่องจะออกจากระบบ'),form([field('ชื่อผู้ใช้','user','text','username'),field('รหัสกู้คืน','code','text','off'),...fresh('รหัสผ่านใหม่')],'ตั้งรหัสผ่านใหม่',async v=>{twice(v);code=(await Account.recover(v.user,v.pass,v.code)).code;}),btn('sm','','ทำรหัสกู้คืนหายด้วย',()=>go('rescue')),btn('sm','','กลับไปหน้าเข้าสู่ระบบ',()=>go('login'))]
  };
+ /* ---------- กู้บัญชีเมื่อทำทั้งรหัสผ่านและรหัสกู้คืนหาย ---------- */
+ function proof(){const t=el('textarea','txt');Object.assign(t,{name:'proof',required:true,maxLength:SocialCore.RECOVER.MAX,rows:5});return el('label','fld','ข้อมูลที่ยืนยันว่าเป็นบัญชีของคุณ',t,el('small','dim','เช่น '+SocialCore.ASK.join(', ')));}
+ const R=(()=>{
+  const C=SocialCore.RECOVER,time=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});let open=[],me=null,last=null;
+  const about=`ทีมงานตรวจข้อมูลก่อน เมื่ออนุมัติแล้วต้องรออีก ${C.HOLD} ชั่วโมง รหัสผ่านใหม่จึงมีผล ระหว่างนั้นเครื่องที่ยังล็อกอินบัญชีนี้อยู่เห็นคำเตือนและยกเลิกได้ ห้ามใส่รหัสผ่านเดิมหรือเลขบัตร`;
+  async function ask(name,v){twice(v);const p=SocialCore.tidy(v.proof),bad=SocialCore.badProof(p);if(bad)throw new Error(bad);store('rescue',await Account.rescue.ask(name,v.pass,p));last={status:'wait'};view='track';refresh();}
+  const SAY={wait:['รอทีมงานตรวจ',()=>'กลับมาดูผลที่หน้านี้ได้'],approved:['อนุมัติแล้ว',d=>`รหัสผ่านใหม่มีผลได้ตั้งแต่ ${time(d.ready)} ถึงเวลาแล้วกดตรวจสถานะอีกครั้ง`],rejected:['ไม่อนุมัติ',d=>`เหตุผล: ${d.note} ส่งคำขอใหม่พร้อมข้อมูลเพิ่มได้`],cancelled:['ถูกยกเลิก',()=>'มีคนที่เข้าบัญชีนี้ได้ยกเลิกคำขอ'],expired:['หมดอายุ',()=>'ส่งคำขอใหม่ได้'],done:['เปลี่ยนรหัสผ่านแล้ว',()=>'เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย']};
+  /* เลขติดตามเก็บในเครื่องนี้ ใส่เองได้เมื่อเปลี่ยนเครื่อง */
+  function track(){
+   const t=load('rescue')||'',i=field('เลขติดตามคำขอ','ticket','text','off','จดเลขนี้ไว้ ห้ามบอกใคร คนที่มีเลขนี้เข้าบัญชีได้เมื่อคำขอผ่าน'),s=last&&SAY[last.status];i.querySelector('input').value=t;i.querySelector('input').maxLength=40;
+   return[s&&el('div','pact'+(['rejected','cancelled','expired'].includes(last.status)?' out':''),icon('clock'),el('span','',s[0],el('small','dim',s[1](last)))),form([i],'ตรวจสถานะ',async v=>{const d=await Account.rescue.check(v.ticket);last=d;if(d.state){code=d.code;store('rescue',null);last=null;view='login';}else store('rescue',['wait','approved'].includes(d.status)?v.ticket:null);})].filter(Boolean);
+  }
+  async function refresh(){const n=Account.name;if(!n){open=[];return;}try{const r=await Account.rescue.open();if(n!==Account.name)return;const old=JSON.stringify(open);open=r.rows;if(JSON.stringify(open)===old)return;Menu.draw();if(nav[nav.length-1]==='account'&&!busy&&!code&&!picking&&!moving)draw();}catch(e){}}
+  /* คำเตือนในบัญชีที่ล็อกอินอยู่ */
+  function warn(){
+   if(!open.length)return null;const a=open.find(r=>r.status==='approved'),mine=load('rescue'),b=btn('sm armed','x','ไม่ใช่ฉัน ยกเลิกคำขอ',null);
+   guard(b,async()=>{try{await Account.rescue.cancel();open=[];store('rescue',null);last=null;sfx('confirm');}catch(e){sfx('error');}Menu.draw();draw();});
+   return el('div','awarn',el('b','bad','มีคนขอตั้งรหัสผ่านใหม่ของบัญชีนี้'),el('p','',a?`ทีมงานอนุมัติแล้ว รหัสผ่านใหม่มีผลได้ตั้งแต่ ${time(a.ready)}`:'ทีมงานกำลังตรวจคำขอ'),el('p','hint','ถ้าไม่ใช่คุณ ให้ยกเลิกตอนนี้'),b,mine&&el('details','adel',el('summary','dim','คำขอนี้เป็นของฉัน'),...track()));
+  }
+  Account.onchange(()=>{if(me!==Account.name){me=Account.name;open=[];refresh();}});me=Account.name;addEventListener('load',refresh);setInterval(()=>{if(!document.hidden&&phase==='menu')refresh();},3e5);
+  return{about,ask,track,warn,refresh,get open(){return open;}};
+ })();
+ const alerts=()=>[...(R.open.length?[{ic:'alert',t:'มีคนขอตั้งรหัสผ่านใหม่ของบัญชีนี้',d:'ถ้าไม่ใช่คุณ ให้ยกเลิกคำขอ',a:'ดู',f:()=>open(),hot:true}]:[]),...(!Account.name&&load('rescue')?[{ic:'clock',t:'คำขอกู้บัญชี',d:'ตรวจว่าทีมงานอนุมัติหรือยัง',a:'ดู',f:()=>{open();view='track';draw();},hot:true}]:[])];
  const go=v=>{if(busy)return;view=v;sfx('click');draw();};
 
  /* ---------- โปรไฟล์ ---------- */
@@ -56,11 +82,12 @@ const AccountUI=(()=>{
   const out=btn('','exit','ออกจากระบบ',async()=>{if(busy)return;busy=true;try{await Account.logout();view='login';sfx('back');}catch(e){note.textContent=e.message;sfx('error');}busy=false;if(!Account.name)draw();}),note=el('p','bad ferr');note.setAttribute('role','alert');
   const d=el('details','adel',el('summary','dim','ลบบัญชี'),el('p','hint','ลบชื่อ ยอดเงิน แรงค์ ประวัติ และทหารทั้งหมดถาวร กู้คืนไม่ได้'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ลบบัญชีถาวร',async v=>{await Account.remove(v.pass);view='login';}));d.querySelector('button').classList.replace('gold','armed');
   const r=el('details','adel',el('summary','dim','ออกรหัสกู้คืนใหม่'),el('p','hint','ใช้เมื่อทำรหัสกู้คืนหายหรือคิดว่ามีคนเห็น รหัสเดิมจะใช้ไม่ได้ทันที'),form([field('ยืนยันด้วยรหัสผ่าน','pass','password','current-password')],'ออกรหัสใหม่',async v=>{code=await Account.recode(v.pass);}));
-  return[stats(),offer(),out,note,r,d].filter(Boolean);
+  const w=el('details','adel',el('summary','dim','ลืมทั้งรหัสผ่านและรหัสกู้คืน'),el('p','hint',R.about),form([...fresh('รหัสผ่านใหม่'),proof()],'ส่งคำขอ',v=>R.ask(Account.name,v)));
+  return[R.warn(),stats(),offer(),out,note,r,!R.open.length&&w,d].filter(Boolean);
  }
  function showCode(){
   const c=el('output','acode num',code),copy=btn('','list','คัดลอก',()=>navigator.clipboard.writeText(code).then(()=>{copy.lastChild.textContent='คัดลอกแล้ว';sfx('confirm');},()=>{getSelection().selectAllChildren(c);}));
-  return[el('b','goldt','รหัสกู้คืนของคุณ'),c,el('p','','จดหรือเก็บไว้ในที่ปลอดภัย ถ้าลืมรหัสผ่านต้องใช้รหัสนี้เท่านั้น และจะไม่แสดงอีก'),copy,btn('gold','check','เก็บรหัสแล้ว',()=>{code='';if(joined&&Account.movable().length)startMove();joined=false;sfx('confirm');draw();})];
+  return[el('b','goldt','รหัสกู้คืนของคุณ'),c,el('p','','จดหรือเก็บไว้ในที่ปลอดภัย ลืมรหัสผ่านแล้วใช้รหัสนี้ตั้งใหม่ได้ทันที ถ้าหายทั้งคู่ต้องรอทีมงานตรวจหลายวัน รหัสนี้จะไม่แสดงอีก'),copy,btn('gold','check','เก็บรหัสแล้ว',()=>{code='';if(joined&&Account.movable().length)startMove();joined=false;sfx('confirm');draw();})];
  }
  function draw(){
   $('atitle').textContent=Account.name||'บัญชีผู้เล่น';
@@ -92,7 +119,7 @@ const AccountUI=(()=>{
   if(my!==turn)return;if(r.free)return none('เล่นกับเพื่อน','ไม่มีรางวัลและไม่ใช้สัญญาทหาร');
   const s=Account.state(),l=GachaCore.levelOf(s.xp),add=(ic,n)=>el('span','',ic,'+'+fmt(n));
   box.replaceChildren(...(r.gem||r.cash||r.xp?[add(icon('up'),r.xp),el('span','dim','XP'),add(cur('cash'),r.cash),add(cur('gem'),r.gem)]:[el('span','dim','รอบนี้ไม่มีรางวัล')]));
-  hint.textContent=[r.capped&&`วันนี้เจอคนนี้ครบโควตาแล้ว (รางวัล ${GachaConfig.repeat.reward} รอบ RP ${GachaConfig.repeat.rank} นัด)`,r.lv&&`เลเวลอัป! ถึงเลเวล ${r.lv}`,r.event&&`แผนที่อีเวนต์ XP ×${GachaConfig.event.xp}`,!r.lv&&`เลเวล ${l.lv}`,`เงิน ${fmt(s.cash)}`].filter(Boolean).join(' · ');
+  hint.textContent=[r.capped&&`วันนี้เจอคนนี้ครบโควตาแล้ว (รางวัล ${GachaConfig.repeat.reward} รอบ RP ${GachaConfig.repeat.rank} นัด)`,r.lv&&`เลเวลอัป! ถึงเลเวล ${r.lv}`,r.event&&`แผนที่อีเวนต์ XP ×${GachaConfig.event.xp}`,!r.lv&&`เลเวล ${l.lv}`,`Battle Pass ขั้น ${GachaCore.passLevel(s.pass)}`,`เงิน ${fmt(s.cash)}`].filter(Boolean).join(' · ');
   if(r.rank)ranked(r.rank,my);
  }
  /* ผลแมตช์จัดอันดับ: ตรา RP ที่เปลี่ยน แล้วต่อด้วยฉากเลื่อนยศถ้าได้ขั้นใหม่ */
@@ -103,8 +130,8 @@ const AccountUI=(()=>{
   const p=RankCore.pending(s.rank);if(up&&p)setTimeout(()=>{if(my===turn&&phase==='end'&&nav[nav.length-1]==='report')Promotion.play(p[0],p[1]);},reduce?600:1900);
  }
 
- function open(){if(!Account.name&&!code)view='login';picking=moving=false;draw();open_('account');Account.sync();}
+ function open(){if(!Account.name&&!code)view='login';picking=moving=false;draw();open_('account');Account.sync();R.refresh();}
  Account.onchange(()=>{GachaScreen.badge();if(nav[nav.length-1]==='account'&&!busy&&!code)draw();});
  Account.sync();
- return{pact,reward,open};
+ return{pact,reward,open,alerts};
 })();

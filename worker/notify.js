@@ -50,3 +50,15 @@ export async function moneyAlert(env, orderId, kind) {
     await notify(env, card(title, color, o.player_id ? '#player-' + o.player_id : '', 'เปิดรายการของผู้เล่น', [who(await nameOf(env, o.player_id)), ['รายการ', line(o)]]));
   } catch (e) { console.error(JSON.stringify({ message: 'money alert failed', order: orderId, error: String(e) })); }
 }
+
+/* ผู้เล่นรายงานแชต หรือขอกู้บัญชี ไม่ส่งข้อความหรือหลักฐานออกไป ให้อ่านในหน้าผู้ดูแล */
+export async function reportAlert(env, id) {
+  if (!canNotify(env)) return;
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE closed_at = 0').first();
+  await notify(env, card('🟡 มีคนรายงานแชต', YELLOW, '#reports-0', 'เปิดรายงาน', [who(await nameOf(env, id)), ['รอตรวจทั้งหมด', `${n} เรื่อง`]]));
+}
+export async function rescueAlert(env, id) {
+  if (!canNotify(env)) return;
+  const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM recoveries WHERE status = 'wait'").first();
+  await notify(env, card('🟡 มีคนขอกู้บัญชี', YELLOW, '#rescues-0', 'เปิดคำขอ', [who(await nameOf(env, id)), ['รอตรวจทั้งหมด', `${n} เรื่อง`]]));
+}

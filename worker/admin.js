@@ -4,8 +4,10 @@
 import { change, live, parse } from './store.js';
 import { canNotify, notify } from './notify.js';
 import { LAST, TOUCH } from './support.js';
+import { LIVE, cutoff } from './rescue.js';
+import '../js/social-core.js';
 
-const { GachaCore: K, RankCore: R, Live, SupportCore } = globalThis;
+const { GachaCore: K, RankCore: R, Live, SupportCore, SocialCore } = globalThis;
 const HOURS = 8, DAY = 864e5, TH = 7 * 36e5, PAGE = 20, CUR = ['gem', 'ticket', 'token', 'cash'], MOST = 1e6;
 const SORT = { new: 'id DESC', old: 'id', gem: 'gem DESC, id', cash: 'cash DESC, id', battles: 'battles DESC, id', rp: 'rp DESC, id' };
 const at = (k, as = k.split('.').pop()) => `json_extract(state, '$.${k}') AS ${as}`;
@@ -39,7 +41,7 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
     async 'GET admin/overview'(req, env) {
       await boss(req, env); const now = Date.now(), today = Math.floor((now + TH) / DAY), from = (today - 13) * DAY - TH, month = now - 30 * DAY, season = R.seasonAt(now);
       const days = Array.from({ length: 7 }, (_, i) => K.dayOf(now - i * DAY)), day = c => `CAST((${c} + ${TH}) / ${DAY} AS INTEGER)`;
-      const [sum, joined, games, maps, teams, ranks, waiting] = await env.DB.batch([
+      const [sum, joined, games, maps, teams, ranks, waiting, reports, rescues] = await env.DB.batch([
         env.DB.prepare(`SELECT COUNT(*) AS players, SUM(created_at >= ?8) AS fresh, SUM(banned_at > 0) AS banned, SUM(day = ?1) AS today, SUM(day IN (?1, ?2, ?3, ?4, ?5, ?6, ?7)) AS week, SUM(gem) AS gem, SUM(ticket) AS ticket, SUM(token) AS token, SUM(cash) AS cash, SUM(pulls) AS pulls, SUM(battles) AS battles
           FROM (SELECT created_at, banned_at, ${at('daily.day')}, ${['gem', 'ticket', 'token', 'cash', 'pulls', 'battles'].map(k => at(k)).join(', ')} FROM players)`).bind(...days, (today - 6) * DAY - TH),
         env.DB.prepare(`SELECT ${day('created_at')} AS d, COUNT(*) AS n FROM players WHERE created_at >= ? GROUP BY d`).bind(from),
@@ -47,11 +49,13 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
         env.DB.prepare('SELECT map, COUNT(DISTINCT room) AS n, AVG(secs) AS secs FROM matches WHERE at >= ? GROUP BY map ORDER BY n DESC').bind(month),
         env.DB.prepare("SELECT team, SUM(result = 'win') AS wins, COUNT(*) AS n FROM matches WHERE at >= ? AND result != 'draw' GROUP BY team ORDER BY n DESC").bind(month),
         env.DB.prepare('SELECT r.rp, COUNT(*) AS n FROM rank_seasons r JOIN players p ON p.id = r.player_id WHERE r.season = ? AND p.banned_at = 0 GROUP BY r.rp').bind(season),
-        env.DB.prepare("SELECT COUNT(*) AS n FROM support WHERE status = 'wait'")
+        env.DB.prepare("SELECT COUNT(*) AS n FROM support WHERE status = 'wait'"),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE closed_at = 0'),
+        env.DB.prepare("SELECT COUNT(*) AS n FROM recoveries WHERE status = 'wait' AND at > ?").bind(cutoff(now))
       ]);
       const daily = r => { const n = new Map(r.results.map(x => [x.d, x.n])); return Array.from({ length: 14 }, (_, i) => ({ at: (today - 13 + i) * DAY - TH, n: n.get(today - 13 + i) || 0 })); };
       const division = Array(8).fill(0); for (const x of ranks.results) division[R.divOf(R.of(x.rp).i)] += x.n;
-      return json({ at: now, season, waiting: waiting.results[0].n, total: Object.fromEntries(Object.entries(sum.results[0]).map(([k, v]) => [k, v || 0])), joined: daily(joined), games: daily(games), maps: maps.results, teams: teams.results, division });
+      return json({ at: now, season, waiting: waiting.results[0].n, reports: reports.results[0].n, rescues: rescues.results[0].n, total: Object.fromEntries(Object.entries(sum.results[0]).map(([k, v]) => [k, v || 0])), joined: daily(joined), games: daily(games), maps: maps.results, teams: teams.results, division });
     },
 
     async 'GET admin/players'(req, env) {
@@ -145,6 +149,43 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
         : [env.DB.prepare("INSERT INTO support_messages (player_id, at, staff, topic, text, nonce) SELECT ?1, ?2, 1, '', ?3, ?4 WHERE COALESCE((SELECT last FROM support WHERE player_id = ?1), 0) = ?5").bind(id, now, text, crypto.randomUUID(), b.last), TOUCH(env, id, 'answered', now), log(env, me, 'chat', id, {})]);
       if (!r.meta.changes) throw new Fail(409, 'busy', 'แชตนี้มีการเปลี่ยนแปลง โหลดข้อความล่าสุดก่อน');
       return json({});
+    },
+
+    /* รายงานแชต เห็นเฉพาะข้อความที่ถูกรายงาน เปิดอ่านแชตของผู้เล่นไม่ได้ */
+    async 'GET admin/reports'(req, env) {
+      await boss(req, env); const url = new URL(req.url), page = pageOf(url), all = !!url.searchParams.get('all'), where = all ? '' : 'WHERE r.closed_at = 0';
+      const [list, count] = await env.DB.batch([
+        env.DB.prepare(`SELECT r.id, r.at, r.text, r.closed_at, t.id AS target_id, t.name AS target, t.banned_at, f.name AS "from", (SELECT COUNT(DISTINCT from_id) FROM reports WHERE target_id = t.id) AS people FROM reports r JOIN players t ON t.id = r.target_id LEFT JOIN players f ON f.id = r.from_id ${where} ORDER BY r.at ${all ? 'DESC' : ''} LIMIT ${PAGE} OFFSET ?`).bind(page * PAGE),
+        env.DB.prepare(`SELECT COUNT(*) AS n FROM reports r ${where}`)
+      ]);
+      return json({ page, total: count.results[0].n, pages: Math.ceil(count.results[0].n / PAGE), rows: list.results.map(r => ({ ...r, text: JSON.parse(r.text) })) });
+    },
+    async 'POST admin/report'(req, env) {
+      const me = await boss(req, env), b = await body(req), id = idOf(b.id), r = await env.DB.prepare('SELECT target_id FROM reports WHERE id = ?').bind(id).first(); if (!r) throw new Fail(404, 'report', 'ไม่พบรายงานนี้');
+      const [done] = await env.DB.batch([env.DB.prepare('UPDATE reports SET closed_at = ? WHERE id = ? AND closed_at = 0').bind(Date.now(), id), log(env, me, 'report', r.target_id, {})]);
+      if (!done.meta.changes) throw new Fail(409, 'done', 'รายงานนี้ปิดไปแล้ว'); return json({});
+    },
+
+    /* คำขอกู้บัญชี ข้อมูลจริงไว้เทียบกับหลักฐานอยู่ที่หน้าผู้เล่น */
+    async 'GET admin/rescues'(req, env) {
+      await boss(req, env); const url = new URL(req.url), page = pageOf(url), all = !!url.searchParams.get('all'), old = cutoff(Date.now()), where = all ? '?1 = ?1 AND ?2 = ?2' : `?1 = ?1 AND ${LIVE}`;
+      const [list, count] = await env.DB.batch([
+        env.DB.prepare(`SELECT r.id, r.at, CASE WHEN r.status IN ('wait', 'approved') AND NOT ${LIVE.replace(/\b(status|at|ready_at)\b/g, 'r.$1')} THEN 'expired' ELSE r.status END AS status, r.proof, r.known, r.ready_at, r.note, p.id AS player_id, p.name FROM (SELECT * FROM recoveries WHERE ${where}) r JOIN players p ON p.id = r.player_id ORDER BY r.at ${all ? 'DESC' : ''} LIMIT ${PAGE} OFFSET ?3`).bind(0, old, page * PAGE),
+        env.DB.prepare(`SELECT COUNT(*) AS n FROM recoveries WHERE ${where}`).bind(0, old)
+      ]);
+      return json({ page, total: count.results[0].n, pages: Math.ceil(count.results[0].n / PAGE), rows: list.results });
+    },
+    /* approve = เริ่มนับเวลารอ  reject = ปฏิเสธ ทำได้จนกว่าผู้ขอจะมาเปลี่ยนรหัส */
+    async 'POST admin/rescue'(req, env) {
+      const me = await boss(req, env), b = await body(req), id = idOf(b.id), now = Date.now(), note = noteOf(b), yes = b.action === 'approve';
+      if (!yes && b.action !== 'reject') throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+      const r = await env.DB.prepare('SELECT player_id FROM recoveries WHERE id = ?').bind(id).first(); if (!r) throw new Fail(404, 'rescue', 'ไม่พบคำขอนี้');
+      const [done] = await env.DB.batch([
+        yes ? env.DB.prepare("UPDATE recoveries SET status = 'approved', ready_at = ?1 WHERE id = ?2 AND status = 'wait' AND at > ?3 AND NOT EXISTS (SELECT 1 FROM recoveries x WHERE x.player_id = recoveries.player_id AND x.status = 'approved' AND x.ready_at > ?3) AND EXISTS (SELECT 1 FROM players WHERE id = recoveries.player_id AND admin = 0 AND banned_at = 0)").bind(now + SocialCore.RECOVER.HOLD * 36e5, id, cutoff(now))
+          : env.DB.prepare("UPDATE recoveries SET status = 'rejected', note = ? WHERE id = ? AND status IN ('wait', 'approved')").bind(note, id),
+        log(env, me, yes ? 'rescueok' : 'rescueno', r.player_id, { note })
+      ]);
+      if (!done.meta.changes) throw new Fail(409, 'done', yes ? 'อนุมัติไม่ได้ คำขอนี้เปลี่ยนสถานะไปแล้ว หรือบัญชีนี้มีคำขออื่นที่อนุมัติอยู่' : 'คำขอนี้จบไปแล้ว'); return json({});
     },
 
     async 'GET admin/settings'(req, env) { await boss(req, env); await live(env, true); return json({ rev: Live.rev, values: Live.values }); },

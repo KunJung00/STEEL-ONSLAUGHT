@@ -57,7 +57,12 @@ const Account=(()=>{
   recode:pass=>queue(async()=>(await call('recode',{key:await loginKey(me.name,pass)})).code),
   remove:pass=>queue(async()=>{await call('delete',{key:await loginKey(me.name,pass)});set(null);}),
   /* แรงค์: ตารางอันดับ ประวัติแมตช์ และเพื่อน อ่านจากเซิร์ฟเวอร์ทุกครั้ง */
-  board:q=>call('board?'+new URLSearchParams(q)),games:page=>call('matches?page='+page),friends:()=>call('friends'),friend:(name,remove)=>call('friend',{name,...(remove?{remove}:{})}),
+  board:q=>call('board?'+new URLSearchParams(q)),games:page=>call('matches?page='+page),
+  /* เพื่อนและแชต (js/social.js) */
+  friends:()=>call('friends'),friend:(action,name)=>call('friend',{action,name}),dm:(path,body)=>call('dm'+path,body),
+  /* กู้บัญชีเมื่อทำทั้งสองรหัสหาย: ask คืนเลขติดตาม  check ครบเวลาแล้วเข้าสู่ระบบให้เลย */
+  rescue:{ask:async(name,pass,proof)=>{name=name.trim();return(await call('rescue',{name,key:await loginKey(name,pass),proof})).ticket;},
+   check:ticket=>queue(async()=>{const d=await call('rescue/check',{ticket});if(d.state)set({name:d.name,state:d.state});return d;}),open:()=>call('rescue'),cancel:()=>call('rescue/cancel',{})},
   sync:()=>me?queue(async()=>{if(me){const d=await call('me');set({name:d.name,state:d.state});}}).catch(()=>{}):Promise.resolve()
  };
 })();

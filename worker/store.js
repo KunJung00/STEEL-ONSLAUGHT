@@ -15,6 +15,8 @@ export async function live(env, fresh) {
   catch (e) { if (fresh || !read) throw e; console.error(JSON.stringify({ message: 'settings read failed', error: String(e) })); }
 }
 export const parse = row => K.today(K.clean(JSON.parse(row.state)), Date.now());
+/* ยอดที่ส่งให้เบราว์เซอร์ */
+export const shown = row => K.pub(parse(row));
 export const load = async (env, id) => { await live(env); return env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first(); };
 
 /* แก้ยอดด้วย fn(state) บันทึกได้เมื่อ rev ยังไม่เปลี่ยนเท่านั้น ถ้าชนกันให้อ่านใหม่แล้วทำอีกครั้ง  row = แถวที่เพิ่งอ่านมา ถ้ามี

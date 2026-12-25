@@ -10,7 +10,7 @@ const RankUI=(()=>{
  const colors=(e,c)=>{c.forEach((v,i)=>e.style.setProperty('--r'+(i+1),v));return e;};
  const day=t=>new Date(t).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}),mmss=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
  const left=ms=>{const m=Math.max(0,Math.floor(ms/6e4)),d=m/1440|0,h=(m/60|0)%24;return d?`${d} วัน ${h} ชม.`:h?`${h} ชม. ${m%60} นาที`:`${m%60} นาที`;};
- const divIn=id=>{const m=/-(\d+)$/.exec(id||'');return m&&C.divisions[+m[1]]?C.divisions[+m[1]]:null;};
+ const divIn=id=>{const t=GachaCore.passTone(id);if(t)return{c:t};const m=/-(\d+)$/.exec(id||'');return m&&C.divisions[+m[1]]?C.divisions[+m[1]]:null;};
 
  /* ---------- ชิ้นส่วนที่ใช้ร่วมกัน ---------- */
  /* รูปประจำตัวพร้อมกรอบที่ใส่อยู่ */
@@ -79,9 +79,11 @@ const RankUI=(()=>{
   gifts(){
    const s=Account.state(),r=s.rank,out=[el('p','hint','ของตกแต่งโปรไฟล์ ไม่มีผลต่อการรบ ปลดล็อกถาวรตามยศสูงสุดที่เคยถึง แตะเพื่อใส่หรือถอด')],note=el('p','bad ferr');note.setAttribute('role','alert');out.push(note);
    const put=(kind,id)=>async e=>{const b=e.currentTarget;b.disabled=true;try{await Account.request('look',{[kind]:s.look[kind]===id?'':id});sfx('confirm');draw(true);}catch(x){b.disabled=false;note.textContent=x.message;sfx('error');}};
-   const card=(x,art,why)=>{const ok=RankCore.has(r,x.id),on=ok&&s.look[x.kind]===x.id,b=colors(el('button','rgift'+(on?' on':'')+(ok?'':' locked'),art,el('b','',x.n),el('small','',ok?on?'ใช้อยู่':'ปลดล็อกแล้ว':icon('lock'),!ok&&why)),C.divisions[x.div]?.c||C.divisions[7].c);b.disabled=!ok;b.setAttribute('aria-pressed',on);b.onclick=put(x.kind,x.id);return b;};
+   const card=(x,art,why)=>{const ok=!!x.c||RankCore.has(r,x.id),on=ok&&s.look[x.kind]===x.id,b=colors(el('button','rgift'+(on?' on':'')+(ok?'':' locked'),art,el('b','',x.n),el('small','',ok?on?'ใช้อยู่':'ปลดล็อกแล้ว':icon('lock'),!ok&&why)),x.c||C.divisions[x.div]?.c||C.divisions[7].c);b.disabled=!ok;b.setAttribute('aria-pressed',on);b.onclick=put(x.kind,x.id);return b;};
    for(const[kind,n]of C.rewards){const L=RankCore.REWARDS.filter(x=>x.kind===kind);
     out.push(el('h3','',n),el('div','rgifts',...L.map(x=>card(x,kind==='frame'?avatar({...s.look,frame:x.id},'big'):kind==='banner'?strip(x.id,'show'):emblem(x.div*3+2,'mid fx'),`ถึงยศ ${C.divisions[x.div].n}`))));}
+   const O=s.pass.own.map(id=>({id,kind:id.split('-')[0],n:`${C.rewards.find(w=>w[0]===id.split('-')[0])[1]} พาสรอบ ${id.split('-p')[1]}`,c:GachaCore.passTone(id)}));
+   if(O.length)out.push(el('h3','','จาก Battle Pass'),el('div','rgifts',...O.map(x=>card(x,x.kind==='frame'?avatar({...s.look,frame:x.id},'big'):x.kind==='banner'?strip(x.id,'show'):emblem(Math.max(0,r.top),'mid fx'),''))));
    const M=r.past.filter(p=>p.i>=0).map(p=>({id:'medal-'+p.s,kind:'medal',div:p.i/3|0,n:`เหรียญฤดูกาล ${p.s}`,i:p.i}));
    out.push(el('h3','','เหรียญฤดูกาล'),M.length?el('div','rgifts',...M.map(x=>card(x,emblem(x.i,'mid'),''))):el('p','hint',`จบฤดูกาลโดยมียศแล้วจะได้เหรียญของฤดูกาลนั้น ฤดูกาลนี้จบ ${day(RankCore.endsAt(r.season))}`));
    if(r.top>=0)out.push(el('div','row',btn('','film','ดูฉากเลื่อนยศอีกครั้ง',()=>Promotion.play(r.top>2?(r.top/3|0)*3-1:-1,r.top,true))));
@@ -100,7 +102,7 @@ const RankUI=(()=>{
  };
  /* แถบ 24 ขั้น แยกตามชั้น */
  function ladder(i){return el('div','rladder',...C.divisions.map((d,n)=>{const e=colors(el('div',i>=0&&(i/3|0)===n?'on':i>=0&&n<(i/3|0)?'past':'',emblem(n*3+2,'mid'),el('b','',d.n),el('small','',d.th),el('span','rsubs',...C.subs.map((s,k)=>el('i',i===n*3+k?'on':i>=n*3+k?'past':'',s))),el('small','num',`${fmt(RankCore.FLOOR[n*3])} RP`)),d.c);return e;}));}
- const strip=(id,cls='')=>{const d=divIn(id),e=el('span','rstrip '+cls);if(d){colors(e,d.c);e.append(emblem(+id.split('-')[1]*3,'sm'));}return e;};
+ const strip=(id,cls='')=>{const d=divIn(id),e=el('span','rstrip '+cls);if(d){colors(e,d.c);e.append(GachaCore.passTone(id)?icon('star','big'):emblem(+id.split('-')[1]*3,'sm'));}return e;};
  function boardRows(d,go){
   if(place===null&&d.region)place=d.region;
   if(!d.rows.length)return[empty('list',scope==='friends'?'เพื่อนยังไม่มีใครขึ้นตาราง':'ยังไม่มีใครจัดอันดับครบในฤดูกาลนี้')];
@@ -109,12 +111,8 @@ const RankUI=(()=>{
    if(d.me&&!d.rows.some(x=>x.me))out.unshift(el('div','rmine',`คุณอยู่อันดับ ${fmt(d.me.place)} · ${fmt(d.me.rp)} RP`,btn('sm','select','ไปที่อันดับของฉัน',()=>go(d.me.page))));}
   return out;
  }
- function friends(){
-  const i=el('input','txt'),b=btn('','plus','เพิ่ม'),msg=el('small','dim'),list=el('div','chips'),f=el('form','rfriend',i,b);b.type='submit';b.onclick=null;Object.assign(i,{maxLength:16,required:true,placeholder:'ชื่อผู้เล่น',autocomplete:'off'});i.setAttribute('aria-label','ชื่อเพื่อนที่จะเพิ่ม');msg.setAttribute('role','status');
-  const my=turn,show=async()=>{try{const d=await Account.friends();if(my!==turn)return;list.replaceChildren(...d.friends.map(n=>{const c=el('button','chip',n,icon('x'));c.setAttribute('aria-label','เอา '+n+' ออกจากเพื่อน');c.onclick=()=>send(n,true);return c;}));}catch(e){msg.textContent=e.message;}};
-  const send=async(n,off)=>{b.disabled=true;try{await Account.friend(n,off);sfx('confirm');if(my===turn)draw();}catch(e){sfx('error');msg.textContent=e.message;msg.className='bad';b.disabled=false;}};
-  f.onsubmit=e=>{e.preventDefault();send(i.value.trim(),false);};show();return el('div','rfriends',f,msg,list);
- }
+ /* เพิ่มและจัดการเพื่อนอยู่ใน js/social.js */
+ const friends=()=>el('div','rregion',el('p','hint','อันดับของคุณกับเพื่อนที่รับคำขอกันแล้ว'),btn('sm','plus','เพิ่มและดูเพื่อน',()=>Social.open()));
  const RESULT={win:['ชนะ','win'],loss:['แพ้','loss'],draw:['เสมอ','draw']};
  function game(g){const[n,c]=RESULT[g.result]||RESULT.draw,m=MAPS.find(m=>m.id===g.map);return el('div','rgame '+c,el('b','rres',n),el('span','rwho',el('b','',g.foe||'ผู้เล่นที่ลบบัญชีแล้ว'),el('small','',`${g.team==='mix'?'ผสม':g.team} · ${m?m.th:'-'} · ${mmss(g.secs)}`)),el('span','num rdelta',g.placing?'จัดอันดับ':`${signed(g.delta)} RP`),el('small','dim',new Date(g.at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));}
 

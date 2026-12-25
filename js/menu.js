@@ -58,6 +58,9 @@ const Menu=(()=>{
   const s=Account.state(),r=s.rank,L=[],p=RankCore.pending(r),ready=M.filter(m=>GachaCore.claimable(s,m)),news=Object.keys(s.unseen).length,last=r.past[0],note=Live.site.notice;
   if(note)L.push({ic:'info',t:'ประกาศ',d:note,hot:load('notice')!==note});
   if(Support.unread())L.push({ic:'chat',t:'ทีมงานตอบกลับแล้ว',d:`ข้อความใหม่ ${Support.unread()} ข้อความ`,a:'อ่าน',f:()=>Support.open(),hot:true});
+  {const f=Social.data;if(f){const n=f.friends.filter(x=>x.unread);if(f.incoming.length)L.push({ic:'plus',t:`คำขอเป็นเพื่อน ${f.incoming.length} คน`,d:f.incoming.slice(0,3).map(x=>x.name).join(', '),a:'ดู',f:()=>Social.open(),hot:true});if(n.length)L.push({ic:'chat',t:'ข้อความใหม่จากเพื่อน',d:n.slice(0,3).map(x=>x.name).join(', '),a:'อ่าน',f:()=>Social.open(n.length===1?n[0].name:''),hot:true});}}
+  L.push(...AccountUI.alerts());
+  {const n=Pass.waiting(s);if(n)L.push({ic:'star',t:'รางวัล Battle Pass รอรับ',d:`${n} รายการ`,a:'ดู',f:()=>Pass.open(),hot:true});}
   if(p)L.push({ic:'up',t:`เลื่อนเป็น ${RankCore.at(p[1]).n}`,d:'ยังไม่ได้ดูฉากเลื่อนยศ',a:'ดู',f:()=>Promotion.play(p[0],p[1]),hot:true});
   if(GachaCore.packFree(s))L.push({ic:'ticket',t:'เสบียงประจำวันมาถึงแล้ว',d:'ตั๋วสุ่มฟรี 1 ใบ รับได้วันละครั้ง',a:'รับ',f:()=>GachaScreen.open('pack'),hot:true});
   for(const m of ready)L.push({ic:'task',t:'ภารกิจสำเร็จ: '+m.n,d:'รางวัล '+['gem','ticket'].filter(k=>m[k]).map(k=>`${GachaUI.CUR[k][0]} ${m[k]}`).join(' '),a:'รับ',f:()=>GachaScreen.open('mission'),hot:true});
@@ -72,17 +75,17 @@ const Menu=(()=>{
   cal(){
    const now=Date.now(),E=GachaCore.eventAt(now),n=Account.state().rank.season,when=t=>new Date(t).toLocaleString('th-TH',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+` · อีก ${left(t-now)}`;
    return[{t:dayEnd(),ic:'task',n:'ภารกิจประจำวันเริ่มใหม่',f:()=>GachaScreen.open('mission')},{t:E.ends,ic:'map',n:`อีเวนต์ XP ×${GachaConfig.event.xp} ที่${mapOf(E.map).th}จบ ต่อด้วย${mapOf(GachaCore.eventAt(E.ends).map).th}`,f:()=>K.event.e.onclick()},
-    ...banner().map(b=>({t:b.ends,ic:'box',n:`ตู้ ${b.b.name.join(' ')} เปลี่ยนทหารเด่น`,f:()=>GachaScreen.open()})),{t:RankCore.endsAt(n),ic:'star',n:`จบแรงค์ฤดูกาล ${n}`,f:()=>RankUI.open('season')}].sort((a,b)=>a.t-b.t).map(x=>line(x.ic,x.n,when(x.t),'ดู',x.f));
+    ...banner().map(b=>({t:b.ends,ic:'box',n:`ตู้ ${b.b.name.join(' ')} เปลี่ยนทหารเด่น`,f:()=>GachaScreen.open()})),{t:GachaCore.passEnds(Account.state().pass.season),ic:'star',n:'จบรอบ Battle Pass',f:()=>Pass.open()},{t:RankCore.endsAt(n),ic:'star',n:`จบแรงค์ฤดูกาล ${n}`,f:()=>RankUI.open('season')}].sort((a,b)=>a.t-b.t).map(x=>line(x.ic,x.n,when(x.t),'ดู',x.f));
   },
-  more:()=>[line('star','บัญชีผู้เล่น',Account.name?`เข้าสู่ระบบเป็น ${Account.name}`:'เข้าสู่ระบบ สมัคร หรือเปลี่ยนรูป','',()=>AccountUI.open()),line('gem','เติมเพชร','เลือกแพ็ก จ้างทหาร และดูประวัติการซื้อ','',()=>TopUpShop.open()),line('chat','ติดต่อเรา','แจ้งปัญหาหรือเสนอแนะ แล้วรอคำตอบในแชต','',()=>Support.open(),Support.unread()>0),line('cal','ปฏิทินกิจกรรม','ภารกิจ อีเวนต์ ตู้กาชา และฤดูกาล','',()=>show('cal','cal','ปฏิทินกิจกรรม')),line('list','ประวัติการรบ','ทุกโหมดที่เล่นบนเครื่องนี้','',()=>{drawHistory();open_('history');}),line('info','ฝึกเล่น','มีคนพาเล่นทีละขั้น','',()=>Tutorial.start()),line('eye','คู่มือ','กติกา สูตรจัดทัพ และการควบคุม','',()=>openGuide()),
+  more:()=>[line('star','บัญชีผู้เล่น',Account.name?`เข้าสู่ระบบเป็น ${Account.name}`:'เข้าสู่ระบบ สมัคร หรือเปลี่ยนรูป','',()=>AccountUI.open()),line('chat','เพื่อนและแชต',Social.count()?`มีเรื่องใหม่ ${Social.count()} รายการ`:'ส่งคำขอเป็นเพื่อนและคุยกัน','',()=>Social.open(),Social.count()>0),line('gem','เติมเพชร','เลือกแพ็ก จ้างทหาร และดูประวัติการซื้อ','',()=>TopUpShop.open()),line('chat','ติดต่อเรา','แจ้งปัญหาหรือเสนอแนะ แล้วรอคำตอบในแชต','',()=>Support.open(),Support.unread()>0),line('cal','ปฏิทินกิจกรรม','ภารกิจ อีเวนต์ ตู้กาชา และฤดูกาล','',()=>show('cal','cal','ปฏิทินกิจกรรม')),line('list','ประวัติการรบ','ทุกโหมดที่เล่นบนเครื่องนี้','',()=>{drawHistory();open_('history');}),line('info','ฝึกเล่น','มีคนพาเล่นทีละขั้น','',()=>Tutorial.start()),line('eye','คู่มือ','กติกา สูตรจัดทัพ และการควบคุม','',()=>openGuide()),
    line(SET.muted?'mute':'sound',SET.muted?'เปิดเสียง':'ปิดเสียง','เสียงทั้งหมดในเกม','',()=>{SET.muted=!SET.muted;save();if(!SET.muted)sfx('switch');show('more','menu','เมนูเพิ่มเติม');})]
  };
- $('minbox').onclick=()=>{show('inbox','mail','กล่องข้อความ');store('notice',Live.site.notice);times();};$('mchat').onclick=()=>Support.open();$('mcal').onclick=()=>show('cal','cal','ปฏิทินกิจกรรม');$('mmore').onclick=()=>show('more','menu','เมนูเพิ่มเติม');
+ $('minbox').onclick=()=>{show('inbox','mail','กล่องข้อความ');store('notice',Live.site.notice);times();};$('mchat').onclick=()=>Support.open();$('mfriends').onclick=()=>Social.open();$('mcal').onclick=()=>show('cal','cal','ปฏิทินกิจกรรม');$('mmore').onclick=()=>show('more','menu','เมนูเพิ่มเติม');
 
  /* แถบทองตามปุ่มที่ชี้หรือโฟกัส */
  for(const b of $('mnav').children)b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')b.focus({preventScroll:true});});
  Account.onchange(()=>{draw();if(sheetOpen()&&sheet==='inbox')show('inbox','mail','กล่องข้อความ');});
  setInterval(()=>{if(phase==='menu')times();},2e4);
  draw();
- return{draw,queue,mail,support(n){$('mchat').classList.toggle('new',n>0);times();}};
+ return{draw,queue,mail,support(n){$('mchat').classList.toggle('new',n>0);times();},social(n){$('mfriends').classList.toggle('new',n>0);times();}};
 })();

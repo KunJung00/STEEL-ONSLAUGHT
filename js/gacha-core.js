@@ -20,7 +20,7 @@ const GachaConfig={
  /* ตัวซ้ำเก็บเป็นใบสำรอง duplicate = เหรียญที่ได้เมื่อขายหนึ่งใบ  exchange = ราคาแลกตามระดับ */
  duplicate:{1:2,2:5,3:15,4:60,5:200},
  exchange:{ticket:40,unit:{1:10,2:25,3:80,4:300,5:900}},
- /* จ้างทหารที่ยังไม่มีแบบเลือกคนเอง ราคาเป็นเพชรตามระดับ ไม่มีการสุ่ม เป็นทางเดียวที่ใช้เพชรจากการเติมเงินได้ */
+ /* จ้างทหารที่ยังไม่มีแบบเลือกคนเอง ราคาเป็นเพชรตามระดับ ไม่มีการสุ่ม เพชรจากการเติมเงินใช้ได้ที่นี่กับสายพรีเมียมของ pass เท่านั้น */
  hire:{1:80,2:250,3:900,4:2200,5:8000},
  /* ย้ายทหารจากโหมดแขกเข้าบัญชีได้ครั้งเดียว ไม่เกินจำนวนนี้ต่อระดับ รวมเท่ากับผลเฉลี่ยของการสุ่ม 20 ครั้งแรก
     ข้อมูลแขกแก้เองได้และเซิร์ฟเวอร์ตรวจไม่ได้ เพดานนี้ทำให้คนที่แก้ได้ไม่มากกว่าคนอื่น */
@@ -70,16 +70,49 @@ const GachaConfig={
   {id:'ownall',n:'สะสมทหารครบทุกคน',key:'owned',goal:UNITS.length,ticket:20},
   {id:'war10',n:'เล่นกับคนจบ 10 รอบ',key:'battles',goal:10,ticket:2}
  ],
+ /* Battle Pass: รอบละ days วัน นับจาก epoch  xp = XP ต่อขั้น  mission = XP ของพาสจากภารกิจประจำวันหนึ่งข้อ (รบกับคนได้เท่ากับ XP ของรอบนั้น)
+    gem = ราคาสายพรีเมียม ใช้เพชรจากการเติมได้ ของในสายนี้จึงห้ามมีตั๋ว เพชร เงิน หรืออะไรที่แลกเป็นการสุ่มได้
+    free, prem = [ขั้น, ของ]  pick = เลือกทหารระดับนั้นเองหนึ่งคน  look = ของตกแต่งประจำรอบ  tones = สีของตกแต่ง วนตามรอบ */
+ pass:{days:28,levels:30,xp:250,mission:50,gem:900,
+  free:Array.from({length:30},(_,i)=>[i+1,i===29?{ticket:3}:[{cash:200},{gem:60},{cash:300},{cash:200},{ticket:1}][i%5]]),
+  prem:[[3,{pick:2}],[6,{look:'frame'}],[9,{pick:2}],[12,{pick:3}],[15,{look:'banner'}],[18,{pick:2}],[21,{pick:3}],[24,{look:'fx'}],[27,{pick:2}],[30,{pick:4}]],
+  tones:[['#ffd0b0','#e0562e','#6e1d12'],['#b8fff0','#25b59a','#0c4f49'],['#ffc4e6','#d2468f','#5e1742'],['#d6f0ff','#3f9be0','#143f70']]},
  history:200
 };
 const GachaCore=(()=>{
  const C=GachaConfig,TIER_IDS=Object.keys(C.rates).map(Number),BY=new Map(UNITS.map(u=>[u.name,u])),DAY=864e5;
  const CUR=['gem','ticket','token','cash'],banner=id=>C.banners.find(b=>b.id===id);
- const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',topup:'เพชรจากการเติมเงินใช้สุ่มหรือซื้อตั๋วไม่ได้',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',copies:'ใส่ทหารคนเดียวกันเกินจำนวนใบที่มี',spare:'ไม่มีใบซ้ำให้ขาย',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
+ const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',topup:'เพชรจากการเติมเงินใช้สุ่มหรือซื้อตั๋วไม่ได้',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',copies:'ใส่ทหารคนเดียวกันเกินจำนวนใบที่มี',spare:'ไม่มีใบซ้ำให้ขาย',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',pass:'ปลดล็อกสายพรีเมียมของรอบนี้แล้ว',nopass:'ยังไม่มีรางวัลให้รับ',pick:'ไม่มีสิทธิ์เลือกทหารระดับนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
  const fail=code=>{const e=new Error(ERR[code]||code);e.code=code;throw e;};
 
+ /* ---------- Battle Pass: free, paid = ขั้นสูงสุดที่รับรางวัลแล้วของแต่ละสาย  own = ของตกแต่งที่ได้ถาวร  due = สิทธิ์เลือกทหารที่ยังไม่ได้ใช้ ตามระดับ ---------- */
+ const P=C.pass,passFresh=(season=0)=>({season,xp:0,prem:0,free:0,paid:0,own:[],due:{}});
+ const passAt=now=>Math.max(1,Math.floor((now-C.epoch)/(P.days*DAY))+1),passEnds=n=>C.epoch+n*P.days*DAY,passLevel=p=>Math.min(P.levels,Math.floor(p.xp/P.xp));
+ const PASS_LOOK=/^(frame|banner|fx)-p([1-9]\d{0,3})$/,passTone=id=>{const m=PASS_LOOK.exec(id||'');return m?P.tones[(m[2]-1)%P.tones.length]:null;};
+ function passClean(r){
+  const o=passFresh();r=obj(r);for(const k of['season','xp'])o[k]=int(r[k]);o.prem=r.prem?1:0;for(const k of['free','paid'])o[k]=Math.min(int(r[k]),P.levels);
+  if(Array.isArray(r.own))o.own=[...new Set(r.own.filter(v=>typeof v==='string'&&PASS_LOOK.test(v)))];for(const t of TIER_IDS){const n=int(obj(r.due)[t]);if(n)o.due[t]=n;}return o;
+ }
+ /* ของที่รับได้ตอนนี้ [สาย, ขั้น, ของ] */
+ const passReady=p=>{const lv=passLevel(p);return[...P.free.filter(([l])=>l>p.free&&l<=lv).map(([l,g])=>['free',l,g]),...(p.prem?P.prem.filter(([l])=>l>p.paid&&l<=lv).map(([l,g])=>['prem',l,g]):[])];};
+ function passTake(s){
+  const p=s.pass,L=passReady(p),lv=passLevel(p);
+  for(const[,,g]of L){for(const k of CUR)s[k]+=g[k]||0;if(g.look){const id=`${g.look}-p${p.season}`;if(!p.own.includes(id))p.own.push(id);}if(g.pick)p.due[g.pick]=(p.due[g.pick]||0)+1;}
+  p.free=Math.max(p.free,lv);if(p.prem)p.paid=Math.max(p.paid,lv);return L;
+ }
+ /* ขึ้นรอบใหม่: ของที่ถึงขั้นแล้วแต่ยังไม่ได้กดรับเข้ากระเป๋าให้เอง */
+ function passRoll(s,now){const n=passAt(now),p=s.pass;if(p.season>=n)return;if(p.season)passTake(s);s.pass={...passFresh(n),own:p.own,due:p.due};}
+ /* ซื้อแล้วรับของพรีเมียมของขั้นที่ผ่านมาแล้วได้ด้วย  ใช้เพชรจากการเติมก่อนเหมือน hire */
+ function passBuy(s){const p=s.pass,gem=P.gem;if(p.prem)fail('pass');if(gem>s.gem)fail('gem');s.gem-=gem;s.gemPaid=Math.max(0,s.gemPaid-gem);p.prem=1;return{gem};}
+ function passClaim(s){if(!passReady(s.pass).length)fail('nopass');return{got:passTake(s).map(([,,g])=>g)};}
+ /* เลือกคนที่มีแล้วได้เพิ่มอีกใบ แต่ใบนั้นขายไม่ได้ (นับใน paid) เพชรจากการเติมจึงกลายเป็นเหรียญแลกตั๋วไม่ได้ */
+ function passPick(s,name){
+  const u=BY.get(name);if(!u)fail('item');const d=s.pass.due;if(!d[u.tier])fail('pick');if(!--d[u.tier])delete d[u.tier];
+  const g=grant(s,u);if(g.dup)s.paid[u.name]=(s.paid[u.name]||0)+1;return{unit:u,...g};
+ }
+
  /* ---------- สถานะผู้เล่น: คลังเก็บด้วยชื่อ เพราะรหัส SO- เลื่อนได้เมื่อเพิ่มทหารกลางรายการ ---------- */
- const fresh=()=>({v:1,...C.start,gemPaid:0,owned:{},paid:{},unseen:{},pity:{},cycle:{},pulls:0,battles:0,xp:0,rank:RankCore.fresh(),look:{avatar:'',frame:'',banner:'',fx:'',medal:'',region:''},contract:{},runs:0,run:null,hist:[],once:{},daily:{day:'',n:{},got:{}}});
+ const fresh=()=>({v:1,...C.start,gemPaid:0,owned:{},paid:{},unseen:{},pity:{},cycle:{},pulls:0,battles:0,xp:0,rank:RankCore.fresh(),look:{avatar:'',frame:'',banner:'',fx:'',medal:'',region:''},contract:{},pass:passFresh(),runs:0,run:null,hist:[],once:{},daily:{day:'',n:{},got:{}}});
  const int=(v,d=0)=>Number.isSafeInteger(v)&&v>=0?v:d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
  /* ข้อมูลที่อ่านกลับมาอาจเสียหรือมาจากรุ่นอื่น ค่าที่ใช้ไม่ได้กลับเป็นค่าเริ่มต้น */
  function clean(s){
@@ -98,13 +131,14 @@ const GachaCore=(()=>{
   for(const b of C.banners){o.pity[b.id]=Math.min(int(obj(s.pity)[b.id]),C.pity.at-1);if(Number.isInteger(obj(s.cycle)[b.id]))o.cycle[b.id]=s.cycle[b.id];}
   if(Array.isArray(s.hist))o.hist=s.hist.filter(h=>h&&BY.has(h.n)).slice(0,C.history);
   for(const k in obj(s.once))o.once[k]=1;
+  o.pass=passClean(s.pass);
   for(const k in o.look){const v=obj(s.look)[k];if(v&&lookOk(o,k,v))o.look[k]=v;}
   const d=obj(s.daily);o.daily={day:String(d.day||''),n:Object.fromEntries(Object.entries(obj(d.n)).map(([k,v])=>[k,int(v)])),got:{...obj(d.got)}};
   return o;
  }
  /* วันใหม่เริ่มเที่ยงคืนเวลาไทยเสมอ เครื่องผู้เล่นกับเซิร์ฟเวอร์จึงนับวันเดียวกัน */
  const dayOf=now=>{const d=new Date(now+7*36e5);return`${d.getUTCFullYear()}-${d.getUTCMonth()+1}-${d.getUTCDate()}`;};
- function today(s,now){const day=dayOf(now);if(s.daily.day!==day)s.daily={day,n:{login:1},got:{}};RankCore.roll(s.rank,now);return s;}
+ function today(s,now){const day=dayOf(now);if(s.daily.day!==day)s.daily={day,n:{login:1},got:{}};RankCore.roll(s.rank,now);passRoll(s,now);return s;}
  const count=(s,k,by=1)=>{s.daily.n[k]=(s.daily.n[k]||0)+by;};
 
  /* ---------- ตู้และรอบ ---------- */
@@ -187,7 +221,7 @@ const GachaCore=(()=>{
  const claimable=(s,m)=>!claimed(s,m)&&progress(s,m)>=m.goal;
  function claim(s,id){
   const m=C.missions.find(m=>m.id===id);if(!m)fail('item');if(claimed(s,m))fail('claimed');if(progress(s,m)<m.goal)fail('goal');
-  (m.daily?s.daily.got:s.once)[m.id]=1;s.gem+=m.gem||0;s.ticket+=m.ticket||0;return{mission:m};
+  (m.daily?s.daily.got:s.once)[m.id]=1;s.gem+=m.gem||0;s.ticket+=m.ticket||0;if(m.daily)s.pass.xp+=P.mission;return{mission:m};
  }
  /* ---------- สัญญาจ้าง ---------- */
  const limited=u=>!!u&&Object.hasOwn(C.contract.wage,u.tier),wage=u=>C.contract.wage[u.tier]||0;
@@ -220,7 +254,7 @@ const GachaCore=(()=>{
  function reward(s,{win,late}){
   const r=s.run;win=!!win;s.run=null;
   s.battles++;count(s,'battle');if(win)count(s,'win');const{gem,cash}=C.battle[win?'win':'lose'];s.gem+=gem;s.cash+=cash;
-  const base=C.xp[r.bet&&late?win?'betWin':'betLose':win?'win':'lose'],event=!!r.map&&eventAt(r.at).map===r.map,xp=Math.round(base*(event?C.event.xp:1)),lv=levelOf(s.xp).lv;s.xp+=xp;
+  const base=C.xp[r.bet&&late?win?'betWin':'betLose':win?'win':'lose'],event=!!r.map&&eventAt(r.at).map===r.map,xp=Math.round(base*(event?C.event.xp:1)),lv=levelOf(s.xp).lv;s.xp+=xp;s.pass.xp+=xp;
   return{gem,cash,xp,event,lv:levelOf(s.xp).lv>lv?levelOf(s.xp).lv:0};
  }
  /* ---------- เล่นกับคน: เรียกจาก worker/room.js เท่านั้น ไม่อยู่ใน ACTIONS เบราว์เซอร์จึงสั่งเองไม่ได้ ---------- */
@@ -249,7 +283,7 @@ const GachaCore=(()=>{
   undo(s,{army,room}){if(!s.run||s.run.room!==room)return;s.run=null;for(const n of new Set(army)){const u=BY.get(n);if(limited(u))s.contract[n]=Math.min(C.contract.max,matches(s,u)+1);}}
  };
  /* ---------- โปรไฟล์: ของตกแต่งที่ปลดล็อกแล้วเท่านั้น รูปประจำตัวใช้ทหารระดับ 1 หรือที่สะสมได้ ---------- */
- function lookOk(s,k,v){return typeof v!=='string'?false:k==='region'?Object.hasOwn(RankConfig.regions,v):k==='avatar'?BY.has(v)&&(BY.get(v).tier===1||!!s.owned[v]):v.startsWith(k+'-')&&RankCore.has(s.rank,v);}
+ function lookOk(s,k,v){return typeof v!=='string'?false:k==='region'?Object.hasOwn(RankConfig.regions,v):k==='avatar'?BY.has(v)&&(BY.get(v).tier===1||!!s.owned[v]):v.startsWith(k+'-')&&(RankCore.has(s.rank,v)||s.pass.own.includes(v));}
  function look(s,r){const L=Object.keys(s.look).filter(k=>Object.hasOwn(r,k));if(!L.length||L.some(k=>r[k]!==''&&!lookOk(s,k,r[k])))fail('look');for(const k of L)s.look[k]=r[k];return{};}
  const avatarOf=k=>BY.get(k&&k.avatar)||UNITS.find(u=>u.tier===1);
  function seen(s){s.unseen={};return{};}
@@ -257,7 +291,7 @@ const GachaCore=(()=>{
 
  /* โอกาสเฉลี่ยของระดับการันตีเมื่อรวมการันตีแล้ว = 1 / จำนวนครั้งเฉลี่ยกว่าจะได้ */
  const effective=()=>{const p=C.rates[C.pity.tier];return p/(1-Math.pow(1-p,C.pity.at));};
- const ACTIONS={summon,buy:(s,r)=>buy(s,r.id),exchange:(s,r)=>exchange(s,r.item),hire:(s,r)=>hire(s,r.name),sell:(s,r)=>sell(s,r.name),claim:(s,r)=>claim(s,r.id),move:(s,r)=>move(s,r.units),pay:(s,r)=>pay(s,r.name),seen,look,
+ const ACTIONS={summon,buy:(s,r)=>buy(s,r.id),exchange:(s,r)=>exchange(s,r.item),hire:(s,r)=>hire(s,r.name),sell:(s,r)=>sell(s,r.name),claim:(s,r)=>claim(s,r.id),move:(s,r)=>move(s,r.units),pay:(s,r)=>pay(s,r.name),passbuy:passBuy,passclaim:passClaim,passpick:(s,r)=>passPick(s,r.name),seen,look,
   /* ดูฉากเลื่อนยศแล้ว */
   rankseen(s){const p=RankCore.pending(s.rank);if(p)s.rank.seen=p[1];return{};}};
 
@@ -273,7 +307,7 @@ const GachaCore=(()=>{
  }
  /* เลขสุ่มจากตัวสุ่มของเบราว์เซอร์ที่เดาลำดับไม่ได้ */
  const secureRandom=()=>{const a=new Uint32Array(1);globalThis.crypto.getRandomValues(a);return a[0]/4294967296;};
- return{fresh,clean,today,dayOf,act,versus,topup,gemFree,worn,pub,limited,wage,has,copies,spare,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
+ return{fresh,clean,today,dayOf,act,versus,topup,gemFree,worn,pub,limited,wage,has,copies,spare,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,passLevel,passReady,passEnds,passTone,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
 })();
 /* ให้เซิร์ฟเวอร์ใช้กติกาชุดเดียวกันได้ เพราะที่นั่นแต่ละไฟล์มี scope ของตัวเอง */
 globalThis.GachaCore=GachaCore;globalThis.GachaConfig=GachaConfig;

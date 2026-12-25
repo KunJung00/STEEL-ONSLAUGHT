@@ -22,6 +22,8 @@
 <link rel="stylesheet" href="css/rank.css">
 <link rel="stylesheet" href="css/topup.css">
 <link rel="stylesheet" href="css/support.css">
+<link rel="stylesheet" href="css/social.css">
+<link rel="stylesheet" href="css/pass.css">
 <link rel="stylesheet" href="css/tutorial.css">
 </head>
 <body data-phase="menu">
@@ -119,6 +121,7 @@
   <div id="mtools">
    <button class="mwal" id="mcash"></button><button class="mwal" id="mgem"></button>
    <button class="mic" id="minbox" aria-label="กล่องข้อความ" title="กล่องข้อความ"><i class="ic big" data-ic="mail"></i></button>
+   <button class="mic" id="mfriends" aria-label="เพื่อนและแชต" title="เพื่อนและแชต"><i class="ic big" data-ic="heart"></i></button>
    <button class="mic" id="mchat" aria-label="ติดต่อเรา" title="ติดต่อเรา"><i class="ic big" data-ic="chat"></i></button>
    <button class="mic" id="mcal" aria-label="ปฏิทินกิจกรรม" title="ปฏิทินกิจกรรม"><i class="ic big" data-ic="cal"></i></button>
    <button class="mic" id="mgear" aria-label="ตั้งค่า" title="ตั้งค่า"><i class="ic big" data-ic="gear"></i></button>
@@ -131,6 +134,7 @@
   <button class="btn" id="mplay"><i class="ic" data-ic="swords"></i><span>เล่น<small>PLAY</small></span></button>
   <button class="btn" id="mrank"><i class="ic" data-ic="star"></i><span>แรงค์<small>RANK</small></span></button>
   <button class="btn" id="mmissions"><i class="ic" data-ic="task"></i><span>ภารกิจ<small>MISSIONS</small></span></button>
+  <button class="btn" id="mpass"><i class="ic" data-ic="up"></i><span>แบทเทิลพาส<small>BATTLE PASS</small></span></button>
   <button class="btn" id="mfaction"><i class="ic" data-ic="guard"></i><span>คลังทหาร<small>INVENTORY</small></span></button>
   <button class="btn" id="mgacha"><i class="ic" data-ic="box"></i><span>กาชา<small>GACHA</small></span></button>
   <button class="btn" id="msettings"><i class="ic" data-ic="gear"></i><span>ตั้งค่า<small>SETTINGS</small></span></button>
@@ -227,6 +231,22 @@
  <div id="hfoot"><p id="hnote" class="hint" role="alert"></p><span class="hint">ห้ามส่งรหัสผ่านหรือเลขบัตร</span><span id="hcount" class="num"></span></div>
 </div></div>
 
+<!-- รายชื่อเพื่อนและข้อความสร้างใน js/social.js -->
+<div id="social" class="screen" hidden><div class="panel">
+ <div class="phead"><i class="ic" data-ic="heart"></i><span id="sotitle">เพื่อน</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div id="sotools" hidden></div>
+ <div class="scroll" id="sobody"></div>
+ <div class="scroll" id="solog" role="log" aria-label="ข้อความ" tabindex="0" hidden></div>
+ <form id="soform" hidden><textarea class="txt" id="sotext" aria-label="พิมพ์ข้อความ" placeholder="พิมพ์ข้อความ…"></textarea><button class="btn gold" id="sosend">ส่ง</button></form>
+ <div id="sofoot" hidden><p id="sonote" class="hint" role="alert"></p><span class="hint">ห้ามส่งรหัสผ่านหรือเลขบัตร</span><span id="socount" class="num"></span></div>
+</div></div>
+
+<!-- เนื้อหาสร้างใน js/pass.js -->
+<div id="pass" class="screen" hidden><div class="panel">
+ <div class="phead"><i class="ic" data-ic="up"></i><span>Battle Pass</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="scroll" id="psbody"></div>
+</div></div>
+
 <div id="pause" class="screen" hidden><div class="panel">
  <div class="phead"><canvas class="px emblem sm" data-em="gold"></canvas><span class="solo">พักเกม</span><span class="online">เมนู (การรบเดินต่อ)</span></div>
  <nav class="list">
@@ -269,6 +289,7 @@
 <script src="js/gacha-core.js"></script>
 <script src="js/topup-core.js"></script>
 <script src="js/support-core.js"></script>
+<script src="js/social-core.js"></script>
 <script src="js/live.js"></script>
 <script src="js/login-key.js"></script>
 <script src="js/account.js"></script>
@@ -281,6 +302,8 @@
 <script src="js/account-ui.js"></script>
 <script src="js/topup.js"></script>
 <script src="js/support.js"></script>
+<script src="js/social.js"></script>
+<script src="js/pass.js"></script>
 <script src="js/online.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/tutorial.js"></script>
