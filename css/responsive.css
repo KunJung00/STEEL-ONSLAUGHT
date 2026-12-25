@@ -133,7 +133,7 @@
  .pick{grid-template-columns:repeat(2,1fr)}.pick.three button{font-size:.875rem}
  .pick:not(.three) button{flex-direction:row;padding:.4rem .6rem}
  .fbar{flex-direction:column}#froles .btn{flex:1}
- #fbody{grid-template-columns:repeat(auto-fill,minmax(min(9.5rem,46%),1fr));gap:.5rem;padding:.3rem}.tcard .who{font-size:.7rem}
+ #fbody{grid-template-columns:repeat(auto-fill,minmax(min(9.5rem,46%),1fr));gap:.5rem;padding:.3rem}.tcard .who{font-size:.7rem;white-space:normal;line-height:1.25}
  .setgrid{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.4rem}
  .setgrid nav{grid-template-columns:repeat(4,1fr);border:0;padding:0}.setgrid nav .btn{justify-content:center;padding:0;font-size:.875rem}.setgrid nav .ic{display:none}
  .opt{flex-wrap:wrap;padding:.3rem 0}.opt>span:first-child{width:100%}

@@ -118,9 +118,9 @@ const TopUpShop=(()=>{
   s.onchange=()=>{O.money=s.value;GachaUI.saveOpt();sfx('select');draw();main.querySelector('.tmoney select')?.focus({preventScroll:true});};return el('label','tmoney','ราคาเทียบ',s);
  }
  function PackageCard(p){
-  const b=el('button','tcard'+(p===pick?' on':''),p.tag&&el('b','ttag',p.tag),DiamondArt.pile(DiamondArt.size(p)),el('span','tname',p.n),el('span','tqty',cur('gem'),el('b','num',fmt(T.total(p)))),el('small','tbonus',p.bonus?`${fmt(p.gem)} + โบนัส ${fmt(p.bonus)}`:`${fmt(p.gem)} ไม่มีโบนัส`),el('span','tprice num',T.money(p.amount),el('small','',near(p.amount))));
+  const b=el('button','tpack'+(p===pick?' on':''),p.tag&&el('b','ttag',p.tag),DiamondArt.pile(DiamondArt.size(p)),el('span','tname',p.n),el('span','tqty',cur('gem'),el('b','num',fmt(T.total(p)))),el('small','tbonus',p.bonus?`${fmt(p.gem)} + โบนัส ${fmt(p.bonus)}`:`${fmt(p.gem)} ไม่มีโบนัส`),el('span','tprice num',T.money(p.amount),el('small','',near(p.amount))));
   b.setAttribute('aria-pressed',p===pick);b.setAttribute('aria-label',`${p.n} ${fmt(T.total(p))} เพชร ราคา ${T.money(p.amount)} ${near(p.amount)}`);
-  b.onclick=()=>{pick=p;sfx('select');draw();main.querySelector('.tcard.on')?.focus({preventScroll:true});};return b;
+  b.onclick=()=>{pick=p;sfx('select');draw();main.querySelector('.tpack.on')?.focus({preventScroll:true});};return b;
  }
  /* จ้างทหารระดับสูงสุดได้กี่คนด้วยแพ็กนี้ คิดจากราคาจริง */
  function worth(p){const t=[5,4,3,2,1].find(t=>GachaConfig.hire[t]<=T.total(p));return t?`พอจ้างทหาร ${t} ดาวที่เลือกเองได้ ${Math.floor(T.total(p)/GachaConfig.hire[t])} คน`:'';}
