@@ -3,13 +3,19 @@
 /*
 !/index.html
 !/admin.html
+!/about.html
+!/en.html
+!/robots.txt
+!/sitemap.xml
+!/llms.txt
 !/sw.js
 !/_headers
 !/css
 !/js
 !/assets
-# ใน assets ขึ้นเฉพาะ sfx กับ logo ต้นฉบับโลโก้และคลังเสียงไม่ขึ้นเว็บ
+# ใน assets ขึ้นเฉพาะ sfx, logo และ shots ต้นฉบับโลโก้และคลังเสียงไม่ขึ้นเว็บ
 /assets/*
 !/assets/sfx
 !/assets/logo
+!/assets/shots
 .DS_Store

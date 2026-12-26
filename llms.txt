@@ -1,0 +1,17 @@
+# STEEL ONSLAUGHT
+
+> เกมวางแผนการรบ 1 ต่อ 1 เล่นฟรีในเบราว์เซอร์ ไม่ต้องติดตั้ง จัดทัพใน 60 วินาที แล้วทหาร AI สู้กันเองในฉาก 3D ด้วยตัวละครพิกเซล ผู้เล่นสั่งการระหว่างรบได้ เล่นกับบอต เพื่อน หรือผู้เล่นออนไลน์
+>
+> STEEL ONSLAUGHT is a free 1v1 military tactics game that runs in the browser with no install. Build an army in 60 seconds, then command AI-driven pixel soldiers in 3D battles against bots, friends or online players. The in-game interface is in Thai.
+
+- Genre: real-time tactics, auto battler, strategy
+- Platform: web browser with WebGL, on desktop, tablet and phone
+- Price: free to play, with an optional gem shop and gacha
+- Account: not needed against bots; needed for online and ranked matches
+- Content: 105 soldiers in 5 factions, 4 maps, 4 mission types, 24 rank steps
+
+## Pages
+
+- [เล่นเกม / Play](https://steel-onslaught.kunjung.workers.dev/): ตัวเกม เปิดแล้วเล่นได้ทันที
+- [เกี่ยวกับเกมและวิธีเล่น](https://steel-onslaught.kunjung.workers.dev/about): วิธีเล่น โหมด แผนที่ ภารกิจ ทหาร และคำถามที่พบบ่อย (ไทย)
+- [About the game](https://steel-onslaught.kunjung.workers.dev/en): how to play, modes, maps, missions, soldiers and FAQ (English)

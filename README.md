@@ -56,7 +56,7 @@ npx cf d1 query <id> --sql "UPDATE players SET admin = 1 WHERE name_key = 'ช�
 
 เกมขึ้นเป็น Worker ชื่อ `steel-onslaught` ตั้งค่าใน `cloudflare.config.ts`
 
-`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `admin.html`, `sw.js`, `_headers` (หัวข้อความปลอดภัย), `css/`, `js/`, `assets/sfx/` และ `assets/logo/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
+`.assetsignore` ให้อัปโหลดเฉพาะ `index.html`, `admin.html`, `about.html`, `en.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, `sw.js`, `_headers` (หัวข้อความปลอดภัย), `css/`, `js/`, `assets/sfx/`, `assets/logo/` และ `assets/shots/` ถ้าเพิ่มโฟลเดอร์ที่เกมต้องใช้ ต้องเพิ่มในไฟล์นี้ด้วย
 
 ## โครงสร้าง
 

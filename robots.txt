@@ -1,0 +1,7 @@
+# เปิดให้เครื่องมือค้นหาและผู้ช่วย AI อ่านได้ทุกหน้า ยกเว้น API
+User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /api/
+
+Sitemap: https://steel-onslaught.kunjung.workers.dev/sitemap.xml
