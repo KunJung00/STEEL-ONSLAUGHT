@@ -68,7 +68,7 @@ test('หน้าเว็บอยู่ใต้ CSP: ไม่มีสค�
 });
 test('รายการไฟล์ขึ้นเว็บ',async()=>{
  const{allowed}=await import('../tools/build.mjs'),fs=await import('node:fs'),ok=allowed(fs.readFileSync(new URL('../.assetsignore',import.meta.url),'utf8'));
- for(const f of['index.html','admin.html','js','js/sim.js','_headers','assets','assets/sfx','assets/logo','assets/shots','about.html','en.html','robots.txt','sitemap.xml','llms.txt'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
+ for(const f of['index.html','admin.html','js','js/sim.js','_headers','assets','assets/sfx','assets/logo','assets/shots','about.html','en.html','robots.txt','sitemap.xml','llms.txt','google9f62742d294df1a5.html','_redirects'])assert.ok(ok(f),f);for(const f of['worker','migrations','.git','.cloudflare','CLAUDE.md','package.json','assets/logo-src','js/.DS_Store','.env'])assert.ok(!ok(f),f);
 });
 test('ย้ายทหารจากโหมดแขก: ครั้งเดียว ไม่เกินเพดาน และไม่มีอย่างอื่นตามมา',async()=>{
  await import('../js/sim.js');await import('../js/rank-core.js');await import('../js/gacha-core.js');const C={1:10,2:6,3:3,4:1},of=(t,n)=>globalThis.UNITS.filter(u=>u.tier===t).slice(0,n).map(u=>u.name);

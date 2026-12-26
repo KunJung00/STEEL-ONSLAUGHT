@@ -841,6 +841,7 @@ XP ต่อรอบ (`GachaConfig.xp`):
 - `about.html` (`/about`) กับ `en.html` (`/en`) เป็น HTML ล้วน เพราะบอตค้นหาและ AI หลายตัวไม่รัน JavaScript จึงอ่านหน้าเกมไม่ได้ กติกาหรือจำนวนในเกมเปลี่ยนแล้วต้องแก้สองหน้านี้กับ `llms.txt` ด้วย
 - `index.html` มีคำอธิบาย canonical ข้อมูล JSON-LD (`WebSite`, `VideoGame`) และข้อความใน `noscript`
 - `robots.txt` เปิดให้ทุกบอตอ่านได้ ยกเว้น `/api/` และอนุญาตให้ใช้ในผลค้นหา (`search`) กับคำตอบของ AI (`ai-input`) ไม่ได้ระบุเรื่องการนำไปฝึกโมเดล หน้าผู้ดูแลกันด้วย `noindex` ในหน้าเอง จึงไม่ใส่ใน `robots.txt`
+- `google9f62742d294df1a5.html` ยืนยันเจ้าของเว็บกับ Google Search Console ห้ามลบ ไม่งั้นสิทธิ์หลุด `_redirects` ทำให้เปิดได้โดยไม่ถูกเด้ง
 - แก้เนื้อหาหน้าใดแล้ว ให้แก้ `lastmod` ใน `sitemap.xml`
 - เปลี่ยนโดเมนต้องแก้ URL ใน `index.html`, `about.html`, `en.html`, `robots.txt`, `sitemap.xml` และ `llms.txt`
 
@@ -849,5 +850,5 @@ XP ต่อรอบ (`GachaConfig.xp`):
 - `npm run deploy` รัน `tools/build.mjs` แล้วใช้ Cloudflare CLI (`cf deploy --prebuilt`) อัปโหลดไฟล์เกมกับโค้ดใน `worker/` เป็น Worker ชื่อ `steel-onslaught` สคริปต์นี้คัดลอกไฟล์ตรงๆ แทน Vite หรือ Wrangler ที่ `cf` ต้องใช้เมื่อ Worker มีโค้ด
 - `npm run dev` เปิดเกมกับ API และฐานข้อมูลจำลองในเครื่อง ข้อมูลอยู่ที่ `.cloudflare/state`
 - มีไฟล์ใหม่ใน `migrations/` ต้องใช้กับฐานข้อมูลจริงก่อน deploy ด้วย `npx cf d1 migrations apply <id>`
-- `.assetsignore` เป็นรายการอนุญาต อัปโหลดเฉพาะ `index.html`, `admin.html`, `about.html`, `en.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, `sw.js`, `_headers`, `css/`, `js/`, `assets/sfx/`, `assets/logo/` และ `assets/shots/`
+- `.assetsignore` เป็นรายการอนุญาต อัปโหลดเฉพาะ `index.html`, `admin.html`, `about.html`, `en.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, `google9f62742d294df1a5.html`, `_redirects`, `sw.js`, `_headers`, `css/`, `js/`, `assets/sfx/`, `assets/logo/` และ `assets/shots/`
 - เบราว์เซอร์ต้องรองรับ WebGL
