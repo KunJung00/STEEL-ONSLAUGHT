@@ -13,7 +13,7 @@ const sums=X=>X.MAPS.flatMap(m=>Object.keys(X.TYPES).map(k=>X.Versus.replay(setu
 
 const BASE=sums(X);
 /* ถ้าข้อนี้ไม่ผ่านแปลว่าผลรบเปลี่ยน ให้เพิ่ม VERSUS.rules หนึ่งเลขแล้วแก้คู่ค่านี้ เกมรุ่นเก่ากับรุ่นใหม่จะได้ไม่เข้าห้องเดียวกัน */
-const GOLD=[5,3512956608];
+const GOLD=[6,3707893623];
 test('ผลรบเปลี่ยนแล้วต้องเพิ่ม VERSUS.rules',()=>{const h=BASE.reduce((a,v)=>Math.imul(a^v,16777619)>>>0,2166136261);assert.deepEqual([X.VERSUS.rules,h],GOLD);});
 test('ผลรบไม่ขึ้นกับการปัดเศษ Math ของแต่ละเบราว์เซอร์',()=>{
  const odd=load("for(const k of['sin','cos','tan','atan2','hypot','exp','pow','log','cbrt']){const f=Math[k];Math[k]=(...a)=>f(...a)*(1+3e-15);}");assert.deepEqual([...sums(odd)],[...BASE]);
