@@ -22,7 +22,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <!-- ข้อมูลสำหรับเครื่องมือค้นหา ไม่ใช่สคริปต์ที่รัน -->
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://steel-onslaught.kunjung.workers.dev/#site","name":"STEEL ONSLAUGHT","url":"https://steel-onslaught.kunjung.workers.dev/","inLanguage":"th"},{"@type":["VideoGame","WebApplication"],"@id":"https://steel-onslaught.kunjung.workers.dev/#game","name":"STEEL ONSLAUGHT","url":"https://steel-onslaught.kunjung.workers.dev/","description":"เกมวางแผนการรบ 1 ต่อ 1 เล่นฟรีในเบราว์เซอร์ ไม่ต้องติดตั้ง จัดทัพใน 60 วินาที แล้วสั่งการทหาร AI ในฉาก 3D เล่นกับบอต เพื่อน หรือผู้เล่นออนไลน์","image":["https://steel-onslaught.kunjung.workers.dev/assets/shots/menu.jpg","https://steel-onslaught.kunjung.workers.dev/assets/shots/city.jpg"],"genre":["Real-time tactics","Auto battler","Strategy"],"applicationCategory":"GameApplication","gamePlatform":"Web browser","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"inLanguage":"th","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"THB"},"mainEntityOfPage":"https://steel-onslaught.kunjung.workers.dev/about"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://steel-onslaught.kunjung.workers.dev/#site","name":"STEEL ONSLAUGHT","url":"https://steel-onslaught.kunjung.workers.dev/","inLanguage":"th"},{"@type":["VideoGame","WebApplication"],"@id":"https://steel-onslaught.kunjung.workers.dev/#game","name":"STEEL ONSLAUGHT","url":"https://steel-onslaught.kunjung.workers.dev/","description":"เกมวางแผนการรบ 1 ต่อ 1 เล่นฟรีในเบราว์เซอร์ ไม่ต้องติดตั้ง จัดทัพใน 60 วินาที แล้วสั่งการทหาร AI ในฉาก 3D เล่นกับบอต เพื่อน หรือผู้เล่นออนไลน์","image":["https://steel-onslaught.kunjung.workers.dev/assets/shots/menu.jpg","https://steel-onslaught.kunjung.workers.dev/assets/shots/city.jpg"],"genre":["Real-time tactics","Auto battler","Strategy"],"applicationCategory":"GameApplication","gamePlatform":"Web browser","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"inLanguage":["th","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"THB"},"mainEntityOfPage":"https://steel-onslaught.kunjung.workers.dev/about"}]}</script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/screens.css">
@@ -136,6 +136,7 @@
   <div class="brand"><img class="emblem" src="assets/logo/logo.png" alt=""><h1 class="logo">STEEL<em>ONSLAUGHT</em></h1></div>
   <div id="mtools">
    <button class="mwal" id="mcash"></button><button class="mwal" id="mgem"></button>
+   <button class="mic" id="mlang" translate="no"></button>
    <button class="mic" id="minbox" aria-label="กล่องข้อความ" title="กล่องข้อความ"><i class="ic big" data-ic="mail"></i></button>
    <button class="mic" id="mfriends" aria-label="เพื่อนและแชต" title="เพื่อนและแชต"><i class="ic big" data-ic="heart"></i></button>
    <button class="mic" id="mchat" aria-label="ติดต่อเรา" title="ติดต่อเรา"><i class="ic big" data-ic="chat"></i></button>
@@ -298,6 +299,8 @@
 <div id="boot"><img class="bootmark" src="assets/logo/logo.png" alt=""><div class="logo">STEEL<em>ONSLAUGHT</em></div><div class="dim">กำลังเตรียมฐานทัพ…</div></div>
 <div id="fatal" hidden><div class="logo" style="font-size:3rem">STEEL<em>ONSLAUGHT</em></div><p id="fatalmsg"></p><button class="btn gold" id="fatalgo">ลองใหม่</button></div>
 
+<script src="js/en.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/three.min.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/game.js"></script>

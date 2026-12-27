@@ -4,8 +4,8 @@ const Support=(()=>{
  const C=SupportCore,root=$('helpdesk'),log=$('hlog'),chips=$('hchips'),form=$('hform'),input=$('htext'),send=$('hsend'),note=$('hnote');
  /* d = ข้อมูลล่าสุดจากเซิร์ฟเวอร์  talk = บทสนทนากับบอตรอบนี้ ไม่ส่งไปเซิร์ฟเวอร์ */
  let d=null,topic='',order=null,orders=null,talk=[],busy=false,why='',nonce='',drawn='',who=null;
- let end=false;const opened=()=>nav[nav.length-1]==='helpdesk',when=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
- const bubble=(side,name,text,foot)=>el('div','hmsg '+side,el('small','',name),el('p','',text),foot&&el('small','dim',foot));
+ let end=false;const opened=()=>nav[nav.length-1]==='helpdesk',when=t=>new Date(t).toLocaleString(I18n.locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const bubble=(side,name,text,foot)=>el('div','hmsg '+side,el('small','',name),el('p',side==='bot'?'':'raw',text),foot&&el('small','dim',foot));
  const chip=(text,fn,on)=>{const b=el('button','btn sm'+(on?' on':''),text);b.type='button';b.onclick=()=>{sfx('click');fn();};return b;};
  const bot=text=>talk.push(['bot',text]),mine=text=>talk.push(['me',text]);
 

@@ -160,3 +160,7 @@
 @media (max-width:900px) and (orientation:portrait){
  #orders{border-width:4px;border-image-width:4px}
 }
+/* ภาษาอังกฤษ: หัวข้อยาวกว่าไทย ตัดไอคอนบนมือถือ */
+@media (max-width:480px){:lang(en) #faction .phead>.ic{display:none}}
+/* ปุ่มมีป้ายอังกฤษกำกับอยู่แล้ว ภาษาอังกฤษจึงไม่ต้องแสดงซ้ำ */
+:lang(en) :is(#mnav,#actions) .btn small{display:none}

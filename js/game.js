@@ -1332,7 +1332,7 @@ function flat(geo,color,op,map=null){const m=new THREE.Mesh(geo,new THREE.MeshBa
 function gridTex(w,h){const S=8,c=document.createElement('canvas');c.width=w*S;c.height=h*S;const g=c.getContext('2d'),rows=Math.max(3,Math.round(h/6.4));g.fillStyle='#ffffff38';g.fillRect(0,0,c.width,c.height);g.strokeStyle='#ffffffd8';g.lineWidth=2;
  for(let i=1;i<5;i++){g.beginPath();g.moveTo(c.width*i/5,0);g.lineTo(c.width*i/5,c.height);g.stroke();}for(let i=1;i<rows;i++){g.beginPath();g.moveTo(0,c.height*i/rows);g.lineTo(c.width,c.height*i/rows);g.stroke();}g.lineWidth=6;g.strokeRect(1,1,c.width-2,c.height-2);return toTex(c);}
 const zoneMesh={};
-function drawLabel(s,text,col='#f3ecdd'){if(s.userData.t===text+col)return;s.userData.t=text+col;const c=s.material.map.image.getContext('2d');c.clearRect(0,0,512,96);c.font='700 52px "Chakra Petch",sans-serif';c.textAlign='center';const w=c.measureText(text).width+44;c.fillStyle='#101215d8';c.fillRect(256-w/2,14,w,68);c.fillStyle=col;c.fillRect(256-w/2,14,6,68);c.fillText(text,259,66);s.material.map.needsUpdate=true;}
+function drawLabel(s,text,col='#f3ecdd'){if(s.userData.t===text+col)return;s.userData.t=text+col;const c=s.material.map.image.getContext('2d');c.clearRect(0,0,512,96);c.font='700 52px "Chakra Petch",sans-serif';c.textAlign='center';const w=Math.min(512,c.measureText(text).width+44);c.fillStyle='#101215d8';c.fillRect(256-w/2,14,w,68);c.fillStyle=col;c.fillRect(256-w/2,14,6,68);c.fillText(text,259,66,462);s.material.map.needsUpdate=true;}
 function label(){const g=document.createElement('canvas');g.width=512;g.height=96;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(g),depthTest:false,fog:false}));s.scale.set(24,4.5,1);s.renderOrder=9;overlay.add(s);return s;}
 const zoneLabel=[label()];
 const ringTex=R=>pixTex(R*16+8,R*16+8,(x,y)=>{const c=R*8+4,d=Math.hypot(x+.5-c,y+.5-c)/8,a=Math.atan2(y-c,x-c)/6.2832*R*2.4,on=((a%1)+1)%1<.74;if(d>R+.12||d<R-1)return null;if(d>R||d<R-.86||!on)return on||d>R-.6&&d<R-.3?[60,34,20,190]:null;return d>R-.3?[255,236,150]:[255,211,77];});
@@ -2668,6 +2668,8 @@ const seg=(k,list,fn)=>el('div','opts',...list.map(([v,n])=>{const b=el('button'
 const slide=(k,min,max,unit='%')=>{const i=el('input'),o=el('span','num',SET[k]+unit);i.type='range';i.min=min;i.max=max;i.step=5;i.value=SET[k];i.setAttribute('aria-label',k);i.oninput=()=>{SET[k]=+i.value;o.textContent=i.value+unit;if(k!=='scale')save();};i.onchange=()=>{save(k==='scale');if(k==='sfx'||k==='master')sfx('switch');};return[i,o];};
 const check=(k,n,fn)=>{const i=el('input');i.type='checkbox';i.checked=SET[k];i.onchange=()=>{SET[k]=i.checked;save(true);sfx('switch');if(fn)fn();};return el('label','tog',i,n);};
 const opt=(n,...c)=>el('div','opt',el('span','',n),...c.flat());
+/* เปลี่ยนภาษาต้องโหลดหน้าใหม่ จึงให้ทำจากเมนูหลักเท่านั้น */
+const langs=()=>el('div','opts',...[['th','ไทย'],['en','English']].map(([k,n])=>{const b=el('button','btn sm raw'+(I18n.lang===k?' on':''),n);b.lang=k;b.onclick=()=>{if(k!==I18n.lang)I18n.set(k);};return b;}));
 function drawSettings(){
  $('stabs').replaceChildren(...[['gfx','กราฟิก','eye'],['snd','เสียง','sound'],['ctl','ควบคุม','camera'],['play','การเล่น','swords']].map(([k,n,ic])=>{const b=el('button','btn'+(k===setTab?' on':''),icon(ic),n);b.onclick=()=>{setTab=k;drawSettings();};return b;}));
  const key=(t,...k)=>opt(t,el('span','row',...k.map(x=>el('kbd','',x))));
@@ -2679,7 +2681,7 @@ function drawSettings(){
    key('เลื่อนกล้อง','W','A','S','D'),key('หมุนกล้อง','Q','E'),key('ซูม','+','-'),key('หน่วยก่อนหน้า / ถัดไป','B','N'),key('ติดตามหน่วย','F'),key('เป้าหมาย / ทั้งสนาม','G','V'),key('แผนที่','M'),key('พักเกม','P','Esc'),key('บุก / ตรึง / รวมยิง / คืนให้ AI','1','2','3','4'),key('การ์ดเสริม','8','9','0'),key('เลือกเพิ่ม','Shift'),
    el('b','','กล้องภาพยนตร์ (ระหว่างรบ)'),opt('เปลี่ยนมุมกล้อง',seg('ctrans',[[0,'ตัดทันที'],[.6,'เร็ว'],[1.2,'ปกติ'],[2.5,'ช้า']])),opt('ความไวการหมุน',slide('clook',40,200)),check('csmooth','เร่งและผ่อนความเร็วกล้องอย่างนุ่มนวล'),
    check('cauto','เริ่มโหมดภาพยนตร์ด้วยมุมกล้องอัตโนมัติ'),key('สลับกล้อง','C'),key('มุมกล้องอัตโนมัติ','R'),key('บิน','W','A','S','D'),key('ลง / ขึ้น','Q','E'),key('บินเร็ว','Shift'),key('ความเร็วกล้อง','[',']'),key('หันกล้อง','←','↑','↓','→'),key('โฟกัส / ติดตาม','F','T'),key('มองอิสระขณะติดตาม','L'),key('ซ่อนแผงทั้งหมด','H'),el('p','hint','ระหว่างรบ เมาส์ลากปุ่มซ้ายคลุมทหาร ลากปุ่มขวาเลื่อนกล้อง ล้อเมาส์ซูม  จอสัมผัสลากนิ้วเดียวเลื่อนกล้อง สองนิ้วซูม กดปุ่มเลือกทหารแล้วลากเพื่อคลุม')],
-  play:()=>[opt('ขนาดหน้าจอควบคุม',slide('scale',80,120)),opt('แถบเลือด',seg('hpbar',[['hurt','เมื่อบาดเจ็บ'],['all','ตลอด'],['off','ซ่อน']])),opt('บับเบิลสื่อสารตอนรบ',seg('think',[['some','เรื่องสำคัญ'],['all','ทุกคน'],['off','ซ่อน']])),opt('รูปแบบบับเบิล',seg('bubble',[['auto','อัตโนมัติ'],['icon','ไอคอน'],['text','ข้อความสั้น'],['talk','บทสนทนา']])),check('rings','แสดงวงบอกฝ่ายใต้ทหาร'),check('map','แสดงแผนที่ย่อ'),check('mapfoe','แสดงศัตรูบนแผนที่ย่อ')]
+  play:()=>[...(phase==='menu'?[opt('ภาษา',langs())]:[]),opt('ขนาดหน้าจอควบคุม',slide('scale',80,120)),opt('แถบเลือด',seg('hpbar',[['hurt','เมื่อบาดเจ็บ'],['all','ตลอด'],['off','ซ่อน']])),opt('บับเบิลสื่อสารตอนรบ',seg('think',[['some','เรื่องสำคัญ'],['all','ทุกคน'],['off','ซ่อน']])),opt('รูปแบบบับเบิล',seg('bubble',[['auto','อัตโนมัติ'],['icon','ไอคอน'],['text','ข้อความสั้น'],['talk','บทสนทนา']])),check('rings','แสดงวงบอกฝ่ายใต้ทหาร'),check('map','แสดงแผนที่ย่อ'),check('mapfoe','แสดงศัตรูบนแผนที่ย่อ')]
  }[setTab]());
 }
 
@@ -3016,7 +3018,7 @@ const SPEECH={
  AID_WAIT:{i:'wait',s:'หมอกำลังมา'},HURT:{i:'worry',s:'เจ็บ…'},SHAKEN:{i:'worry',s:'ขอตั้งสติก่อน…'},WAIT_SUPPORT:{i:'wait',s:'รอกำลังเสริม'},
  LAST_SEEN:{i:'ask',s:'หายไปไหนแล้ว',l:'เมื่อกี้ยังอยู่ตรงนั้น…'},TOLD:{i:'radio',s:'เพื่อนบอกว่าทางนั้น'},RETAKE:{i:'flag',s:'ไปยึดจุด A คืน'},
  ADVANCE:{i:'up',s:GOAL_},GO_GUARD:{i:'flag',s:m=>`ไปป้องกันจุด ${m.data.place}`},ESCORT:{i:'flag',s:'คุ้มกันรถอยู่'},ON_POINT:{i:'flag',s:'คุมจุดไว้'},GUARD:{i:'eye',s:m=>`เฝ้าจุด ${m.data.place}`},WAITING:{i:'wait',s:'รอจังหวะ'}};
-const speechText=(m,full)=>{const q=SPEECH[m.key],v=m.from.persona&&q.alt&&q.alt[m.from.persona.profile]||(full&&q.l)||q.s;return typeof v==='function'?v(m):v;};
+const speechText=(m,full)=>{const q=SPEECH[m.key],v=m.from.persona&&q.alt&&q.alt[m.from.persona.profile]||(full&&q.l)||q.s;return I18n.t(typeof v==='function'?v(m):v);};
 /* 0 = ไอคอน, 1 = ไอคอนกับข้อความสั้น, 2 = กรอบสนทนา */
 const MODES={icon:0,text:1,talk:2};
 const bubbles=(()=>{

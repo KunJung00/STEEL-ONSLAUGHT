@@ -4,7 +4,7 @@ const Social=(()=>{
  const C=SocialCore,box=$('sobody'),log=$('solog'),form=$('soform'),input=$('sotext'),send=$('sosend'),note=$('sonote'),tools=$('sotools');
  /* d = รายชื่อล่าสุดจากเซิร์ฟเวอร์  pal = ชื่อเพื่อนที่เปิดแชตอยู่ '' คือหน้ารายชื่อ  rows = ข้อความของแชตนี้ */
  let d=null,pal='',rows=null,busy=false,why='',said='',nonce='',drawn='',who=null,turn=0;
- const opened=()=>nav[nav.length-1]==='social',when=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const opened=()=>nav[nav.length-1]==='social',when=t=>new Date(t).toLocaleString(I18n.locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  const btn=(cls,ic,text,fn)=>{const b=el('button','btn sm '+cls,ic&&icon(ic),el('span','',text));b.type='button';b.onclick=()=>{sfx('click');fn();};return b;};
  const sure=(cls,ic,text,fn)=>{const b=btn(cls,ic,text,()=>{});guard(b,fn);return b;};
  const count=()=>d&&Account.name?d.incoming.length+d.friends.reduce((n,f)=>n+f.unread,0):0;
@@ -12,14 +12,14 @@ const Social=(()=>{
  /* ---------- รายชื่อ ---------- */
  const name=el('input','txt'),add=el('button','btn',icon('plus'),el('span','','ส่งคำขอ')),adder=el('form','rfriend',name,add);
  Object.assign(name,{maxLength:16,required:true,placeholder:'ชื่อผู้เล่น',autocomplete:'off'});name.setAttribute('aria-label','ชื่อผู้เล่นที่จะส่งคำขอเป็นเพื่อน');add.type='submit';
- const row=(p,sub,...kids)=>el('div','sorow',RankUI.avatar(p.look||{}),el('span','',el('b','',p.name),sub&&el('small','',sub)),...kids);
+ const row=(p,sub,...kids)=>el('div','sorow',RankUI.avatar(p.look||{}),el('span','',el('b','raw',p.name),sub&&el('small','',sub)),...kids);
  const group=(title,list)=>list.length?[el('h3','',title),...list]:[];
  function list(){
   if(!Account.name)return[el('div','rempty',icon('chat','big'),el('p','',Account.can?'เข้าสู่ระบบเพื่อเพิ่มเพื่อนและแชต':'เปิดเกมจากเว็บเพื่อเพิ่มเพื่อนและแชต'),Account.can&&btn('gold','star','เข้าสู่ระบบหรือสมัคร',()=>AccountUI.open()))];
   const msg=el('p',why?'bad':'hint',why||said);msg.setAttribute('role','status');if(!d)return[adder,msg,why?btn('','rr','ลองใหม่',refresh):el('p','hint','กำลังโหลด…')];
   return[adder,msg,
    ...group(`คำขอเป็นเพื่อน ${d.incoming.length}`,d.incoming.map(p=>row(p,'อยากเป็นเพื่อนกับคุณ',btn('gold','check','รับ',()=>act('accept',p.name)),btn('','x','ไม่รับ',()=>act('decline',p.name))))),
-   ...group(`เพื่อน ${d.friends.length} / ${C.FRIENDS}`,d.friends.map(p=>{const b=el('button','sorow'+(p.unread?' hot':''),RankUI.avatar(p.look),el('span','',el('b','',p.name),el('small','',p.unread?`ข้อความใหม่ ${p.unread}`:'แตะเพื่อแชต')),icon('chat'));b.type='button';b.onclick=()=>chat(p.name);return b;})),
+   ...group(`เพื่อน ${d.friends.length} / ${C.FRIENDS}`,d.friends.map(p=>{const b=el('button','sorow'+(p.unread?' hot':''),RankUI.avatar(p.look),el('span','',el('b','raw',p.name),el('small','',p.unread?`ข้อความใหม่ ${p.unread}`:'แตะเพื่อแชต')),icon('chat'));b.type='button';b.onclick=()=>chat(p.name);return b;})),
    ...(d.friends.length||d.incoming.length?[]:[el('div','rempty',icon('chat','big'),el('p','','ยังไม่มีเพื่อน ใส่ชื่อผู้เล่นด้านบนเพื่อส่งคำขอ อีกฝ่ายกดรับแล้วจึงแชตกันได้'))]),
    ...group('คำขอที่ส่งไป รออีกฝ่ายรับ',d.outgoing.map(n=>row({name:n},'',btn('','x','ยกเลิก',()=>act('cancel',n))))),
    ...group('คนที่บล็อก',d.blocks.map(n=>row({name:n},'',btn('','','ยกเลิกบล็อก',()=>act('unblock',n)))))];
@@ -62,11 +62,11 @@ const Social=(()=>{
  }
 
  function draw(){
-  const on=!!pal&&!!Account.name;$('sotitle').textContent=on?pal:'เพื่อน';for(const e of[log,form,$('sofoot'),tools])e.hidden=!on;box.hidden=on;
+  const on=!!pal&&!!Account.name;$('sotitle').translate=!on;$('sotitle').textContent=on?pal:'เพื่อน';for(const e of[log,form,$('sofoot'),tools])e.hidden=!on;box.hidden=on;
   if(!on){drawn='';const top=box.scrollTop,typing=document.activeElement===name;box.replaceChildren(...list().filter(Boolean));box.scrollTop=top;if(typing)name.focus({preventScroll:true});return;}
   const key=pal+JSON.stringify([rows&&rows.length,rows&&rows.length&&rows[rows.length-1].id,!!why]);
   if(key!==drawn){
-   if(!drawn)drawTools();drawn=key;log.replaceChildren(...(rows?rows.length?rows.map(m=>el('div','hmsg '+(m.mine?'me':'bot'),el('small','',m.mine?'คุณ':pal),el('p','',m.text),el('small','dim',when(m.at)))):[el('p','hint',`ยังไม่มีข้อความ เริ่มคุยกับ ${pal} ได้เลย`)]:why?[btn('','rr','ลองใหม่',load_)]:[el('p','hint','กำลังโหลด…')]));log.scrollTop=log.scrollHeight;
+   if(!drawn)drawTools();drawn=key;log.replaceChildren(...(rows?rows.length?rows.map(m=>el('div','hmsg '+(m.mine?'me':'bot'),el('small','',m.mine?'คุณ':pal),el('p','raw',m.text),el('small','dim',when(m.at)))):[el('p','hint',`ยังไม่มีข้อความ เริ่มคุยกับ ${pal} ได้เลย`)]:why?[btn('','rr','ลองใหม่',load_)]:[el('p','hint','กำลังโหลด…')]));log.scrollTop=log.scrollHeight;
   }
   note.textContent=why;note.className=why?'bad':'hint';send.disabled=busy||!rows||!input.value.trim();$('socount').textContent=input.value.length>C.MAX*.8?`${input.value.length} / ${C.MAX}`:'';
  }

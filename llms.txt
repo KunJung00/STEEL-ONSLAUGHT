@@ -2,7 +2,7 @@
 
 > เกมวางแผนการรบ 1 ต่อ 1 เล่นฟรีในเบราว์เซอร์ ไม่ต้องติดตั้ง จัดทัพใน 60 วินาที แล้วทหาร AI สู้กันเองในฉาก 3D ด้วยตัวละครพิกเซล ผู้เล่นสั่งการระหว่างรบได้ เล่นกับบอต เพื่อน หรือผู้เล่นออนไลน์
 >
-> STEEL ONSLAUGHT is a free 1v1 military tactics game that runs in the browser with no install. Build an army in 60 seconds, then command AI-driven pixel soldiers in 3D battles against bots, friends or online players. The in-game interface is in Thai.
+> STEEL ONSLAUGHT is a free 1v1 military tactics game that runs in the browser with no install. Build an army in 60 seconds, then command AI-driven pixel soldiers in 3D battles against bots, friends or online players. The game is playable in English and Thai.
 
 - Genre: real-time tactics, auto battler, strategy
 - Platform: web browser with WebGL, on desktop, tablet and phone

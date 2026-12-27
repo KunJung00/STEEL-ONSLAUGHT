@@ -26,7 +26,7 @@ const AccountUI=(()=>{
  /* ---------- กู้บัญชีเมื่อทำทั้งรหัสผ่านและรหัสกู้คืนหาย ---------- */
  function proof(){const t=el('textarea','txt');Object.assign(t,{name:'proof',required:true,maxLength:SocialCore.RECOVER.MAX,rows:5});return el('label','fld','ข้อมูลที่ยืนยันว่าเป็นบัญชีของคุณ',t,el('small','dim','เช่น '+SocialCore.ASK.join(', ')));}
  const R=(()=>{
-  const C=SocialCore.RECOVER,time=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});let open=[],me=null,last=null;
+  const C=SocialCore.RECOVER,time=t=>new Date(t).toLocaleString(I18n.locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});let open=[],me=null,last=null;
   const about=`ทีมงานตรวจข้อมูลก่อน เมื่ออนุมัติแล้วต้องรออีก ${C.HOLD} ชั่วโมง รหัสผ่านใหม่จึงมีผล ระหว่างนั้นเครื่องที่ยังล็อกอินบัญชีนี้อยู่เห็นคำเตือนและยกเลิกได้ ห้ามใส่รหัสผ่านเดิมหรือเลขบัตร`;
   async function ask(name,v){twice(v);const p=SocialCore.tidy(v.proof),bad=SocialCore.badProof(p);if(bad)throw new Error(bad);store('rescue',await Account.rescue.ask(name,v.pass,p));last={status:'wait'};view='track';refresh();}
   const SAY={wait:['รอทีมงานตรวจ',()=>'กลับมาดูผลที่หน้านี้ได้'],approved:['อนุมัติแล้ว',d=>`รหัสผ่านใหม่มีผลได้ตั้งแต่ ${time(d.ready)} ถึงเวลาแล้วกดตรวจสถานะอีกครั้ง`],rejected:['ไม่อนุมัติ',d=>`เหตุผล: ${d.note} ส่งคำขอใหม่พร้อมข้อมูลเพิ่มได้`],cancelled:['ถูกยกเลิก',()=>'มีคนที่เข้าบัญชีนี้ได้ยกเลิกคำขอ'],expired:['หมดอายุ',()=>'ส่งคำขอใหม่ได้'],done:['เปลี่ยนรหัสผ่านแล้ว',()=>'เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย']};

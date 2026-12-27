@@ -73,13 +73,14 @@ const Menu=(()=>{
  const SHEET={
   inbox(){const L=mail();return L.length?L.map(m=>line(m.ic,m.t,m.d,m.a,m.f,m.hot)):[el('div','rempty',icon('mail','big'),el('p','','ไม่มีข้อความใหม่'))];},
   cal(){
-   const now=Date.now(),E=GachaCore.eventAt(now),n=Account.state().rank.season,when=t=>new Date(t).toLocaleString('th-TH',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+` · อีก ${left(t-now)}`;
+   const now=Date.now(),E=GachaCore.eventAt(now),n=Account.state().rank.season,when=t=>new Date(t).toLocaleString(I18n.locale,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+` · อีก ${left(t-now)}`;
    return[{t:dayEnd(),ic:'task',n:'ภารกิจประจำวันเริ่มใหม่',f:()=>GachaScreen.open('mission')},{t:E.ends,ic:'map',n:`อีเวนต์ XP ×${GachaConfig.event.xp} ที่${mapOf(E.map).th}จบ ต่อด้วย${mapOf(GachaCore.eventAt(E.ends).map).th}`,f:()=>K.event.e.onclick()},
     ...banner().map(b=>({t:b.ends,ic:'box',n:`ตู้ ${b.b.name.join(' ')} เปลี่ยนทหารเด่น`,f:()=>GachaScreen.open()})),{t:GachaCore.passEnds(Account.state().pass.season),ic:'star',n:'จบรอบ Battle Pass',f:()=>Pass.open()},{t:RankCore.endsAt(n),ic:'star',n:`จบแรงค์ฤดูกาล ${n}`,f:()=>RankUI.open('season')}].sort((a,b)=>a.t-b.t).map(x=>line(x.ic,x.n,when(x.t),'ดู',x.f));
   },
   more:()=>[line('star','บัญชีผู้เล่น',Account.name?`เข้าสู่ระบบเป็น ${Account.name}`:'เข้าสู่ระบบ สมัคร หรือเปลี่ยนรูป','',()=>AccountUI.open()),line('chat','เพื่อนและแชต',Social.count()?`มีเรื่องใหม่ ${Social.count()} รายการ`:'ส่งคำขอเป็นเพื่อนและคุยกัน','',()=>Social.open(),Social.count()>0),line('gem','เติมเพชร','เลือกแพ็ก จ้างทหาร และดูประวัติการซื้อ','',()=>TopUpShop.open()),line('chat','ติดต่อเรา','แจ้งปัญหาหรือเสนอแนะ แล้วรอคำตอบในแชต','',()=>Support.open(),Support.unread()>0),line('cal','ปฏิทินกิจกรรม','ภารกิจ อีเวนต์ ตู้กาชา และฤดูกาล','',()=>show('cal','cal','ปฏิทินกิจกรรม')),line('list','ประวัติการรบ','ทุกโหมดที่เล่นบนเครื่องนี้','',()=>{drawHistory();open_('history');}),line('info','ฝึกเล่น','มีคนพาเล่นทีละขั้น','',()=>Tutorial.start()),line('eye','คู่มือ','กติกา สูตรจัดทัพ และการควบคุม','',()=>openGuide()),
    line(SET.muted?'mute':'sound',SET.muted?'เปิดเสียง':'ปิดเสียง','เสียงทั้งหมดในเกม','',()=>{SET.muted=!SET.muted;save();if(!SET.muted)sfx('switch');show('more','menu','เมนูเพิ่มเติม');})]
  };
+ {const b=$('mlang'),k=I18n.lang==='en'?'th':'en',n=k==='en'?'Switch to English':'เปลี่ยนเป็นภาษาไทย';b.textContent=k==='en'?'EN':'ไทย';b.lang=k;b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>I18n.set(k);}
  $('minbox').onclick=()=>{show('inbox','mail','กล่องข้อความ');store('notice',Live.site.notice);times();};$('mchat').onclick=()=>Support.open();$('mfriends').onclick=()=>Social.open();$('mcal').onclick=()=>show('cal','cal','ปฏิทินกิจกรรม');$('mmore').onclick=()=>show('more','menu','เมนูเพิ่มเติม');
 
  /* แถบทองตามปุ่มที่ชี้หรือโฟกัส */

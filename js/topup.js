@@ -74,7 +74,7 @@ const TopUpShop=(()=>{
  /* info = ข้อมูลร้านจากเซิร์ฟเวอร์  null = ยังไม่ได้ถามหรือถามไม่ได้ */
  let tab='home',info=null,why='',pick=C.packs[0],page=0,rows=null,tier=5,run=0,flow='',busy=false,before=null,dlgBack=null,hint=0;
  const btn=(cls,text,fn,ic)=>{const b=el('button','btn '+cls,ic&&icon(ic),el('span','',text));b.type='button';b.onclick=fn;return b;};
- const when=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const when=t=>new Date(t).toLocaleString(I18n.locale,{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
  /* ---------- แถบบน ---------- */
  const CurrencyHeader=(()=>{
@@ -174,7 +174,7 @@ const TopUpShop=(()=>{
  const pinKey=v=>loginKey('guardian:'+Account.name,v);
  function askBirth(next){
   const y=new Date().getFullYear(),sel=(n,L)=>{const s=el('select','txt',el('option','',n));s.firstChild.value='';s.required=true;for(const[v,t]of L)s.append(Object.assign(el('option','',t),{value:v}));s.setAttribute('aria-label',n);return s;},
-   m=sel('เดือน',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('th-TH',{month:'long'})])),yy=sel('ปี พ.ศ.',Array.from({length:100},(_,i)=>[y-i,String(y-i+543)]));
+   m=sel('เดือน',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString(I18n.locale,{month:'long'})])),yy=sel('ปี พ.ศ.',Array.from({length:100},(_,i)=>[y-i,String(I18n.lang==='en'?y-i:y-i+543)]));
   modal('เดือนเกิดของผู้เล่น',[el('p','','ใช้กำหนดวงเงินและการอนุมัติของผู้ปกครองเท่านั้น บอกได้ครั้งเดียว แก้ภายหลังต้องแจ้งทีมงานที่ปุ่มติดต่อเรา'),el('div','ttwo',m,yy)],'บันทึก',async()=>{await TransactionService.buyer(`${yy.value}-${m.value}`);shut();await refresh();return info?.buyer?.stage==='child'?()=>go('limits'):next;});
  }
  function askGuardian(next){

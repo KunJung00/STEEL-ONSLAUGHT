@@ -82,7 +82,7 @@ function SummonHistory(s){
  if(!s.hist.length)return[el('p','dim','ยังไม่เคยสุ่ม ผลทุกครั้งจะบันทึกไว้ที่นี่')];
  const tb=el('table','ghist'),h=tb.insertRow();for(const n of['ทหาร','ระดับ','ตู้','เมื่อ'])h.append(el('th','',n));
  for(const x of s.hist){const u=GachaCore.unit(x.n),b=GachaCore.banner(x.b),r=tb.insertRow(),c=v=>{const d=r.insertCell();d.append(v);return d;};tierStyle(r,u.tier);delete r.dataset.bg;delete r.dataset.fx;
-  c(el('b','',u.name)).append(el('small','',`${u.kind}${x.dup?' · ซ้ำ':' · ใหม่'}`));c(GachaUI.stars(u.tier));c(b?b.name[0]:'-');c(new Date(x.at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})).className='dim';}
+  c(el('b','',u.name)).append(el('small','',`${u.kind}${x.dup?' · ซ้ำ':' · ใหม่'}`));c(GachaUI.stars(u.tier));c(b?b.name[0]:'-');c(new Date(x.at).toLocaleString(I18n.locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})).className='dim';}
  return[el('p','dim',`สุ่มทั้งหมด ${GachaUI.fmt(s.pulls)} ครั้ง แสดง ${s.hist.length} ครั้งล่าสุด`),tb];
 }
 
@@ -137,7 +137,7 @@ const GachaScreen=(()=>{
  /* ปุ่มสุ่ม */
  const sound=cut('mini sq',()=>{SET.muted=!SET.muted;save();soundIcon();if(!SET.muted)sfx('switch');},icon('sound')),soundIcon=()=>{setIcon(sound.firstChild,SET.muted?'mute':'sound');sound.setAttribute('aria-label',SET.muted?'เปิดเสียง':'ปิดเสียง');sound.setAttribute('aria-pressed',SET.muted);};
  const optB=cut('mini sq',()=>options(),icon('gear'));optB.setAttribute('aria-label','ตั้งค่าภาพเคลื่อนไหว');
- const pull=(n,cls)=>{const p=el('span','gcost'),b=cut('pull '+cls,()=>ui.ctl.ask(n),el('span','','สุ่ม ',el('em','',String(n)),' ครั้ง'),p),off=Math.round((1-C.cost[n]/n)*100),w=el('div','gpullw',b,off>0&&el('b','goff',`ลด ${off}%`));w.n=n;w.p=p;return w;};
+ const pull=(n,cls)=>{const p=el('span','gcost'),b=cut('pull '+cls,()=>ui.ctl.ask(n),el('span','',I18n.lang==='en'?'Pull ':'สุ่ม ',el('em','',String(n)),I18n.lang==='en'?'×':' ครั้ง'),p),off=Math.round((1-C.cost[n]/n)*100),w=el('div','gpullw',b,off>0&&el('b','goff',`ลด ${off}%`));w.n=n;w.p=p;return w;};
  const pulls=[pull(1,'steel'),pull(10,'gold')];
  const act=el('div','gact',el('div','gsub',sound,optB,cut('mini',()=>dialog('ประวัติการสุ่ม',SummonHistory(GachaService.state())),icon('list'),el('span','','ประวัติ')),cut('mini',()=>details(),icon('search'),el('span','','ดูรายละเอียด'))),el('div','gpulls',...pulls));
  const page=el('section','gpage scroll');

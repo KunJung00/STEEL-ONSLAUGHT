@@ -8,7 +8,7 @@ const RankUI=(()=>{
  const mine=()=>Account.state().rank,now=()=>Date.now(),signed=n=>(n>0?'+':n<0?'−':'±')+Math.abs(n);
  const stepOf=r=>RankCore.placed(r)?RankCore.of(r.rp):null;
  const colors=(e,c)=>{c.forEach((v,i)=>e.style.setProperty('--r'+(i+1),v));return e;};
- const day=t=>new Date(t).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}),mmss=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+ const day=t=>new Date(t).toLocaleDateString(I18n.locale,{day:'numeric',month:'short',year:'2-digit'}),mmss=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
  const left=ms=>{const m=Math.max(0,Math.floor(ms/6e4)),d=m/1440|0,h=(m/60|0)%24;return d?`${d} วัน ${h} ชม.`:h?`${h} ชม. ${m%60} นาที`:`${m%60} นาที`;};
  const divIn=id=>{const t=GachaCore.passTone(id);if(t)return{c:t};const m=/-(\d+)$/.exec(id||'');return m&&C.divisions[+m[1]]?C.divisions[+m[1]]:null;};
 
@@ -106,7 +106,7 @@ const RankUI=(()=>{
  function boardRows(d,go){
   if(place===null&&d.region)place=d.region;
   if(!d.rows.length)return[empty('list',scope==='friends'?'เพื่อนยังไม่มีใครขึ้นตาราง':'ยังไม่มีใครจัดอันดับครบในฤดูกาลนี้')];
-  const row=p=>{const k=RankCore.of(p.rp),n=p.wins+p.losses,e=el('div','rrow'+(p.me?' me':'')+(p.place<4?' p'+p.place:''),el('b','num rpl',String(p.place)),avatar(p.look),el('span','rwho',el('b','',p.name),el('small','',k.n)),emblem(k.i,'sm',p.look),el('span','num rpt',fmt(p.rp),el('small','','RP')),el('span','num rwr',n?Math.round(p.wins/n*100)+'%':'–'));if(divIn(p.look&&p.look.banner)){colors(e,divIn(p.look.banner).c);e.classList.add('flagged');}return e;};
+  const row=p=>{const k=RankCore.of(p.rp),n=p.wins+p.losses,e=el('div','rrow'+(p.me?' me':'')+(p.place<4?' p'+p.place:''),el('b','num rpl',String(p.place)),avatar(p.look),el('span','rwho',el('b','raw',p.name),el('small','',k.n)),emblem(k.i,'sm',p.look),el('span','num rpt',fmt(p.rp),el('small','','RP')),el('span','num rwr',n?Math.round(p.wins/n*100)+'%':'–'));if(divIn(p.look&&p.look.banner)){colors(e,divIn(p.look.banner).c);e.classList.add('flagged');}return e;};
   const out=[el('div','rrow head',el('span','','#'),el('span'),el('span','','ผู้เล่น'),el('span'),el('span','','RP'),el('span','','ชนะ')),...d.rows.map(row)];if(go){const p=pager(d,go);if(p)out.push(p);
    if(d.me&&!d.rows.some(x=>x.me))out.unshift(el('div','rmine',`คุณอยู่อันดับ ${fmt(d.me.place)} · ${fmt(d.me.rp)} RP`,btn('sm','select','ไปที่อันดับของฉัน',()=>go(d.me.page))));}
   return out;
@@ -114,7 +114,7 @@ const RankUI=(()=>{
  /* เพิ่มและจัดการเพื่อนอยู่ใน js/social.js */
  const friends=()=>el('div','rregion',el('p','hint','อันดับของคุณกับเพื่อนที่รับคำขอกันแล้ว'),btn('sm','plus','เพิ่มและดูเพื่อน',()=>Social.open()));
  const RESULT={win:['ชนะ','win'],loss:['แพ้','loss'],draw:['เสมอ','draw']};
- function game(g){const[n,c]=RESULT[g.result]||RESULT.draw,m=MAPS.find(m=>m.id===g.map);return el('div','rgame '+c,el('b','rres',n),el('span','rwho',el('b','',g.foe||'ผู้เล่นที่ลบบัญชีแล้ว'),el('small','',`${g.team==='mix'?'ผสม':g.team} · ${m?m.th:'-'} · ${mmss(g.secs)}`)),el('span','num rdelta',g.placing?'จัดอันดับ':`${signed(g.delta)} RP`),el('small','dim',new Date(g.at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));}
+ function game(g){const[n,c]=RESULT[g.result]||RESULT.draw,m=MAPS.find(m=>m.id===g.map);return el('div','rgame '+c,el('b','rres',n),el('span','rwho',el('b','',g.foe||'ผู้เล่นที่ลบบัญชีแล้ว'),el('small','',`${g.team==='mix'?'ผสม':g.team} · ${m?m.th:'-'} · ${mmss(g.secs)}`)),el('span','num rdelta',g.placing?'จัดอันดับ':`${signed(g.delta)} RP`),el('small','dim',new Date(g.at).toLocaleString(I18n.locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));}
 
  /* ---------- หน้าจอ ---------- */
  $('rtabs').replaceChildren(...TABS.map(([k,n,ic])=>{const b=btn('',ic,n,()=>{if(tab===k)return;tab=k;page=0;sfx('click');draw();});b.dataset.k=k;return b;}));
