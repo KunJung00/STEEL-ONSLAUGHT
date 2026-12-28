@@ -6,7 +6,7 @@
 
 - Genre: real-time tactics, auto battler, strategy
 - Platform: web browser with WebGL, on desktop, tablet and phone
-- Price: free to play, with an optional gem shop and gacha
+- Price: free to play with no real-money purchases; soldiers are recruited with an in-game gacha
 - Account: not needed against bots; needed for online and ranked matches
 - Content: 105 soldiers in 5 factions, 4 maps, 4 mission types, 24 rank steps
 

@@ -31,10 +31,6 @@ test('ส่งซ้ำได้ข้อความเดียว และ�
  assert.equal((await H.get(a,'support')).rows.length,1);assert.equal((await H.get(b,'support')).rows.length,0);
  for(const p of['admin/support','admin/chat?id=1'])assert.equal((await H.get(b,p)).status,401);assert.equal((await H.post(b,'admin/chat',{id:1,last:0,text:'x'})).status,401);assert.equal((await H.get({jar:''},'support')).status,401);
 });
-test('แนบได้เฉพาะรายการเติมเพชรของตัวเอง',async()=>{
- const a=await H.player('Payer'),b=await H.player('Thief');await H.post(a,'topup/buyer',{birth:'1990-01'});const o=(await H.post(a,'topup/create',{pack:'starter',amount:99,total:100,nonce:randomUUID()})).order.id;
- assert.equal((await say(b,'ของฉัน',{topic:'topup',order:o})).status,404);const r=await say(a,'เพชรไม่เข้า',{topic:'topup',order:o});assert.equal(r.rows[0].order,o);assert.equal((await chat(a)).rows[0].order,o);
-});
 test('จำกัดจำนวน แม้ส่งพร้อมกัน',async()=>{
  const c=await H.player('Spam'),R=await Promise.all(Array.from({length:10},(_,i)=>say(c,'m'+i)));assert.equal(R.filter(r=>r.status==='wait').length,C.MINUTE);assert.equal(R.filter(r=>r.status===429).length,10-C.MINUTE);
 });
@@ -51,7 +47,6 @@ test('แจ้ง Discord ครั้งเดียวต่อเรื่�
  const wait=async n=>{for(let i=0;i<60&&sent.length<n;i++)await new Promise(r=>setTimeout(r,25));await new Promise(r=>setTimeout(r,150));return sent.length;};await wait(1e3);
  const c=await H.player('SecretName');sent=[];await say(c,'ความลับ @everyone');await say(c,'พิมพ์ต่อ');assert.equal(await wait(1),1);
  assert.equal(sent[0].content,'🟡 เกมมีปัญหา');const e=sent[0].embeds[0];assert.match(e.description,/\/admin#chat-\d+\)$/);assert.equal(e.fields[0].value,'`SecretName`');assert.ok(!/ความลับ|พิมพ์ต่อ|everyone/.test(JSON.stringify(sent)));assert.deepEqual(sent[0].allowed_mentions,{parse:[]});
- await say(c,'เรื่องเงิน',{topic:'topup'});assert.equal(await wait(2),2);assert.match(sent[1].content,/^🔴 ด่วน/);await say(c,'อีกที',{topic:'topup'});assert.equal(await wait(2),2);sent.pop();
  await answer(c,{text:'ตอบ'});await say(c,'กลับมาอีก');assert.equal(await wait(2),2);
  code=500;const d=await H.player('Down');assert.equal((await say(d,'ยังส่งได้')).rows.length,1);assert.equal((await H.post(boss,'admin/notify',{})).code,'discord');code=204;assert.equal((await H.post(boss,'admin/notify',{})).status,200);
  assert.equal((await H.post(c,'admin/notify',{})).status,401);

@@ -12,7 +12,7 @@ const HOURS = 8, DAY = 864e5, TH = 7 * 36e5, PAGE = 20, CUR = ['gem', 'ticket', 
 const SORT = { new: 'id DESC', old: 'id', gem: 'gem DESC, id', cash: 'cash DESC, id', battles: 'battles DESC, id', rp: 'rp DESC, id' };
 const at = (k, as = k.split('.').pop()) => `json_extract(state, '$.${k}') AS ${as}`;
 
-export const admin = ({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf, recheck }) => {
+export const admin = ({ Fail, json, body, credentials, checkPass, openSession, limit, tokenOf, sha, pageOf }) => {
   async function boss(req, env) {
     const t = tokenOf(req), row = t && await env.DB.prepare('SELECT p.id, p.name, s.admin_until FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token = ?1 AND s.expires_at > ?2 AND s.admin_until > ?2 AND p.admin = 1 AND p.banned_at = 0').bind(await sha(t), Date.now()).first();
     if (!row) throw new Fail(401, 'admin', 'กรุณาเข้าสู่ระบบผู้ดูแล');
@@ -69,16 +69,14 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
     },
     async 'GET admin/player'(req, env) {
       await boss(req, env); const id = idOf(new URL(req.url).searchParams.get('id'));
-      const [p, on, games, logs, topups, buyer] = await env.DB.batch([
+      const [p, on, games, logs] = await env.DB.batch([
         env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id),
         env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE player_id = ? AND expires_at > ?').bind(id, Date.now()),
         env.DB.prepare('SELECT m.at, m.result, m.secs, m.delta, m.placing, m.team, m.map, f.name AS foe FROM matches m LEFT JOIN players f ON f.id = m.foe_id WHERE m.player_id = ? ORDER BY m.id DESC LIMIT 10').bind(id),
-        env.DB.prepare(`${LOG} WHERE l.target_id = ? ORDER BY l.id DESC LIMIT 10`).bind(id),
-        env.DB.prepare('SELECT id, at, name, gem, bonus, amount, currency, provider, live, status FROM purchases WHERE player_id = ? ORDER BY at DESC LIMIT 20').bind(id),
-        env.DB.prepare('SELECT birth, guard IS NOT NULL AS guardian, cap FROM buyers WHERE player_id = ?').bind(id)
+        env.DB.prepare(`${LOG} WHERE l.target_id = ? ORDER BY l.id DESC LIMIT 10`).bind(id)
       ]), row = p.results[0]; if (!row) throw new Fail(404, 'player', 'ไม่พบผู้เล่นคนนี้');
       const day = JSON.parse(row.state).daily?.day || '', s = parse(row);
-      return json({ id, name: row.name, admin: row.admin, banned_at: row.banned_at, ban_note: row.ban_note, created_at: row.created_at, day, devices: on.results[0].n, games: games.results, log: entries(logs), topups: topups.results, buyer: buyer.results[0] || null, gemPaid: s.gemPaid,
+      return json({ id, name: row.name, admin: row.admin, banned_at: row.banned_at, ban_note: row.ban_note, created_at: row.created_at, day, devices: on.results[0].n, games: games.results, log: entries(logs),
         gem: s.gem, ticket: s.ticket, token: s.token, cash: s.cash, lv: K.levelOf(s.xp).lv, xp: s.xp, pulls: s.pulls, battles: s.battles, owned: Object.keys(s.owned).length, rank: { rp: s.rank.rp, i: R.placed(s.rank) ? R.of(s.rank.rp).i : -1, n: s.rank.n, w: s.rank.w, l: s.rank.l, d: s.rank.d } });
     },
     /* grant = เพิ่มหรือหักยอด, ban / unban = ระงับหรือยกเลิก, kick = ให้ทุกเครื่องออกจากระบบ */
@@ -88,7 +86,7 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
       if (b.action === 'grant') {
         const n = b.amount, cur = b.cur, note = noteOf(b);
         if (!CUR.includes(cur) || !Number.isInteger(n) || !n || Math.abs(n) > MOST) throw new Fail(400, 'amount', `ใส่จำนวนเต็ม ไม่เกิน ${MOST.toLocaleString('en-US')} ต่อครั้ง ติดลบคือหักออก`);
-        await change(env, id, s => { if (s[cur] + n < 0) throw new Fail(409, 'amount', 'หักเกินยอดที่ผู้เล่นมี'); s[cur] += n; s.gemPaid = Math.min(s.gemPaid, s.gem); return s[cur]; }, undefined, left => [log(env, me, 'grant', id, { cur, amount: n, left, note })]);
+        await change(env, id, s => { if (s[cur] + n < 0) throw new Fail(409, 'amount', 'หักเกินยอดที่ผู้เล่นมี'); s[cur] += n; return s[cur]; }, undefined, left => [log(env, me, 'grant', id, { cur, amount: n, left, note })]);
         return json({});
       }
       if (b.action === 'ban') {
@@ -99,22 +97,11 @@ export const admin = ({ Fail, json, body, credentials, checkPass, openSession, l
         ]);
         if (!r.meta.changes) throw new Fail(409, 'done', 'บัญชีนี้ถูกระงับอยู่แล้ว'); return json({});
       }
-      /* ใส่เดือนเกิดผิดหรือผู้ปกครองลืมรหัส: ล้างแล้วให้ผู้เล่นตั้งใหม่ วงเงินที่ใช้ไปในเดือนนี้ยังนับต่อ */
-      if (b.action === 'buyer') {
-        const note = noteOf(b), [r] = await env.DB.batch([env.DB.prepare('DELETE FROM buyers WHERE player_id = ?').bind(id), log(env, me, 'buyer', id, { note })]);
-        if (!r.meta.changes) throw new Fail(409, 'done', 'ผู้เล่นคนนี้ยังไม่ได้บอกอายุ'); return json({});
-      }
       if (b.action !== 'unban' && b.action !== 'kick') throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
       const [r] = await env.DB.batch([
         env.DB.prepare(b.action === 'kick' ? 'DELETE FROM sessions WHERE player_id = ?' : "UPDATE players SET banned_at = 0, ban_note = '' WHERE id = ? AND banned_at > 0").bind(id), log(env, me, b.action, id, {})
       ]);
       if (!r.meta.changes) throw new Fail(409, 'done', b.action === 'kick' ? 'บัญชีนี้ไม่ได้ล็อกอินอยู่ที่เครื่องไหน' : 'บัญชีนี้ไม่ได้ถูกระงับ'); return json({});
-    },
-
-    /* ตรวจคำสั่งซื้อกับผู้ให้บริการอีกครั้งและส่งเพชรที่ค้าง ผู้ดูแลสั่งให้เพชรเข้าโดยไม่มีการจ่ายเงินที่ยืนยันแล้วไม่ได้ */
-    async 'POST admin/topup'(req, env) {
-      await boss(req, env); const b = await body(req), o = await env.DB.prepare('SELECT * FROM purchases WHERE id = ?').bind(String(b.id)).first(); if (!o) throw new Fail(404, 'order', 'ไม่พบรายการนี้');
-      return json({ status: (await recheck(env, o, 'admin')).status });
     },
 
     /* แชตติดต่อเรา: รายชื่อเรื่อง รอนานสุดขึ้นก่อน */

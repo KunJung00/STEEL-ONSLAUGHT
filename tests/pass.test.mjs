@@ -21,8 +21,8 @@ test('รับรวดเดียวทุกขั้น รับซ้ำ�
  code(()=>act(s,'passclaim'),'nopass');assert.deepEqual(s.pass.own,[]);const w=wallet(s);act(s,'passbuy');code(()=>act(s,'passbuy'),'pass');act(s,'passclaim');assert.deepEqual(wallet(s),[w[0],w[1]-P.gem,w[2],w[3]]);
  assert.deepEqual([s.pass.own,s.pass.due],[['frame-p1'],{2:2,3:1}]);act(s,'look',{frame:'frame-p1'});assert.equal(K.clean(s).look.frame,'frame-p1');code(()=>act(s,'look',{banner:'banner-p1'}),'look');code(()=>act(s,'look',{banner:'frame-p1'}),'look');assert.ok(K.passTone('frame-p1'));assert.equal(K.passTone('frame-1'),null);
 });
-test('เพชรจากการเติมซื้อพาสได้ แต่ของที่ได้แปลงเป็นตั๋วไม่ได้',()=>{
- const u=of(4)[0],s=make({gem:P.gem,gemPaid:P.gem,ticket:0,owned:{[u.name]:1},pass:{season:1,xp:P.xp*30,free:30}}),w=wallet(s);act(s,'passbuy');assert.deepEqual([s.gem,s.gemPaid],[0,0]);act(s,'passclaim');assert.deepEqual(wallet(s),[w[0],0,0,0]);
+test('ของจากสายพรีเมียมแปลงเป็นตั๋วไม่ได้',()=>{
+ const u=of(4)[0],s=make({gem:P.gem,ticket:0,owned:{[u.name]:1},pass:{season:1,xp:P.xp*30,free:30}}),w=wallet(s);act(s,'passbuy');assert.equal(s.gem,0);act(s,'passclaim');assert.deepEqual(wallet(s),[w[0],0,0,0]);
  const r=act(s,'passpick',{name:u.name});assert.ok(r.dup);assert.equal(s.owned[u.name],2);code(()=>act(s,'sell',{name:u.name}),'spare');code(()=>act(K.clean(s),'sell',{name:u.name}),'spare');
  code(()=>act(s,'passpick',{name:u.name}),'pick');code(()=>act(s,'passpick',{name:of(5)[0].name}),'pick');code(()=>act(s,'passpick',{name:'x'}),'item');for(let i=0;i<4;i++)act(s,'passpick',{name:of(2)[i].name});for(let i=0;i<2;i++)act(s,'passpick',{name:of(3)[i].name});assert.deepEqual(s.pass.due,{});code(()=>act(make({gem:P.gem-1}),'passbuy'),'gem');
 });

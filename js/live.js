@@ -1,14 +1,12 @@
 'use strict';
 /* ค่าของเกมที่ผู้ดูแลปรับได้จากหน้า /admin โดยไม่ต้อง deploy ใช้ร่วมกันสามที่: เกม เซิร์ฟเวอร์ และหน้าผู้ดูแล ไม่แตะ DOM
-   ค่าเริ่มต้นคือค่าใน GachaConfig, RankConfig และ TopupConfig  ที่นี่บอกว่าปรับอะไรได้และในช่วงไหน แล้วเขียนทับลงในสามก้อนนั้น
+   ค่าเริ่มต้นคือค่าใน GachaConfig และ RankConfig  ที่นี่บอกว่าปรับอะไรได้และในช่วงไหน แล้วเขียนทับลงในสองก้อนนั้น
    ค่าทหาร แผนที่ และกติกาการรบปรับที่นี่ไม่ได้ เพราะเบราว์เซอร์กับเซิร์ฟเวอร์ต้องจำลองได้ตรงกัน และต้องทดสอบสมดุลก่อน */
 const Live=(()=>{
- const site={notice:'',signup:true,quick:true,ranked:true,topup:true},ROOT={site,gacha:GachaConfig,rank:RankConfig,topup:TopupConfig};
+ const site={notice:'',signup:true,quick:true,ranked:true},ROOT={site,gacha:GachaConfig,rank:RankConfig};
  const int=(p,n,min,max,unit)=>({p,n,type:'int',min,max,unit}),pct=(p,n,min=.001,max=1)=>({p,n,type:'pct',min,max,unit:'%'}),num=(p,n,min,max,unit)=>({p,n,type:'num',min,max,unit}),bool=(p,n)=>({p,n,type:'bool'}),TIERS=[1,2,3,4,5];
  const GROUPS=[
-  {id:'site',n:'ประกาศและการเปิดปิด',d:'ปิดคิวแล้ว คู่ที่กำลังรบอยู่เล่นต่อจนจบ ห้องชวนเพื่อนยังเปิดได้',f:[{p:'site.notice',n:'ประกาศในกล่องข้อความ',type:'text',max:300},bool('site.signup','เปิดรับสมัครบัญชีใหม่'),bool('site.quick','เปิดจับคู่ทั่วไป'),bool('site.ranked','เปิดแมตช์จัดอันดับ'),bool('site.topup','เปิดเติมเพชร')]},
-  {id:'topup',n:'แพ็กเติมเพชร',d:`ราคาเป็นหน่วยย่อยของ ${TopupConfig.currency} เช่น 499 คือ 4.99 รายการที่สั่งซื้อไปแล้วไม่เปลี่ยน`,f:[...TopupConfig.packs.flatMap(p=>[int(`topup.packs.${p.id}.amount`,`${p.n}: ราคา`,50,50000,'หน่วยย่อย'),int(`topup.packs.${p.id}.gem`,`${p.n}: เพชร`,1,100000),int(`topup.packs.${p.id}.bonus`,`${p.n}: โบนัส`,0,100000)]),int('topup.cap.adult','วงเงินสูงสุดต่อเดือน',0,100000,'หน่วยย่อย'),int('topup.cap.minor','วงเงินสูงสุดต่อเดือนของผู้เยาว์',0,100000,'หน่วยย่อย')]},
-  {id:'fx',n:'อัตราแลกเปลี่ยนที่แสดง',d:`ใช้แสดงราคาเทียบให้ผู้เล่นเท่านั้น ยอดที่ตัดจริงเป็น ${TopupConfig.currency} เสมอ`,f:Object.entries(TopupConfig.rates).map(([k,x])=>num(`topup.rates.${k}.r`,`1 ${TopupConfig.currency} เป็น${x.n}`,+(x.r/5).toPrecision(3),+(x.r*5).toPrecision(3),k))},
+  {id:'site',n:'ประกาศและการเปิดปิด',d:'ปิดคิวแล้ว คู่ที่กำลังรบอยู่เล่นต่อจนจบ ห้องชวนเพื่อนยังเปิดได้',f:[{p:'site.notice',n:'ประกาศในกล่องข้อความ',type:'text',max:300},bool('site.signup','เปิดรับสมัครบัญชีใหม่'),bool('site.quick','เปิดจับคู่ทั่วไป'),bool('site.ranked','เปิดแมตช์จัดอันดับ')]},
   {id:'reward',n:'รางวัลหลังรบ',d:'ได้เฉพาะแมตช์จัดอันดับและจับคู่ทั่วไป',f:[int('gacha.battle.win.gem','ชนะ: เพชร',0,5000),int('gacha.battle.win.cash','ชนะ: เงิน',0,20000),int('gacha.battle.lose.gem','แพ้: เพชร',0,5000),int('gacha.battle.lose.cash','แพ้: เงิน',0,20000),
    int('gacha.xp.win','ชนะ: XP',0,5000),int('gacha.xp.lose','แพ้: XP',0,5000),int('gacha.xp.betWin','เดิมพันแล้วชนะ: XP',0,5000),int('gacha.xp.betLose','เดิมพันแล้วแพ้: XP',0,5000),num('gacha.event.xp','ตัวคูณ XP ของแผนที่ประจำสัปดาห์',1,5,'เท่า'),int('gacha.repeat.reward','เจอคนเดิมได้รางวัลต่อวัน',1,50,'รอบ')]},
   {id:'mission',n:'รางวัลภารกิจ',d:'มีผลกับภารกิจที่ยังไม่ได้กดรับ',f:GachaConfig.missions.map(m=>int(`gacha.missions.${m.id}.${m.gem?'gem':'ticket'}`,`${m.n}: ${m.gem?'เพชร':'ตั๋ว'}`,1,m.gem?5000:100))},

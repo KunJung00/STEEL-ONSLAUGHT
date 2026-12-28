@@ -1778,7 +1778,7 @@ function inSpawn(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeigh
 const keys=new Set();
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key==='Escape'){e.preventDefault();if(Promotion.escape()||GachaScreen.escape()||TopUpShop.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(phase==='battle'&&!nav.length&&!cine.on&&(picks.size||picked||pickMode)){pickMode=false;select(null);hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
+ if(e.key==='Escape'){e.preventDefault();if(Promotion.escape()||GachaScreen.escape())return;if(!$('info').hidden)closeInfo();else if(armed){armed=null;hud();}else if(phase==='battle'&&!nav.length&&!cine.on&&(picks.size||picked||pickMode)){pickMode=false;select(null);hud();}else if(nav.length>1||nav[0]==='guide')back();else if(phase==='prep'||phase==='battle')nav.length?resume():openPause();return;}
  if(nav.length){/* เลื่อนเลือกเมนูด้วยลูกศร */
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){const L=[...document.querySelectorAll('#'+nav[nav.length-1]+' .list .btn')];if(L.length){e.preventDefault();const i=L.indexOf(document.activeElement);L[(i+(e.key==='ArrowDown'?1:L.length-1)+(i<0&&e.key==='ArrowUp'?1:0))%L.length].focus();}}
   return;}
@@ -3387,7 +3387,7 @@ function frame(now){
   if(G.over&&(!net||net.done())&&moment.done(dt)){hud();finish();}
  }
  if((slow+=dt)>.1){slow=0;hud();drawMap();drawInfo();music();ambience();drawAiDebug();if(drill)drill.step();}
- (Promotion.active()?Promotion.frame:GachaScreen.active()?GachaScreen.frame:TopUpShop.busy()?TopUpShop.frame:moment.end?d=>render(d*CMD.ui.slow,d):render)(dt);requestAnimationFrame(frame);
+ (Promotion.active()?Promotion.frame:GachaScreen.active()?GachaScreen.frame:moment.end?d=>render(d*CMD.ui.slow,d):render)(dt);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);
 $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();$('fatalmsg').textContent='การ์ดจอหยุดทำงานชั่วคราว ลองโหลดเกมใหม่';$('fatal').hidden=false;});

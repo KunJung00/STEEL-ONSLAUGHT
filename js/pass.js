@@ -35,8 +35,8 @@ const Pass=(()=>{
  function buy(s){
   const p=s.pass,ok=s.gem>=P.gem;
   return[el('h3','',`สายพรีเมียม รอบที่ ${p.season}`),el('ul','pslist',...tally(P.prem.map(([,g])=>g)).map(t=>el('li','',t))),
-   el('p','',`ใช้ได้เฉพาะรอบนี้ เหลืออีก ${RankUI.left(GachaCore.passEnds(p.season)-Date.now())} ต้องเล่นให้ถึงขั้นจึงได้ของขั้นนั้น ของในขั้นที่ผ่านมาแล้วรับย้อนหลังได้`),el('p','hint','ใช้เพชรจากการเติมก่อน แล้วจึงใช้เพชรจากการเล่น ซื้อแล้วคืนไม่ได้ ทหารที่เลือกซ้ำกับที่มีได้เพิ่มอีกใบ แต่ใบนั้นขายเป็นเหรียญไม่ได้'),
-   el('div','psprice',GachaUI.price({gem:P.gem}),el('small','dim',`มีอยู่ ${fmt(s.gem)}`)),ok?null:btn('','gem','ดูร้านเติมเพชร',()=>TopUpShop.open()),el('div','row',btn('','prev','กลับ',()=>go('list')),off(btn('gold','star',ok?'ยืนยันและปลดล็อก':'เพชรไม่พอ',()=>run('passbuy',{},()=>{view='list';return'ปลดล็อกสายพรีเมียมแล้ว';})),!ok))];
+   el('p','',`ใช้ได้เฉพาะรอบนี้ เหลืออีก ${RankUI.left(GachaCore.passEnds(p.season)-Date.now())} ต้องเล่นให้ถึงขั้นจึงได้ของขั้นนั้น ของในขั้นที่ผ่านมาแล้วรับย้อนหลังได้`),el('p','hint','ซื้อแล้วคืนไม่ได้ ทหารที่เลือกซ้ำกับที่มีได้เพิ่มอีกใบ แต่ใบนั้นขายเป็นเหรียญไม่ได้'),
+   el('div','psprice',GachaUI.price({gem:P.gem}),el('small','dim',`มีอยู่ ${fmt(s.gem)}`)),ok?null:btn('','gem','ดูวิธีหาเพชร',()=>GachaScreen.open('mission')),el('div','row',btn('','prev','กลับ',()=>go('list')),off(btn('gold','star',ok?'ยืนยันและปลดล็อก':'เพชรไม่พอ',()=>run('passbuy',{},()=>{view='list';return'ปลดล็อกสายพรีเมียมแล้ว';})),!ok))];
  }
  function pick(s,t){
   const L=UNITS.filter(u=>u.tier===t).sort((a,b)=>!!s.owned[a.name]-!!s.owned[b.name]);

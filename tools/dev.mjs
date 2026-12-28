@@ -15,8 +15,8 @@ export async function serve({port=0,persist,assets=true,limits=true,vars={}}={})
   modules:[...modules(path.resolve(root,w.entrypoint))].map(f=>({type:'ESModule',path:path.join(root,f)})),
   d1Databases:Object.fromEntries(of('d1').map(([k,b])=>[k,b.name])),
   durableObjects:Object.fromEntries(Object.entries(w.exports).filter(([,e])=>e.type==='durable-object').map(([k])=>[k,{className:k,useSQLite:true}])),
-  /* เติมเพชรในเครื่องเป็น sandbox เสมอ ใส่ STRIPE_KEY (คีย์ทดสอบ) กับ STRIPE_WEBHOOK_SECRET ในสภาพแวดล้อมเพื่อลองกับ Stripe จริง */
-  bindings:{TOPUP_MODE:'sandbox',...vars},
+  /* SANDBOX มีเฉพาะในเครื่อง ให้ส่งแจ้งเตือนเข้าเซิร์ฟเวอร์จำลองได้ */
+  bindings:{SANDBOX:'1',...vars},
   ratelimits:Object.fromEntries(of('rate-limit').map(([k,b])=>[k,{namespace_id:b.namespace,simple:limits?b.simple:{...b.simple,limit:1e6}}])),
   ...(assets?{assets:{directory:root,run_worker_first:w.assets.runWorkerFirst,routerConfig:{has_user_worker:true}}}:{})}));
  const url=await mf.ready,db=await mf.getD1Database('DB'),dir=path.join(root,'migrations');
@@ -25,6 +25,6 @@ export async function serve({port=0,persist,assets=true,limits=true,vars={}}={})
  return{mf,db,url};
 }
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
- const{url,db}=await serve({port:+(process.argv[2]||8788),persist:path.join(root,'.cloudflare/state'),vars:Object.fromEntries(['STRIPE_KEY','STRIPE_WEBHOOK_SECRET','DISCORD_WEBHOOK'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]))});console.log(`เปิด http://localhost:${url.port}  แก้ js/ css/ แล้วโหลดหน้าใหม่ได้เลย แก้ worker/ ต้องเปิดคำสั่งนี้ใหม่`);
+ const{url,db}=await serve({port:+(process.argv[2]||8788),persist:path.join(root,'.cloudflare/state'),vars:Object.fromEntries(['DISCORD_WEBHOOK'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]))});console.log(`เปิด http://localhost:${url.port}  แก้ js/ css/ แล้วโหลดหน้าใหม่ได้เลย แก้ worker/ ต้องเปิดคำสั่งนี้ใหม่`);
  const name=process.argv[3];if(name){const r=await db.prepare('UPDATE players SET admin=1 WHERE name_key=?').bind(name.normalize('NFC').toLowerCase()).run();console.log(r.meta.changes?`${name} เป็นผู้ดูแลแล้ว เปิด http://localhost:${url.port}/admin`:`ไม่พบบัญชี ${name} สมัครในเกมก่อนแล้วเปิดคำสั่งนี้ใหม่`);}
 }

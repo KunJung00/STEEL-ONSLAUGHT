@@ -20,7 +20,7 @@ const GachaConfig={
  /* ตัวซ้ำเก็บเป็นใบสำรอง duplicate = เหรียญที่ได้เมื่อขายหนึ่งใบ  exchange = ราคาแลกตามระดับ */
  duplicate:{1:2,2:5,3:15,4:60,5:200},
  exchange:{ticket:40,unit:{1:10,2:25,3:80,4:300,5:900}},
- /* จ้างทหารที่ยังไม่มีแบบเลือกคนเอง ราคาเป็นเพชรตามระดับ ไม่มีการสุ่ม เพชรจากการเติมเงินใช้ได้ที่นี่กับสายพรีเมียมของ pass เท่านั้น */
+ /* จ้างทหารที่ยังไม่มีแบบเลือกคนเอง ราคาเป็นเพชรตามระดับ ไม่มีการสุ่ม */
  hire:{1:80,2:250,3:900,4:2200,5:8000},
  /* ย้ายทหารจากโหมดแขกเข้าบัญชีได้ครั้งเดียว ไม่เกินจำนวนนี้ต่อระดับ รวมเท่ากับผลเฉลี่ยของการสุ่ม 20 ครั้งแรก
     ข้อมูลแขกแก้เองได้และเซิร์ฟเวอร์ตรวจไม่ได้ เพดานนี้ทำให้คนที่แก้ได้ไม่มากกว่าคนอื่น */
@@ -71,7 +71,7 @@ const GachaConfig={
   {id:'war10',n:'เล่นกับคนจบ 10 รอบ',key:'battles',goal:10,ticket:2}
  ],
  /* Battle Pass: รอบละ days วัน นับจาก epoch  xp = XP ต่อขั้น  mission = XP ของพาสจากภารกิจประจำวันหนึ่งข้อ (รบกับคนได้เท่ากับ XP ของรอบนั้น)
-    gem = ราคาสายพรีเมียม ใช้เพชรจากการเติมได้ ของในสายนี้จึงห้ามมีตั๋ว เพชร เงิน หรืออะไรที่แลกเป็นการสุ่มได้
+    gem = ราคาสายพรีเมียม ของในสายนี้ห้ามมีตั๋ว เพชร เงิน หรืออะไรที่แลกเป็นการสุ่มได้
     free, prem = [ขั้น, ของ]  pick = เลือกทหารระดับนั้นเองหนึ่งคน  look = ของตกแต่งประจำรอบ  tones = สีของตกแต่ง วนตามรอบ */
  pass:{days:28,levels:30,xp:250,mission:50,gem:900,
   free:Array.from({length:30},(_,i)=>[i+1,i===29?{ticket:3}:[{cash:200},{gem:60},{cash:300},{cash:200},{ticket:1}][i%5]]),
@@ -82,7 +82,7 @@ const GachaConfig={
 const GachaCore=(()=>{
  const C=GachaConfig,TIER_IDS=Object.keys(C.rates).map(Number),BY=new Map(UNITS.map(u=>[u.name,u])),DAY=864e5;
  const CUR=['gem','ticket','token','cash'],banner=id=>C.banners.find(b=>b.id===id);
- const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',topup:'เพชรจากการเติมเงินใช้สุ่มหรือซื้อตั๋วไม่ได้',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',copies:'ใส่ทหารคนเดียวกันเกินจำนวนใบที่มี',spare:'ไม่มีใบซ้ำให้ขาย',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',pass:'ปลดล็อกสายพรีเมียมของรอบนี้แล้ว',nopass:'ยังไม่มีรางวัลให้รับ',pick:'ไม่มีสิทธิ์เลือกทหารระดับนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
+ const ERR={banner:'ไม่พบตู้นี้',count:'จำนวนครั้งไม่ถูกต้อง',ticket:'ตั๋วไม่พอ',gem:'เพชรไม่พอ',token:'เหรียญแลกไม่พอ',item:'ไม่พบรายการนี้',claimed:'รับไปแล้ว',goal:'ยังทำไม่ครบ',cash:'เงินไม่พอ',full:'สัญญาเต็มแล้ว',contract:'มีทหารหมดสัญญาในกองทัพ',owned:'มีทหารที่ยังไม่ได้สะสมในกองทัพ',copies:'ใส่ทหารคนเดียวกันเกินจำนวนใบที่มี',spare:'ไม่มีใบซ้ำให้ขาย',army:'กองทัพไม่ถูกต้อง',battle:'รอบนี้บันทึกผลไม่ได้',look:'ยังไม่ปลดล็อกรายการนี้',pass:'ปลดล็อกสายพรีเมียมของรอบนี้แล้ว',nopass:'ยังไม่มีรางวัลให้รับ',pick:'ไม่มีสิทธิ์เลือกทหารระดับนี้',move:'เลือกทหารเกินจำนวนที่ย้ายได้',moved:'บัญชีนี้ย้ายทหารไปแล้ว'};
  const fail=code=>{const e=new Error(ERR[code]||code);e.code=code;throw e;};
 
  /* ---------- Battle Pass: free, paid = ขั้นสูงสุดที่รับรางวัลแล้วของแต่ละสาย  own = ของตกแต่งที่ได้ถาวร  due = สิทธิ์เลือกทหารที่ยังไม่ได้ใช้ ตามระดับ ---------- */
@@ -102,24 +102,22 @@ const GachaCore=(()=>{
  }
  /* ขึ้นรอบใหม่: ของที่ถึงขั้นแล้วแต่ยังไม่ได้กดรับเข้ากระเป๋าให้เอง */
  function passRoll(s,now){const n=passAt(now),p=s.pass;if(p.season>=n)return;if(p.season)passTake(s);s.pass={...passFresh(n),own:p.own,due:p.due};}
- /* ซื้อแล้วรับของพรีเมียมของขั้นที่ผ่านมาแล้วได้ด้วย  ใช้เพชรจากการเติมก่อนเหมือน hire */
- function passBuy(s){const p=s.pass,gem=P.gem;if(p.prem)fail('pass');if(gem>s.gem)fail('gem');s.gem-=gem;s.gemPaid=Math.max(0,s.gemPaid-gem);p.prem=1;return{gem};}
+ /* ซื้อแล้วรับของพรีเมียมของขั้นที่ผ่านมาแล้วได้ด้วย  */
+ function passBuy(s){const p=s.pass,gem=P.gem;if(p.prem)fail('pass');if(gem>s.gem)fail('gem');s.gem-=gem;p.prem=1;return{gem};}
  function passClaim(s){if(!passReady(s.pass).length)fail('nopass');return{got:passTake(s).map(([,,g])=>g)};}
- /* เลือกคนที่มีแล้วได้เพิ่มอีกใบ แต่ใบนั้นขายไม่ได้ (นับใน paid) เพชรจากการเติมจึงกลายเป็นเหรียญแลกตั๋วไม่ได้ */
+ /* เลือกคนที่มีแล้วได้เพิ่มอีกใบ แต่ใบนั้นขายไม่ได้ (นับใน paid) ของพรีเมียมจึงกลายเป็นเหรียญแลกตั๋วไม่ได้ */
  function passPick(s,name){
   const u=BY.get(name);if(!u)fail('item');const d=s.pass.due;if(!d[u.tier])fail('pick');if(!--d[u.tier])delete d[u.tier];
   const g=grant(s,u);if(g.dup)s.paid[u.name]=(s.paid[u.name]||0)+1;return{unit:u,...g};
  }
 
  /* ---------- สถานะผู้เล่น: คลังเก็บด้วยชื่อ เพราะรหัส SO- เลื่อนได้เมื่อเพิ่มทหารกลางรายการ ---------- */
- const fresh=()=>({v:1,...C.start,gemPaid:0,owned:{},paid:{},unseen:{},pity:{},cycle:{},pulls:0,battles:0,xp:0,rank:RankCore.fresh(),look:{avatar:'',frame:'',banner:'',fx:'',medal:'',region:''},contract:{},pass:passFresh(),runs:0,run:null,hist:[],once:{},daily:{day:'',n:{},got:{}}});
+ const fresh=()=>({v:1,...C.start,owned:{},paid:{},unseen:{},pity:{},cycle:{},pulls:0,battles:0,xp:0,rank:RankCore.fresh(),look:{avatar:'',frame:'',banner:'',fx:'',medal:'',region:''},contract:{},pass:passFresh(),runs:0,run:null,hist:[],once:{},daily:{day:'',n:{},got:{}}});
  const int=(v,d=0)=>Number.isSafeInteger(v)&&v>=0?v:d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
  /* ข้อมูลที่อ่านกลับมาอาจเสียหรือมาจากรุ่นอื่น ค่าที่ใช้ไม่ได้กลับเป็นค่าเริ่มต้น */
  function clean(s){
   const o=fresh();if(!s||typeof s!=='object'||s.v!==1)return o;
   for(const k of CUR)o[k]=int(s[k],o[k]);for(const k of['pulls','battles','runs'])o[k]=int(s[k]);
-  /* gemPaid = ส่วนของ gem ที่มาจากการเติมเงิน */
-  o.gemPaid=Math.min(int(s.gemPaid),o.gem);
   /* บัญชีรุ่นก่อนมีแรงค์: แต้มเดิมกับจำนวนรอบที่รบกลายเป็น XP */
   o.xp='xp'in s?int(s.xp):int(s.pts)+o.battles*C.xp.lose;o.rank=RankCore.clean(s.rank);
   for(const[k,v]of Object.entries(obj(s.owned)))if(BY.has(k)&&int(v))o.owned[k]=v;
@@ -163,19 +161,10 @@ const GachaCore=(()=>{
  }
  /* ราคาจริงของการกด n ครั้ง: ใช้ตั๋วก่อน ส่วนที่ขาดคิดเป็นเพชร */
  function quote(s,n){const need=C.cost[n];if(!need)fail('count');const ticket=Math.min(need,s.ticket),short=need-ticket;return{need,ticket,short,gem:short*C.gemPerTicket,off:Math.round((1-need/n)*100)};}
- /* ---------- เพชรจากการเติมเงิน อยู่ในยอด gem เดียวกันแต่นับแยกด้วย gemPaid ห้ามใช้กับอะไรที่สุ่ม ---------- */
- const gemFree=s=>s.gem-s.gemPaid;
- const needFree=(s,n)=>{if(n>s.gem)fail('gem');if(n>gemFree(s))fail('topup');};
- /* เรียกจาก worker/topup.js เท่านั้น ไม่อยู่ใน ACTIONS  โบนัสมาพร้อมการจ่ายเงิน จึงนับเป็นเพชรจากการเติมด้วย */
- const topup={
-  credit(s,n){s.gem+=n;s.gemPaid+=n;},
-  /* คืนเงิน: หักเพชรจากการเติมก่อน ใช้ไปแล้วจึงหักส่วนที่เหลือ ไม่ให้ติดลบ คืนจำนวนที่หักไม่ได้ */
-  debit(s,n){const take=Math.min(n,s.gem);s.gem-=take;s.gemPaid=Math.min(Math.max(0,s.gemPaid-n),s.gem);return n-take;}
- };
  function grant(s,u,unseen=true){const dup=!!s.owned[u.name];s.owned[u.name]=(s.owned[u.name]||0)+1;if(!dup&&unseen)s.unseen[u.name]=1;return{dup};}
  function summon(s,{banner:id,count:n,gems=false},now,rng){
   const b=banner(id);if(!b)fail('banner');if(!Number.isInteger(n)||!Object.hasOwn(C.cost,n))fail('count');
-  const q=quote(s,n);if(q.short&&!gems)fail('ticket');needFree(s,q.gem);
+  const q=quote(s,n);if(q.short&&!gems)fail('ticket');if(q.gem>s.gem)fail('gem');
   s.ticket-=q.ticket;s.gem-=q.gem;
   const feat=featured(b,now),P=C.pity,out=[];let best=0;
   for(let i=0;i<n;i++){
@@ -192,17 +181,17 @@ const GachaCore=(()=>{
 
  /* ---------- แพ็คเกจ แลกเปลี่ยน ภารกิจ ผลการรบ ---------- */
  function buy(s,id){
-  const p=C.packs.find(p=>p.id===id);if(!p)fail('item');if(p.daily&&s.daily.got['pack:'+id])fail('claimed');needFree(s,p.gem||0);if((p.cash||0)>s.cash)fail('cash');
+  const p=C.packs.find(p=>p.id===id);if(!p)fail('item');if(p.daily&&s.daily.got['pack:'+id])fail('claimed');if((p.gem||0)>s.gem)fail('gem');if((p.cash||0)>s.cash)fail('cash');
   s.gem-=p.gem||0;s.cash-=p.cash||0;s.ticket+=p.ticket;if(p.daily)s.daily.got['pack:'+id]=1;return{pack:p};
  }
  function exchange(s,item){
   if(item==='ticket'){if(s.token<C.exchange.ticket)fail('token');s.token-=C.exchange.ticket;s.ticket++;return{ticket:1};}
   const u=BY.get(item);if(!u)fail('item');if(s.owned[u.name])fail('claimed');const cost=C.exchange.unit[u.tier];if(s.token<cost)fail('token');s.token-=cost;return{unit:u,...grant(s,u)};
  }
- /* จ้างทหารที่เลือกเอง ใช้เพชรจากการเติมก่อน เพราะเพชรที่เล่นได้ใช้ได้กว้างกว่า */
+ /* จ้างทหารที่เลือกเอง */
  function hire(s,name){
   const u=BY.get(name);if(!u)fail('item');if(s.owned[u.name])fail('claimed');const gem=C.hire[u.tier];if(gem>s.gem)fail('gem');
-  s.gem-=gem;s.gemPaid=Math.max(0,s.gemPaid-gem);return{unit:u,gem,...grant(s,u)};
+  s.gem-=gem;return{unit:u,gem,...grant(s,u)};
  }
  /* ขายใบซ้ำทีละใบ ใบสุดท้ายขายไม่ได้ คอลเลกชันจึงไม่หาย */
  const spare=(s,u)=>Math.max(0,(s.owned[u.name]||0)-1-(s.paid[u.name]||0));
@@ -307,7 +296,7 @@ const GachaCore=(()=>{
  }
  /* เลขสุ่มจากตัวสุ่มของเบราว์เซอร์ที่เดาลำดับไม่ได้ */
  const secureRandom=()=>{const a=new Uint32Array(1);globalThis.crypto.getRandomValues(a);return a[0]/4294967296;};
- return{fresh,clean,today,dayOf,act,versus,topup,gemFree,worn,pub,limited,wage,has,copies,spare,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,passLevel,passReady,passEnds,passTone,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
+ return{fresh,clean,today,dayOf,act,versus,worn,pub,limited,wage,has,copies,spare,matches,unfit,why:code=>ERR[code],levelOf,eventAt,avatarOf,cycleOf,endsAt,featured,quote,rollTier,progress,claimed,claimable,packFree,effective,passLevel,passReady,passEnds,passTone,localProvider,secureRandom,banner,unit:n=>BY.get(n)};
 })();
 /* ให้เซิร์ฟเวอร์ใช้กติกาชุดเดียวกันได้ เพราะที่นั่นแต่ละไฟล์มี scope ของตัวเอง */
 globalThis.GachaCore=GachaCore;globalThis.GachaConfig=GachaConfig;
