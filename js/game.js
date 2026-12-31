@@ -2170,7 +2170,7 @@ function guard(b,fn){const s=b.querySelector('span'),t=s.textContent;let k=0;con
 let toastT=0;
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2000);sfx('error');}
 
-function mainMenu(){setNet(null);if(drill)drill.leave();aimSun(MENU_YAW);useLand(HOME,'cap');homeOn=true;G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
+function mainMenu(){window.GameAnalytics?.end('quit');setNet(null);if(drill)drill.leave();aimSun(MENU_YAW);useLand(HOME,'cap');homeOn=true;G=null;picked=null;follow=false;setPhase('menu');menuTroops();nav.length=0;nav.push('menu');showNav();inset(true);}
 const MENU_CAST=['Delta','Orion','Nitro','Hex','Nero','Boone','Dash','Ridge','Flint','Crow'].map(n=>UNITS.find(u=>u.name===n).id);
 /* ที่ยืนในฐานทัพ [x, z, ทิศ] ของฉาก ทิศ 0 = หันหลังให้กล้อง สองคนท้ายยืนหน้าสุดมองฐาน */
 const MENU_POSTS=[[-9,-2,.6],[-4,4,-.9],[7,-5,2.4],[13,2,-1.2],[-17,-8,1.3],[19,-10,3],[2,-14,.1],[-13,8,.4],[-7,17,.15],[10,18,-.2]];
@@ -2358,6 +2358,7 @@ function startBattle(){
  if(has){$('rcount').textContent=list.length+' คน';$('rval').textContent=`มูลค่า ${cost(list)} / ${RES_MAX} · ปล่อยได้ครั้งเดียว`;
   $('rroles').replaceChildren(...Object.keys(ROLE).map(r=>[r,list.filter(i=>UNITS[i].role===r).length]).filter(a=>a[1]).map(([r,n])=>{const c=el('span','chip',icon(r),el('span','rn',ROLE[r]),`×${n}`);c.title=ROLE[r];return c;}));}
  seenIdx=0;seenBoom=0;seenCall=0;seenContact=false;armed=null;sfx('battle');if(drill)drill.battle();
+ window.GameAnalytics?.start({mode:drill?'drill':net?net.ranked?'ranked':'online':'bot',map:MAP.id,type:battleType});
 }
 /* คำสั่งทุกอย่างของผู้เล่นผ่านที่นี่ เล่นกับคนคำสั่งไปทำที่เซิร์ฟเวอร์ แล้วเห็นผลจากภาพที่ส่งกลับมา */
 const command=c=>net?net.order(c):Versus.apply(G,me,c);
@@ -2614,7 +2615,7 @@ function drawInfo(){
 function finish(noTroops){
  const g=G,win=!noTroops&&g.winner===me;
  const why=noTroops?'หมดเวลาโดยไม่ได้วางทหาร':g.why,idx=noTroops?0:Math.min(g.idx,2),lost=noTroops?0:g.lost[me],kills=noTroops?0:g.lost[foe],left=noTroops?0:alive(me).length,time=noTroops?0:Math.round(g.clock||0);
- setPhase('end');follow=false;picked=null;
+ setPhase('end');follow=false;picked=null;window.GameAnalytics?.end(win?'win':'lose');
  $('report').classList.toggle('lose',!win);putEmblem($('rem'),win?'ally':'foe');$('big').textContent=win?'VICTORY':'DEFEAT';$('sub').textContent=win?'ชัยชนะ ภารกิจสำเร็จ':'พ่ายแพ้ ภารกิจล้มเหลว';$('why').textContent=why;
  const goals=me==='att'?[...(win&&idx<1?[]:[['ผ่านจุด A',idx>=1]]),win&&idx<2?['กำจัดฝ่ายป้องกันในสนามหมด',true]:['ผ่านจุด B',idx>=2],['ยังมีกำลังพลในสนาม',left>0]]:[['รักษาจุด A ไว้ได้',!noTroops&&idx<1],['รักษาจุด B ไว้ได้',!noTroops&&idx<2],['ยังมีกำลังพลในสนาม',left>0]];
  $('goals').replaceChildren(...goals.map(([n,k])=>el('div','',icon(k?'check':'x',k?'good':'bad'),n)));

@@ -10,6 +10,10 @@
  *
  *   GameAnalytics.track('level_complete', { level_id: 'map_01', score: 1200 });
  *
+ * One run or match (duration is measured; leaving early counts as 'quit'):
+ *   GameAnalytics.start({ mode: 'bot', map: 'city' });
+ *   GameAnalytics.end('win');   // win, lose, draw, finished, quit
+ *
  * Collects no personal data. anon_id is a random ID in localStorage; session_id is per tab.
  */
 (function () {
@@ -92,6 +96,23 @@
     else if (!timer) timer = setTimeout(function () { flush(false); }, FLUSH_MS);
   }
 
+  var run = null;
+
+  function start(props) {
+    end('quit'); // a run that was never finished
+    run = { at: Date.now(), props: props || {} };
+    track('game_start', run.props);
+  }
+
+  // Does nothing when no run is active, so games can call it from every exit.
+  function end(result) {
+    if (!run) return;
+    var props = { result: String(result), duration: Math.round((Date.now() - run.at) / 1000) };
+    for (var key in run.props) props[key] = run.props[key];
+    run = null;
+    track('game_end', props);
+  }
+
   function init(options) {
     if (cfg || LOCAL) return;
     cfg = {
@@ -103,6 +124,7 @@
     track('session_start', { path: location.pathname });
 
     window.addEventListener('pagehide', function () {
+      end('quit');
       track('session_end', { duration: Math.round((Date.now() - startedAt) / 1000) });
       flush(true);
     });
@@ -125,7 +147,7 @@
     }
   }
 
-  window.GameAnalytics = { init: init, track: track, flush: function () { flush(false); } };
+  window.GameAnalytics = { init: init, track: track, start: start, end: end, flush: function () { flush(false); } };
 
   // Zero-inline-script setup (works under strict CSP):
   //   <script src=".../sdk.js" data-game="steel-onslaught" data-version="0.1.0" defer></script>
