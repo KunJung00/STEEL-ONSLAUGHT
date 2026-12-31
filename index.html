@@ -133,6 +133,7 @@
 <div id="menu" class="screen">
  <header id="mtop">
   <div class="brand"><img class="emblem" src="assets/logo/logo.png" alt=""><h1 class="logo">STEEL<em>ONSLAUGHT</em></h1></div>
+  <span class="oncount" hidden></span>
   <div id="mtools">
    <button class="mwal" id="mcash"></button><button class="mwal" id="mgem"></button>
    <button class="mic" id="mlang" translate="no"></button>
@@ -168,7 +169,7 @@
 </div></div>
 
 <div id="mode" class="screen" hidden><div class="panel">
- <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกโหมด</span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="phead"><i class="ic" data-ic="swords"></i><span>เลือกโหมด</span><span class="oncount" hidden></span><button class="x" data-back aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
  <nav class="list">
   <button class="btn" id="mcomp"><i class="ic" data-ic="star"></i><span>แมตช์จัดอันดับ<small>ชิง RP กับผู้เล่นฝีมือใกล้กัน</small></span></button>
   <button class="btn" id="mbot"><i class="ic" data-ic="gear"></i><span>เล่นกับบอต<small>ทดสอบทีม ไม่มีรางวัล</small></span></button>
@@ -213,7 +214,7 @@
 
 <!-- เนื้อหาสร้างใน js/online.js -->
 <div id="online" class="screen" hidden><div class="panel">
- <div class="phead"><i class="ic" data-ic="swords"></i><span id="otitle"></span><button class="x" id="oback" aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
+ <div class="phead"><i class="ic" data-ic="swords"></i><span id="otitle"></span><span class="oncount" hidden></span><button class="x" id="oback" aria-label="กลับ"><i class="ic" data-ic="x"></i></button></div>
  <div class="scroll" id="obody"></div>
 </div></div>
 
@@ -320,6 +321,7 @@
 <script src="js/pass.js"></script>
 <script src="js/online.js"></script>
 <script src="js/menu.js"></script>
+<script src="js/presence.js"></script>
 <script src="js/tutorial.js"></script>
 </body>
 </html>

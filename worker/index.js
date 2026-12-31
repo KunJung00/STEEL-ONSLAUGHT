@@ -9,6 +9,7 @@ import { setSite } from './notify.js';
 import { dropRescues, rescue } from './rescue.js';
 import { forget, social } from './social.js';
 import { support } from './support.js';
+export { Presence } from './presence.js';
 export { Lobby, Room } from './room.js';
 
 const { GachaCore: K, RankCore: R, RankConfig, Live, VERSUS, MAPS, TYPES } = globalThis;
@@ -188,6 +189,14 @@ const ROUTES = {
     const row = await player(req, env); await limit(env.ACT_LIMIT, 'id:' + row.id);
     const s = parse(row), k = s.rank, queue = JSON.stringify({ net: await netOf(req), avoid: K.worn(s) }), rank = JSON.stringify({ rp: R.rating(k), i: R.placed(k) ? R.of(k.rp).i : -1 });
     return ctx.exports.Room.getByName(code).fetch('https://room/' + (url.searchParams.has('back') ? '?back' : ''), { headers: { Upgrade: 'websocket', 'X-Code': code, 'X-Player': String(row.id), 'X-Name': encodeURIComponent(row.name), 'X-Rank': rank, 'X-Queue': queue, 'X-Rules': String(+url.searchParams.get('rules')) } });
+  },
+  /* WebSocket ของตัวเลขคนออนไลน์ ผู้เล่นแขกก็นับ ไม่ต้องล็อกอิน */
+  async 'GET online'(req, env, ctx) {
+    const url = new URL(req.url);
+    if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !/^[0-9a-f]{24}$/.test(url.searchParams.get('id'))) throw new Fail(400, 'body', 'คำขอไม่ถูกต้อง');
+    if (req.headers.get('Origin') !== url.origin) throw new Fail(403, 'origin', 'คำขอไม่ได้มาจากเกม');
+    await limit(env.ACT_LIMIT, 'on:' + ipOf(req));
+    return ctx.exports.Presence.getByName('main').fetch(req);
   },
   /* ตารางอันดับ: scope = global | friends | region  season ไม่ใส่คือฤดูกาลปัจจุบัน */
   async 'GET board'(req, env) {

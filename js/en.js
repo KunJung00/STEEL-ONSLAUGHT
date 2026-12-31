@@ -756,6 +756,7 @@ globalThis.EN={
  "เล่นกับคนต้องมีบัญชี เพื่อเก็บผลและให้อีกฝ่ายเห็นชื่อ":"You need an account to play others. It saves your results and shows your name",
  "เข้าสู่ระบบหรือสมัคร":"Sign in or sign up",
  "จับคู่เลย":"Quick match",
+ "ออนไลน์ {0} คน":"{0} online",
  "สร้างห้องชวนเพื่อน":"Create a room for a friend",
  "จับคู่ได้ XP เงิน และเพชร ใช้สัญญาทหาร เจอคนเดิมได้รางวัลวันละ {0} รอบ ห้องเพื่อนเล่นสนุกอย่างเดียว ไม่มีรางวัลและไม่ใช้สัญญา ทั้งสองแบบไม่มีผลต่อแรงค์ ออกหรือหลุดเกิน 30 วินาทีระหว่างรบนับเป็นแพ้":"Quick matches give XP, cash and gems and use contracts. The same opponent gives rewards {0} times a day. Friend rooms are just for fun, with no rewards and no contract use. Neither affects your rank. Leaving or disconnecting for over 30 seconds in battle counts as a loss",
  "สร้างห้อง":"Create room",

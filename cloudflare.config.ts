@@ -9,8 +9,8 @@ export default defineConfig({
     compatibilityDate: "2026-12-22",
     assets: { runWorkerFirst: ["/api/*"] },
     observability: { enabled: true, traces: { enabled: true } },
-    // Durable Objects: Room = หนึ่งห้องต่อหนึ่งคู่, Lobby = คิวจับคู่ (เรียกผ่าน ctx.exports)
-    exports: { Room: exports.durableObject({ storage: "sqlite" }), Lobby: exports.durableObject({ storage: "sqlite" }) },
+    // Durable Objects: Room = หนึ่งห้องต่อหนึ่งคู่, Lobby = คิวจับคู่, Presence = นับคนออนไลน์ (เรียกผ่าน ctx.exports)
+    exports: { Room: exports.durableObject({ storage: "sqlite" }), Lobby: exports.durableObject({ storage: "sqlite" }), Presence: exports.durableObject({ storage: "sqlite" }) },
     env: {
       DB: bindings.d1({ name: "steel-onslaught", id: "1469fb54-e78d-4e72-bc80-c39595c7842e" }),
       AUTH_LIMIT: bindings.rateLimit({ namespace: "734101", simple: { limit: 10, period: 60 } }),
