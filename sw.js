@@ -12,7 +12,7 @@ const SFX=`
 const FILES=['./',
  ...['tokens','components','screens','responsive','gacha','account','menu','rank','support','social','pass','tutorial'].map(n=>`css/${n}.css`),
  ...['chakra-500-latin','chakra-500-thai','chakra-700-latin','chakra-700-thai','saira-700-latin'].map(n=>`css/fonts/${n}.woff2`),
- ...['en','i18n','three.min','sim','game','rank-core','gacha-core','support-core','social-core','live','login-key','account','gacha-scene','lobby','gacha','rank-art','rank-ui','rank-scene','account-ui','support','social','pass','online','menu','tutorial','presence'].map(n=>`js/${n}.js`),
+ ...['en','i18n','three.min','sim','game','rank-core','gacha-core','support-core','social-core','live','login-key','account','gacha-scene','lobby','gacha','rank-art','rank-ui','rank-scene','account-ui','support','social','pass','online','menu','tutorial','presence','analytics'].map(n=>`js/${n}.js`),
  ...['logo','favicon','apple-touch-icon'].map(n=>`assets/logo/${n}.png`),
  ...SFX.map(n=>`assets/sfx/${n}.mp3`)];
 const KNOWN=new Set(FILES.map(f=>new URL(f,self.location).href));
